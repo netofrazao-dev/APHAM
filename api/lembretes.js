@@ -1,21 +1,113 @@
 import { supabaseOk, sb } from './_lib/supabase.js'
 import { mpOk, lerAssinatura, normalizarAssinatura } from './_lib/mercadopago.js'
-import { listarDoacoes, salvarDoacao, patchAssinatura, enviarEmail, emails, hojeBelem } from './_lib/doacao.js'
+import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, emails, hojeBelem, diasEntre } from './_lib/doacao.js'
 
 // ============================================================================
-//  Lembretes da doação mensal. A Vercel chama todo dia (vercel.json → crons).
-//  Para cada padrinho ativo:
-//   1. confere a assinatura no Mercado Pago (status e data da próxima cobrança);
-//   2. faltando até 3 dias para a cobrança, manda um lembrete (uma vez por mês);
-//   3. com o cartão recusado, manda até 3 avisos para trocar o cartão, com pelo
-//      menos 3 dias entre eles (o primeiro sai na hora, pelo webhook).
-//  Desligue em Admin → Apadrinhamento (lembretes por e-mail).
-//  Se a variável CRON_SECRET existir na Vercel, só a própria Vercel consegue chamar.
+//  Rotina diária da doação mensal (vercel.json → crons, 9h de Belém).
+//
+//  Cartão (assinatura do Mercado Pago, que cobra sozinho):
+//   - confere a assinatura quando está perto da cobrança, em atraso ou há mais
+//     de 7 dias sem conferir (status e data da próxima cobrança);
+//   - lembrete 3 dias antes da cobrança;
+//   - cartão recusado: até 3 avisos para trocar o cartão, a cada 3 dias
+//     (o primeiro sai na hora, pelo webhook).
+//  Pix todo mês (o site controla o vencimento):
+//   - lembrete 3 dias antes e no dia do vencimento, com o link do QR Code;
+//   - vencido: marca "em atraso" e manda até 3 avisos, a cada 3 dias;
+//   - cadastro que nunca pagou o 1º Pix: cancelado depois de 7 dias.
+//
+//  Desliga os e-mails em Admin → Apadrinhamento. Com a variável CRON_SECRET na
+//  Vercel, só a própria Vercel consegue chamar.
 // ============================================================================
 
 const DIAS_ANTES = 3
-const MAX_AVISOS_ATRASO = 3
-const dias = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 86400e3)
+const MAX_AVISOS = 3
+const INTERVALO_AVISOS = 3
+const DIAS_CONFERIR = 7
+const CONCORRENCIA = 6
+
+async function emLotes(itens, fn) {
+  const fila = [...itens]
+  const trabalhadores = Array.from({ length: Math.min(CONCORRENCIA, fila.length) }, async () => {
+    while (fila.length) await fn(fila.shift())
+  })
+  await Promise.all(trabalhadores)
+}
+
+// Precisa mandar mais um aviso de atraso hoje?
+function avisoDeAtrasoHoje(lembretes, hoje) {
+  const enviados = lembretes.atraso || []
+  const ultimo = enviados[enviados.length - 1]
+  return enviados.length < MAX_AVISOS && (!ultimo || diasEntre(ultimo, hoje) >= INTERVALO_AVISOS)
+}
+
+async function rotinaCartao(row, ctx) {
+  let d = row.data
+  const proxima = String(d.proximaCobranca || '').slice(0, 10)
+  const perto = proxima && diasEntre(ctx.hoje, proxima) <= DIAS_ANTES + 1
+  const velho = !d.sincronizadoEm || diasEntre(d.sincronizadoEm, ctx.hoje) >= DIAS_CONFERIR
+  if (mpOk() && d.mpId && (perto || velho || d.status !== 'ativa')) {
+    ;({ row } = await atualizar(row, patchAssinatura(row, normalizarAssinatura(await lerAssinatura(d.mpId)))))
+    d = row.data
+    ctx.resumo.conferidos++
+  }
+  if (!ctx.emailsLigados || !['ativa', 'atrasada'].includes(d.status)) return
+  const lembretes = { ...(d.lembretes || {}) }
+  let mudou = false
+  const prox = String(d.proximaCobranca || '').slice(0, 10)
+  if (d.status === 'ativa' && prox) {
+    const faltam = diasEntre(ctx.hoje, prox)
+    if (faltam >= 0 && faltam <= DIAS_ANTES && lembretes.proxima !== prox) {
+      await enviarEmail({ para: d.email, ...emails.lembrete(d) })
+      lembretes.proxima = prox
+      mudou = true
+      ctx.resumo.lembretes++
+    }
+  }
+  if (d.status === 'atrasada' && avisoDeAtrasoHoje(lembretes, ctx.hoje)) {
+    await enviarEmail({ para: d.email, ...emails.recusado(d) })
+    lembretes.atraso = [...(lembretes.atraso || []), ctx.hoje]
+    mudou = true
+    ctx.resumo.avisosAtraso++
+  }
+  if (mudou) await atualizar(row, { lembretes })
+}
+
+async function rotinaPix(row, ctx) {
+  const d = row.data
+  const venc = String(d.proximaCobranca || '').slice(0, 10)
+  const pagou = (d.pagamentos || []).some((p) => p.status === 'aprovado')
+  // Cadastro abandonado (nunca pagou o primeiro Pix).
+  if (d.status === 'pendente' && !pagou) {
+    if (diasEntre(String(d.criadoEm).slice(0, 10), ctx.hoje) >= 7) {
+      await atualizar(row, { status: 'cancelada', canceladoEm: new Date().toISOString(), canceladoPor: 'sistema', motivoCancelamento: 'O primeiro Pix não foi pago.' })
+      ctx.resumo.abandonados++
+    }
+    return
+  }
+  if (!venc || !['ativa', 'atrasada'].includes(d.status)) return
+  const faltam = diasEntre(ctx.hoje, venc)
+  const patch = {}
+  const lembretes = { ...(d.lembretes || {}) }
+  if (faltam < 0 && d.status === 'ativa') patch.status = 'atrasada'
+  if (ctx.emailsLigados) {
+    if (faltam > 0 && faltam <= DIAS_ANTES && lembretes.proxima !== venc) {
+      await enviarEmail({ para: d.email, ...emails.lembrete(d) })
+      lembretes.proxima = venc
+      ctx.resumo.lembretes++
+    } else if (faltam === 0 && lembretes.hoje !== venc) {
+      await enviarEmail({ para: d.email, ...emails.venceHoje(d) })
+      lembretes.hoje = venc
+      ctx.resumo.lembretes++
+    } else if (faltam < 0 && avisoDeAtrasoHoje(lembretes, ctx.hoje)) {
+      await enviarEmail({ para: d.email, ...emails.recusado({ ...d, ...patch }) })
+      lembretes.atraso = [...(lembretes.atraso || []), ctx.hoje]
+      ctx.resumo.avisosAtraso++
+    }
+  }
+  if (JSON.stringify(lembretes) !== JSON.stringify(d.lembretes || {})) patch.lembretes = lembretes
+  if (Object.keys(patch).length) await atualizar(row, patch)
+}
 
 export default async function handler(req, res) {
   const segredo = process.env.CRON_SECRET
@@ -23,50 +115,19 @@ export default async function handler(req, res) {
   if (!supabaseOk()) return res.status(200).json({ ok: false, motivo: 'sem supabase' })
 
   const [cfg] = (await sb('settings?select=data&id=eq.1')) || []
-  const ligado = cfg?.data?.lembretesDoacao !== false
-  const hoje = hojeBelem()
-  const resumo = { conferidos: 0, lembretes: 0, avisosAtraso: 0, erros: 0 }
-
-  const rows = (await listarDoacoes()).filter((r) => r.data.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(r.data.status))
-  for (let row of rows) {
-    try {
-      if (mpOk() && row.data.mpId) {
-        row = await salvarDoacao(row, patchAssinatura(row, normalizarAssinatura(await lerAssinatura(row.data.mpId))))
-        resumo.conferidos++
-      }
-      const d = row.data
-      if (!ligado || d.status === 'cancelada' || d.status === 'pausada') continue
-      const lembretes = { ...(d.lembretes || {}) }
-      let mudou = false
-
-      // Lembrete antes da cobrança (ex.: "dia 10 será cobrado R$ 30").
-      const proxima = String(d.proximaCobranca || '').slice(0, 10)
-      if (d.status === 'ativa' && proxima) {
-        const faltam = dias(hoje, proxima)
-        if (faltam >= 0 && faltam <= DIAS_ANTES && lembretes.proxima !== proxima) {
-          await enviarEmail({ para: d.email, ...emails.lembrete(d) })
-          lembretes.proxima = proxima
-          mudou = true
-          resumo.lembretes++
-        }
-      }
-
-      // Cartão recusado: novos avisos espaçados.
-      if (d.status === 'atrasada') {
-        const enviados = lembretes.atraso || []
-        const ultimo = enviados[enviados.length - 1]
-        if (enviados.length < MAX_AVISOS_ATRASO && (!ultimo || dias(ultimo, hoje) >= 3)) {
-          await enviarEmail({ para: d.email, ...emails.recusado(d) })
-          lembretes.atraso = [...enviados, hoje]
-          mudou = true
-          resumo.avisosAtraso++
-        }
-      }
-      if (mudou) await salvarDoacao(row, { lembretes })
-    } catch (e) {
-      resumo.erros++
-      console.error('lembretes', row.id, e.status || e)
-    }
+  const ctx = {
+    hoje: hojeBelem(),
+    emailsLigados: cfg?.data?.lembretesDoacao !== false,
+    resumo: { conferidos: 0, lembretes: 0, avisosAtraso: 0, abandonados: 0, erros: 0 },
   }
-  return res.status(200).json({ ok: true, hoje, ...resumo })
+  const rows = (await listarDoacoes()).filter((r) => r.data.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(r.data.status))
+  await emLotes(rows, async (row) => {
+    try {
+      await (row.data.metodo === 'pix' ? rotinaPix(row, ctx) : rotinaCartao(row, ctx))
+    } catch (e) {
+      ctx.resumo.erros++
+      console.error('lembretes', row.id, e.status || String(e))
+    }
+  })
+  return res.status(200).json({ ok: true, hoje: ctx.hoje, total: rows.length, ...ctx.resumo })
 }

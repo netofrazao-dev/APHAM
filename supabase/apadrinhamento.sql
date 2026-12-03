@@ -22,3 +22,28 @@ create policy "admin doacoes_online" on doacoes_online for all using (is_admin()
 
 -- Busca rápida pela assinatura do Mercado Pago (avisos automáticos).
 create index if not exists doacoes_online_mp on doacoes_online ((data->>'mpId'));
+create index if not exists doacoes_online_criado on doacoes_online (created_at);
+
+-- Grava só os campos alterados (jsonb ||) com a linha travada, para o aviso do
+-- Mercado Pago e o lembrete diário não apagarem a mudança um do outro. Devolve
+-- como estava antes e como ficou (o servidor usa para não mandar e-mail duas vezes).
+-- Só o servidor (service_role) pode chamar.
+create or replace function doacao_merge(p_id text, p_patch jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  antes jsonb;
+  depois jsonb;
+begin
+  select data into antes from doacoes_online where id = p_id for update;
+  if not found then
+    return null;
+  end if;
+  update doacoes_online
+     set data = antes || p_patch || jsonb_build_object('atualizadoEm', to_char(now() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'))
+   where id = p_id
+  returning data into depois;
+  return jsonb_build_object('antes', antes, 'depois', depois);
+end
+$$;
+revoke all on function doacao_merge(text, jsonb) from public, anon, authenticated;
+grant execute on function doacao_merge(text, jsonb) to service_role;

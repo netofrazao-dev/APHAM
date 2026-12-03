@@ -1,23 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, Repeat, Gift, ShieldCheck, CheckCircle2, ArrowLeft, Copy, Check } from 'lucide-react'
+import { Heart, Repeat, Gift, ShieldCheck, CheckCircle2, ArrowLeft, Copy, Check, CreditCard, QrCode } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import BackToTop from '../components/BackToTop'
 import Reveal from '../components/Reveal'
 import CartaoMensal from '../components/CartaoMensal'
 import PagamentoOnline from '../components/store/PagamentoOnline'
+import PixQr from '../components/PixQr'
 import { MP_PUBLIC_KEY } from '../lib/mercadopago'
 import { acaoDoacao, contadorPadrinhos } from '../lib/doacao'
 import { doacao as contaApham } from '../data/content'
 import { formatBRL } from '../store/format'
 
-// /doe — campanha "Apadrinhe um aluno-atleta": doação mensal no cartão
-// (assinatura do Mercado Pago) ou doação única por Pix/cartão. O dinheiro compra
-// tênis, meias, uniformes e mochilas para os atletas que mais precisam.
+// /doe — campanha "Apadrinhe um aluno-atleta": doação mensal (cartão de crédito,
+// cobrado sozinho todo mês, ou Pix todo mês com lembrete) ou doação única por
+// Pix/cartão. O dinheiro compra tênis, meias, uniformes e mochilas para os
+// atletas que mais precisam. Mínimo da mensal: R$ 30 (R$ 1 por dia).
 
 const VALORES = { mensal: [30, 50, 100], avulsa: [20, 50, 100] }
-const MINIMO = { mensal: 10, avulsa: 5 }
+const MINIMO = { mensal: 30, avulsa: 10 }
+// Uma chave por tentativa: o mesmo envio repetido não cobra duas vezes.
+const novaChave = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`)
 const ITENS = [
   ['👟', 'Tênis', 'para jogar sem se machucar'],
   ['🧦', 'Meias', 'o básico que falta'],
@@ -29,6 +33,7 @@ const PERGUNTAS = [
   ['É seguro?', 'O pagamento é feito pelo Mercado Pago. A APHAM não vê nem guarda os dados do seu cartão.'],
   ['Para onde vai o dinheiro?', 'Para comprar tênis, meias, uniformes e mochilas para os alunos-atletas que mais precisam, nos treinos gratuitos da APHAM em Breves, no Marajó.'],
   ['Quando o cartão é cobrado?', 'A primeira cobrança é feita na hora e as próximas, todo mês na mesma data. Alguns dias antes, avisamos por e-mail.'],
+  ['Como funciona o Pix todo mês?', 'Você paga o primeiro Pix agora. Nos meses seguintes, mandamos um lembrete perto da data com o link do QR Code, e você paga em segundos pelo app do banco.'],
 ]
 
 function Contador({ c }) {
@@ -87,6 +92,11 @@ export default function DoePage() {
   const [resultado, setResultado] = useState(null)
   const [avulsa, setAvulsa] = useState(null) // { id, token } da doação única
   const avulsaRef = useRef(null)
+  const [metodo, setMetodo] = useState('cartao') // mensal: cartao | pix
+  const [pixMensal, setPixMensal] = useState(null) // { id, token, pix } do 1º mês
+  const [enviando, setEnviando] = useState(false)
+  const chaveRef = useRef(novaChave())
+  const robo = useRef(null)
 
   useEffect(() => {
     document.title = 'Apadrinhe um aluno-atleta · APHAM'
@@ -102,19 +112,23 @@ export default function DoePage() {
     setOutro('')
     setEtapa('dados')
     setErro('')
+    setPixMensal(null)
   }
+  const extras = () => ({ chave: chaveRef.current, site: robo.current?.value || '' })
 
   const continuar = (e) => {
     e.preventDefault()
     setErro('')
     if (valorFinal < MINIMO[tipo]) return setErro(`O valor mínimo é ${formatBRL(MINIMO[tipo])}.`)
     if (tipo === 'mensal' && form.telefone.replace(/\D/g, '').length < 10) return setErro('Informe o WhatsApp com DDD.')
+    chaveRef.current = novaChave()
+    setPixMensal(null)
     setEtapa('pagamento')
     window.scrollTo({ top: document.getElementById('doar')?.offsetTop - 80 || 0, behavior: 'smooth' })
   }
 
   const assinar = async (cartao) => {
-    const r = await acaoDoacao('mensal', { ...form, valor: valorFinal, cardToken: cartao.token, emailCartao: cartao.payer?.email })
+    const r = await acaoDoacao('mensal', { ...form, ...extras(), metodo: 'cartao', valor: valorFinal, cardToken: cartao.token, emailCartao: cartao.payer?.email })
     setResultado({ tipo: 'mensal', ...r })
     setEtapa('pronto')
     contadorPadrinhos().then(setContador)
@@ -122,8 +136,25 @@ export default function DoePage() {
 
   // Doação única: o pedido "virtual" que a tela de pagamento usa.
   const pedidoAvulsa = useMemo(() => ({ id: 'doacao', total: valorFinal, cliente: { email: form.email } }), [valorFinal, form.email])
+  // Pix todo mês: cadastra e mostra o QR do primeiro mês.
+  const iniciarPixMensal = async () => {
+    setEnviando(true)
+    setErro('')
+    try {
+      const r = await acaoDoacao('mensal', { ...form, ...extras(), metodo: 'pix', valor: valorFinal })
+      if (r.pagamento === 'aprovado') {
+        setResultado({ tipo: 'mensal', metodo: 'pix', ...r })
+        setEtapa('pronto')
+      } else setPixMensal(r)
+    } catch (e) {
+      setErro(e.message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
   const pagarAvulsa = async (formData, tipoCartao) => {
-    const r = await acaoDoacao('avulsa', { ...form, valor: valorFinal, formData, tipoCartao })
+    const r = await acaoDoacao('avulsa', { ...form, ...extras(), valor: valorFinal, formData, tipoCartao })
     avulsaRef.current = { id: r.id, token: r.token }
     setAvulsa(avulsaRef.current)
     return r
@@ -195,7 +226,7 @@ export default function DoePage() {
                     <>
                       <p className="mt-3 text-ink/75">
                         Sua doação de <strong>{formatBRL(valorFinal)} por mês</strong> está ativa. Enviamos um e-mail para <strong>{form.email}</strong> com o link para gerenciar
-                        a doação (trocar o cartão, mudar o valor ou cancelar).
+                        a doação ({resultado.metodo === 'pix' ? 'pagar o Pix dos próximos meses' : 'trocar o cartão'}, mudar o valor ou cancelar).
                       </p>
                       {resultado.id && resultado.token && (
                         <Link to={`/doe/minha-doacao?id=${encodeURIComponent(resultado.id)}&t=${resultado.token}`} className="btn-primary mt-6">
@@ -232,6 +263,8 @@ export default function DoePage() {
 
                   {etapa === 'dados' && (
                     <form onSubmit={continuar} className="mt-6 space-y-5">
+                      {/* Campo escondido: só robôs preenchem. */}
+                      <input ref={robo} type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
                       <div>
                         <p className="mb-2 text-sm font-semibold text-navy-800">{tipo === 'mensal' ? 'Quanto por mês?' : 'Quanto você quer doar?'}</p>
                         <div className="grid grid-cols-4 gap-2">
@@ -242,6 +275,7 @@ export default function DoePage() {
                               onClick={() => {
                                 setValor(v)
                                 setOutro('')
+                                setErro('')
                               }}
                               className={`rounded-xl border-2 py-3 font-display text-lg font-extrabold transition-colors ${!outro && valor === v ? 'border-cyan-500 bg-cyan-50 text-cyan-800' : 'border-navy-100 text-navy-800 hover:border-navy-300'}`}
                             >
@@ -251,7 +285,10 @@ export default function DoePage() {
                           <input
                             inputMode="decimal"
                             value={outro}
-                            onChange={(e) => setOutro(e.target.value.replace(/[^\d,.]/g, ''))}
+                            onChange={(e) => {
+                              setOutro(e.target.value.replace(/[^\d,.]/g, ''))
+                              setErro('')
+                            }}
                             placeholder="Outro"
                             aria-label="Outro valor"
                             className={`rounded-xl border-2 px-2 text-center font-display text-lg font-extrabold outline-none ${outro ? 'border-cyan-500 bg-cyan-50' : 'border-navy-100'}`}
@@ -259,10 +296,35 @@ export default function DoePage() {
                         </div>
                         {tipo === 'mensal' && (
                           <p className="mt-2 text-xs text-navy-500">
-                            {valorFinal >= 30 ? `${formatBRL(valorFinal)} por mês = ${formatBRL(valorFinal / 30)} por dia. ` : ''}Cobrado no cartão de crédito todo mês. Cancele quando quiser.
+                            {valorFinal >= 30 ? `${formatBRL(valorFinal)} por mês = ${formatBRL(valorFinal / 30)} por dia. ` : 'A partir de R$ 30 por mês (R$ 1 por dia). '}Cancele quando quiser.
                           </p>
                         )}
                       </div>
+                      {tipo === 'mensal' && (
+                        <div>
+                          <p className="mb-2 text-sm font-semibold text-navy-800">Como você quer doar todo mês?</p>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            {[
+                              ['cartao', CreditCard, 'Cartão de crédito', 'Cobrado sozinho todo mês'],
+                              ['pix', QrCode, 'Pix todo mês', 'Lembramos você com o QR Code'],
+                            ].map(([m, Ic, t, sub]) => (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() => setMetodo(m)}
+                                aria-pressed={metodo === m}
+                                className={`flex items-start gap-3 rounded-xl border-2 p-3 text-left transition-colors ${metodo === m ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-100' : 'border-navy-100 bg-white opacity-80 hover:border-navy-300 hover:opacity-100'}`}
+                              >
+                                <Ic className={`mt-0.5 h-5 w-5 shrink-0 ${metodo === m ? 'text-cyan-700' : 'text-navy-400'}`} />
+                                <span>
+                                  <span className="block text-sm font-bold text-navy-900">{t}</span>
+                                  <span className="block text-xs text-navy-500">{sub}</span>
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <label className="block sm:col-span-2">
                           <span className="mb-1.5 block text-sm font-semibold text-navy-800">Seu nome</span>
@@ -294,14 +356,42 @@ export default function DoePage() {
                       <div className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-navy-50 px-4 py-3 text-sm">
                         <span>
                           <strong className="text-navy-900">{formatBRL(valorFinal)}</strong>
-                          {tipo === 'mensal' ? ' por mês, no cartão de crédito' : ' · doação única'}
+                          {tipo === 'mensal' ? (metodo === 'pix' ? ' por mês, por Pix' : ' por mês, no cartão de crédito') : ' · doação única'}
                         </span>
                         <button type="button" onClick={() => setEtapa('dados')} className="inline-flex items-center gap-1 font-semibold text-cyan-700 hover:underline">
                           <ArrowLeft className="h-4 w-4" />
                           Alterar
                         </button>
                       </div>
-                      {tipo === 'mensal' ? (
+                      {tipo === 'mensal' && metodo === 'pix' ? (
+                        pixMensal?.pix ? (
+                          <PixQr
+                            pix={pixMensal.pix}
+                            valor={valorFinal}
+                            consultar={() => acaoDoacao('status', { id: pixMensal.id, token: pixMensal.token })}
+                            onAprovado={() => {
+                              setResultado({ tipo: 'mensal', metodo: 'pix', ...pixMensal })
+                              setEtapa('pronto')
+                              contadorPadrinhos().then(setContador)
+                            }}
+                            onExpirado={() => {
+                              setPixMensal(null)
+                              setErro('O Pix expirou. Gere um novo código.')
+                            }}
+                          />
+                        ) : (
+                          <div className="rounded-2xl border border-navy-100 p-5">
+                            <p className="text-sm text-navy-700">
+                              Você paga o <strong>primeiro mês agora</strong> com Pix. Nos próximos meses, mandamos um lembrete perto do dia {new Date().getDate() > 28 ? 28 : new Date().getDate()} com o
+                              link do QR Code.
+                            </p>
+                            {erro && <p className="mt-3 text-sm font-semibold text-red-600">{erro}</p>}
+                            <button type="button" onClick={iniciarPixMensal} disabled={enviando} className="btn-accent mt-4 w-full disabled:opacity-60">
+                              {enviando ? 'Gerando o Pix…' : `Gerar Pix de ${formatBRL(valorFinal)}`}
+                            </button>
+                          </div>
+                        )
+                      ) : tipo === 'mensal' ? (
                         <CartaoMensal valor={valorFinal} email={form.email} onToken={assinar} textoBotao="Apadrinhar" />
                       ) : (
                         <PagamentoOnline

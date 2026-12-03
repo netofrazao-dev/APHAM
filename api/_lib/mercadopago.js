@@ -14,6 +14,7 @@ async function mp(caminho, { method = 'GET', body, idempotencia } = {}) {
       ...(idempotencia ? { 'X-Idempotency-Key': idempotencia } : {}),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+    signal: AbortSignal.timeout(15000),
   })
   const data = await r.json().catch(() => ({}))
   // Pagamento recusado volta como 402, com a order (status "failed") em `data`.
@@ -27,12 +28,13 @@ async function mp(caminho, { method = 'GET', body, idempotencia } = {}) {
   return data
 }
 
-export const criarOrder = (body) => mp('/v1/orders', { method: 'POST', body, idempotencia: crypto.randomUUID() })
+// `chave` (opcional): a mesma chave em um envio repetido não cobra duas vezes.
+export const criarOrder = (body, chave) => mp('/v1/orders', { method: 'POST', body, idempotencia: chave || crypto.randomUUID() })
 export const lerOrder = (id) => mp(`/v1/orders/${encodeURIComponent(id)}`)
 
 // Assinaturas (doação mensal "Apadrinhe um aluno-atleta"): API de preapproval,
 // sem plano, com o cartão tokenizado no site (Card Payment Brick).
-export const criarAssinatura = (body) => mp('/preapproval', { method: 'POST', body, idempotencia: crypto.randomUUID() })
+export const criarAssinatura = (body, chave) => mp('/preapproval', { method: 'POST', body, idempotencia: chave || crypto.randomUUID() })
 export const lerAssinatura = (id) => mp(`/preapproval/${encodeURIComponent(id)}`)
 export const alterarAssinatura = (id, body) => mp(`/preapproval/${encodeURIComponent(id)}`, { method: 'PUT', body })
 // Cada cobrança mensal de uma assinatura (aviso "subscription_authorized_payment").
@@ -60,7 +62,12 @@ export function normalizarAssinatura(a) {
 // Cobrança mensal → formato do site. status: aprovado | recusado | pendente.
 export function normalizarCobranca(c) {
   const pg = c.payment || {}
-  const st = pg.status === 'approved' ? 'aprovado' : ['rejected', 'cancelled'].includes(pg.status) || c.status === 'cancelled' ? 'recusado' : 'pendente'
+  // scheduled = agendada · processed = processada · recycling = recusada, o Mercado
+  // Pago vai tentar de novo · cancelled sem pagamento = cancelada com a assinatura.
+  let st = 'pendente'
+  if (pg.status === 'approved') st = 'aprovado'
+  else if (c.status === 'cancelled' && !pg.status) st = 'cancelado'
+  else if (['rejected', 'cancelled'].includes(pg.status) || c.status === 'recycling') st = 'recusado'
   return {
     id: String(c.id),
     assinatura: c.preapproval_id,

@@ -35,8 +35,8 @@ export async function contadorPadrinhos() {
 export const linkGestaoDoacao = (d) => `${window.location.origin}/doe/minha-doacao?id=${encodeURIComponent(d.id)}&t=${d.token}`
 export const STATUS_DOACAO = {
   ativa: ['Ativa', 'bg-emerald-100 text-emerald-700'],
-  atrasada: ['Cartão recusado', 'bg-red-100 text-red-700'],
-  pendente: ['Pendente', 'bg-amber-100 text-amber-800'],
+  atrasada: ['Em atraso', 'bg-red-100 text-red-700'],
+  pendente: ['Aguardando 1º pagamento', 'bg-amber-100 text-amber-800'],
   pausada: ['Pausada', 'bg-navy-100 text-navy-600'],
   cancelada: ['Cancelada', 'bg-navy-100 text-navy-500'],
   aprovada: ['Recebida', 'bg-emerald-100 text-emerald-700'],

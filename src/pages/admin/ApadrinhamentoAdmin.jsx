@@ -65,8 +65,13 @@ export default function ApadrinhamentoAdmin() {
     carregar()
   }, [carregar])
 
-  const padrinhos = useMemo(() => (lista || []).filter((d) => d.tipo === 'mensal'), [lista])
-  const avulsas = useMemo(() => (lista || []).filter((d) => d.tipo === 'avulsa' && d.status !== 'recusada'), [lista])
+  // Tentativas recusadas no cadastro (cartão não aceito) não viram padrinho.
+  const padrinhos = useMemo(() => (lista || []).filter((d) => d.tipo === 'mensal' && d.status !== 'recusada'), [lista])
+  // Doações únicas: as recebidas e as que ainda esperam o Pix há menos de 1 dia.
+  const avulsas = useMemo(
+    () => (lista || []).filter((d) => d.tipo === 'avulsa' && (['aprovada', 'estornada'].includes(d.status) || (['aguardando', 'em_analise'].includes(d.status) && Date.now() - Date.parse(d.criadoEm) < 86400e3))),
+    [lista]
+  )
   const ativos = padrinhos.filter((d) => ['ativa', 'atrasada'].includes(d.status))
   const atrasados = padrinhos.filter((d) => d.status === 'atrasada')
   const mes = mesAtual()
@@ -92,10 +97,18 @@ export default function ApadrinhamentoAdmin() {
     }
   }
 
-  const mensagemWpp = (d) =>
-    d.status === 'atrasada'
-      ? `Oi, ${String(d.nome).split(' ')[0]}! Aqui é da APHAM 💙 O cartão não aprovou a sua doação de ${formatBRL(d.valor)} deste mês. Se puder, troque o cartão por este link (leva 1 minuto): ${linkGestaoDoacao(d)}\nObrigado por apadrinhar um aluno-atleta!`
-      : `Oi, ${String(d.nome).split(' ')[0]}! Aqui é da APHAM 💙 Passando para agradecer por apadrinhar um aluno-atleta. ${d.proximaCobranca ? `Sua próxima doação de ${formatBRL(d.valor)} será no dia ${dataBR(d.proximaCobranca)}. ` : ''}Por este link você acompanha e altera a sua doação: ${linkGestaoDoacao(d)}`
+  const mensagemWpp = (d) => {
+    const nome = String(d.nome).split(' ')[0]
+    const link = linkGestaoDoacao(d)
+    if (d.metodo === 'pix') {
+      if (d.status === 'pendente') return `Oi, ${nome}! Aqui é da APHAM 💙 Vimos que você começou a apadrinhar um aluno-atleta, mas o primeiro Pix (${formatBRL(d.valor)}) ainda não foi pago. Se quiser concluir, é por este link: ${link}`
+      if (d.status === 'atrasada') return `Oi, ${nome}! Aqui é da APHAM 💙 A sua doação de ${formatBRL(d.valor)} (vencimento ${dataBR(d.proximaCobranca)}) ainda está em aberto. Se puder, pague com Pix por este link: ${link}\nObrigado por apadrinhar um aluno-atleta!`
+      return `Oi, ${nome}! Aqui é da APHAM 💙 Obrigado por apadrinhar um aluno-atleta! ${d.proximaCobranca ? `O próximo Pix (${formatBRL(d.valor)}) vence em ${dataBR(d.proximaCobranca)}. ` : ''}É só pagar por este link: ${link}`
+    }
+    return d.status === 'atrasada'
+      ? `Oi, ${nome}! Aqui é da APHAM 💙 O cartão não aprovou a sua doação de ${formatBRL(d.valor)} deste mês. Se puder, troque o cartão por este link (leva 1 minuto): ${link}\nObrigado por apadrinhar um aluno-atleta!`
+      : `Oi, ${nome}! Aqui é da APHAM 💙 Passando para agradecer por apadrinhar um aluno-atleta. ${d.proximaCobranca ? `Sua próxima doação de ${formatBRL(d.valor)} será no dia ${dataBR(d.proximaCobranca)}. ` : ''}Por este link você acompanha e altera a sua doação: ${link}`
+  }
 
   return (
     <div>
@@ -114,12 +127,12 @@ export default function ApadrinhamentoAdmin() {
           [Users, 'Padrinhos ativos', `${ativos.length}`, `meta: ${metaN}`],
           [TrendingUp, 'Por mês (previsto)', formatBRL(recorrente), 'soma dos padrinhos ativos'],
           [Heart, 'Arrecadado este mês', formatBRL(arrecadadoMes), 'mensais + avulsas aprovadas'],
-          [AlertTriangle, 'Cartão recusado', `${atrasados.length}`, atrasados.length ? 'mande um lembrete' : 'tudo em dia'],
+          [AlertTriangle, 'Em atraso', `${atrasados.length}`, atrasados.length ? 'mande um lembrete' : 'tudo em dia'],
         ].map(([Ic, rotulo, valor, sub]) => (
           <Card key={rotulo}>
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-navy-500">{rotulo}</span>
-              <Ic className={`h-5 w-5 ${rotulo === 'Cartão recusado' && atrasados.length ? 'text-red-500' : 'text-cyan-500'}`} />
+              <Ic className={`h-5 w-5 ${rotulo === 'Em atraso' && atrasados.length ? 'text-red-500' : 'text-cyan-500'}`} />
             </div>
             <p className="mt-2 font-display text-2xl font-extrabold text-navy-900">{lista ? valor : '…'}</p>
             <p className="text-xs text-navy-400">{sub}</p>
@@ -144,7 +157,8 @@ export default function ApadrinhamentoAdmin() {
           {[
             ['todos', 'Todos'],
             ['ativos', 'Ativos'],
-            ['atrasada', 'Cartão recusado'],
+            ['atrasada', 'Em atraso'],
+            ['pendente', 'Aguardando 1º pagamento'],
             ['cancelada', 'Cancelados'],
           ].map(([f, r]) => (
             <button key={f} type="button" onClick={() => setFiltro(f)} className={`rounded-full px-3 py-1 text-sm font-semibold ${filtro === f ? 'bg-navy-800 text-white' : 'bg-white text-navy-600 ring-1 ring-navy-200'}`}>
@@ -172,10 +186,11 @@ export default function ApadrinhamentoAdmin() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-navy-900">
                     {d.nome} <Badge status={d.status} />
+                    <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-500">{d.metodo === 'pix' ? 'Pix todo mês' : 'Cartão'}</span>
                   </p>
                   <p className="mt-0.5 text-xs text-navy-500">
                     {formatBRL(d.valor)}/mês · desde {dataBR(d.criadoEm)} · {formatBRL(d.totalPago || 0)} doados
-                    {d.proximaCobranca && d.status !== 'cancelada' ? ` · próxima: ${dataBR(d.proximaCobranca)}` : ''}
+                    {d.proximaCobranca && d.status !== 'cancelada' ? ` · ${d.metodo === 'pix' ? 'vence' : 'próxima'}: ${dataBR(d.proximaCobranca)}` : ''}
                   </p>
                   <p className="text-xs text-navy-400">
                     {d.email} · {d.telefone}
@@ -190,13 +205,15 @@ export default function ApadrinhamentoAdmin() {
                       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-white ${d.status === 'atrasada' ? 'bg-red-600 hover:bg-red-700' : 'bg-emerald-600 hover:bg-emerald-700'}`}
                     >
                       <MessageCircle className="h-4 w-4" />
-                      {d.status === 'atrasada' ? 'Cobrar no WhatsApp' : 'WhatsApp'}
+                      {d.status === 'atrasada' ? 'Cobrar no WhatsApp' : d.status === 'pendente' ? 'Lembrar no WhatsApp' : 'WhatsApp'}
                     </a>
                   )}
                   <CopiarLink d={d} />
+                  {d.metodo !== 'pix' && (
                   <button type="button" onClick={() => acao('admin-sincronizar', d)} title="Conferir no Mercado Pago" aria-label="Conferir no Mercado Pago" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-navy-200 text-navy-600 hover:bg-navy-50">
                     {ocupado === `admin-sincronizar-${d.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                   </button>
+                  )}
                   {d.status !== 'cancelada' && (
                     <button
                       type="button"
@@ -265,8 +282,8 @@ export default function ApadrinhamentoAdmin() {
           <span>
             Lembretes automáticos por e-mail
             <span className="block text-xs font-normal text-navy-400">
-              3 dias antes de cada cobrança e, se o cartão for recusado, até 3 avisos para trocar o cartão (um a cada 3 dias). Para os e-mails chegarem aos padrinhos, o domínio do
-              site precisa estar verificado no Resend.
+              Cartão: 3 dias antes de cada cobrança e, se for recusado, até 3 avisos para trocar o cartão. Pix todo mês: 3 dias antes, no dia do vencimento e, se atrasar, até 3
+              avisos com o link do QR Code. Para os e-mails chegarem aos padrinhos, o domínio do site precisa estar verificado no Resend.
             </span>
           </span>
         </label>
