@@ -778,7 +778,7 @@ export const apoio = {
     'Alguns dos mais desafiadores problemas sociais só são possíveis de resolver com o apoio que recebemos. Entre em contato e junte-se à nossa causa — cause um impacto duradouro.',
   formas: [
     { icone: 'HandHeart', titulo: 'Seja um voluntário', texto: 'Dê seu apoio e contribua para um futuro melhor. Cada gesto conta.' },
-    { icone: 'HandCoins', titulo: 'Faça uma doação', texto: 'Uma das formas mais simples de contribuir com a nossa causa: Pix pelo CNPJ da APHAM ou transferência. Os dados estão logo abaixo.', href: '#doacao' },
+    { icone: 'HandCoins', titulo: 'Apadrinhe um aluno-atleta', texto: 'Com R$ 1 por dia você calça e veste um atleta do Marajó. Doe todo mês no cartão ou uma vez por Pix.', href: '/doe' },
     { icone: 'Handshake', titulo: 'Vire um parceiro', texto: 'Empresas, escolas e órgãos públicos podem somar conosco.' },
   ],
 }

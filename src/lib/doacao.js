@@ -1,0 +1,47 @@
+
+// ----- Doações online (Apadrinhe um aluno-atleta / doação avulsa) -----
+// Fala com /api/doacao. O admin manda o login do Supabase nas ações dele.
+async function chamarDoacao(corpo, token) {
+  let r
+  try {
+    r = await fetch('/api/doacao', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(corpo),
+    })
+  } catch {
+    throw new Error('Sem conexão. Confira a internet e tente de novo.')
+  }
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok || !j.ok) throw Object.assign(new Error(j.erro || `Erro ${r.status}. Tente de novo.`), { data: j })
+  return j
+}
+export const acaoDoacao = (acao, dados = {}) => chamarDoacao({ acao, ...dados })
+export async function acaoDoacaoAdmin(acao, dados = {}) {
+  const { supabase } = await import('./supabaseClient')
+  const { data } = (await supabase?.auth.getSession()) || {}
+  if (!data?.session?.access_token) throw new Error('Entre no painel de novo (login expirado).')
+  return chamarDoacao({ acao, ...dados }, data.session.access_token)
+}
+export async function contadorPadrinhos() {
+  try {
+    const r = await fetch('/api/doacao')
+    const j = await r.json()
+    return j.ok ? { padrinhos: j.padrinhos || 0, meta: j.meta || 120 } : null
+  } catch {
+    return null
+  }
+}
+export const linkGestaoDoacao = (d) => `${window.location.origin}/doe/minha-doacao?id=${encodeURIComponent(d.id)}&t=${d.token}`
+export const STATUS_DOACAO = {
+  ativa: ['Ativa', 'bg-emerald-100 text-emerald-700'],
+  atrasada: ['Cartão recusado', 'bg-red-100 text-red-700'],
+  pendente: ['Pendente', 'bg-amber-100 text-amber-800'],
+  pausada: ['Pausada', 'bg-navy-100 text-navy-600'],
+  cancelada: ['Cancelada', 'bg-navy-100 text-navy-500'],
+  aprovada: ['Recebida', 'bg-emerald-100 text-emerald-700'],
+  aguardando: ['Aguardando Pix', 'bg-amber-100 text-amber-800'],
+  em_analise: ['Em análise', 'bg-amber-100 text-amber-800'],
+  recusada: ['Recusada', 'bg-red-100 text-red-700'],
+  estornada: ['Estornada', 'bg-navy-100 text-navy-500'],
+}

@@ -6,7 +6,9 @@ import { formatBRL } from '../../store/format'
 // Pagamento do pedido pelo Mercado Pago, dentro do site: formulário oficial do
 // Mercado Pago (Pix, cartão de crédito e débito) e, no Pix, o QR Code com a
 // confirmação automática assim que o pagamento cai.
-export default function PagamentoOnline({ pedido, onAprovado, onPixGerado }) {
+// Também serve para a doação avulsa: `pagar(formData, tipo)` e `consultar()`
+// trocam as chamadas da loja (pedido = { id, total, cliente: { email } }).
+export default function PagamentoOnline({ pedido, onAprovado, onPixGerado, pagar, consultar }) {
   const [fase, setFase] = useState('form') // form | pix | analise
   const [erro, setErro] = useState('')
   const [carregado, setCarregado] = useState(false)
@@ -16,6 +18,10 @@ export default function PagamentoOnline({ pedido, onAprovado, onPixGerado }) {
   aprovadoRef.current = onAprovado
   const pixRef = useRef(onPixGerado)
   pixRef.current = onPixGerado
+  const pagarRef = useRef(pagar)
+  pagarRef.current = pagar
+  const consultarRef = useRef(consultar)
+  consultarRef.current = consultar
 
   // Formulário do Mercado Pago (Payment Brick).
   useEffect(() => {
@@ -51,7 +57,9 @@ export default function PagamentoOnline({ pedido, onAprovado, onPixGerado }) {
             onSubmit: async ({ selectedPaymentMethod, formData }) => {
               setErro('')
               try {
-                const r = await pagarPedido({ pedidoId: pedido.id, numero: pedido.numero, formData, tipo: selectedPaymentMethod })
+                const r = pagarRef.current
+                  ? await pagarRef.current(formData, selectedPaymentMethod)
+                  : await pagarPedido({ pedidoId: pedido.id, numero: pedido.numero, formData, tipo: selectedPaymentMethod })
                 if (r.pagamento === 'aprovado') return aprovadoRef.current(r)
                 if (r.pix) {
                   setPix(r.pix)
@@ -84,7 +92,7 @@ export default function PagamentoOnline({ pedido, onAprovado, onPixGerado }) {
     let ativo = true
     const t = setInterval(async () => {
       try {
-        const r = await statusPedido(pedido.id, pedido.numero)
+        const r = consultarRef.current ? await consultarRef.current() : await statusPedido(pedido.id, pedido.numero)
         if (!ativo) return
         if (r.pagamento === 'aprovado') aprovadoRef.current(r)
         else if (['recusado', 'cancelado'].includes(r.pagamento)) {

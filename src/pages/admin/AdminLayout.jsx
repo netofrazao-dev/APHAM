@@ -18,6 +18,7 @@ import {
   Info,
   UserPlus,
   Trophy,
+  HeartHandshake,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 
@@ -32,7 +33,8 @@ const links = [
   { to: '/admin/calendario', label: 'Calendário', icon: CalendarDays },
   { to: '/admin/novidades', label: 'Novidades', icon: Newspaper },
   { to: '/admin/lives', label: 'Lives APHAM', icon: Radio },
-  { to: '/admin/doacoes', label: 'Doações', icon: HandHeart },
+  { to: '/admin/apadrinhamento', label: 'Apadrinhamento', icon: HeartHandshake },
+  { to: '/admin/doacoes', label: 'Painel da Lei de Incentivo', icon: HandHeart },
   { to: '/admin/mensagens', label: 'Mensagens', icon: Mail },
   { grupo: 'Loja', to: '/admin/pedidos', label: 'Pedidos', icon: ClipboardList },
   { to: '/admin/produtos', label: 'Produtos', icon: Package },

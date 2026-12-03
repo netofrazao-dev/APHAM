@@ -30,6 +30,49 @@ async function mp(caminho, { method = 'GET', body, idempotencia } = {}) {
 export const criarOrder = (body) => mp('/v1/orders', { method: 'POST', body, idempotencia: crypto.randomUUID() })
 export const lerOrder = (id) => mp(`/v1/orders/${encodeURIComponent(id)}`)
 
+// Assinaturas (doação mensal "Apadrinhe um aluno-atleta"): API de preapproval,
+// sem plano, com o cartão tokenizado no site (Card Payment Brick).
+export const criarAssinatura = (body) => mp('/preapproval', { method: 'POST', body, idempotencia: crypto.randomUUID() })
+export const lerAssinatura = (id) => mp(`/preapproval/${encodeURIComponent(id)}`)
+export const alterarAssinatura = (id, body) => mp(`/preapproval/${encodeURIComponent(id)}`, { method: 'PUT', body })
+// Cada cobrança mensal de uma assinatura (aviso "subscription_authorized_payment").
+export const lerCobrancaAssinatura = (id) => mp(`/authorized_payments/${encodeURIComponent(id)}`)
+
+// Assinatura → formato do site. status: ativa | pendente | pausada | cancelada.
+export function normalizarAssinatura(a) {
+  const st = { authorized: 'ativa', pending: 'pendente', paused: 'pausada', cancelled: 'cancelada' }[a.status] || a.status
+  const s = a.summarized || {}
+  return {
+    mpId: a.id,
+    referencia: a.external_reference,
+    status: st,
+    valor: Number(a.auto_recurring?.transaction_amount) || null,
+    proximaCobranca: a.next_payment_date || null,
+    cobrancas: Number(s.charged_quantity) || 0,
+    totalCobrado: Number(s.charged_amount) || 0,
+    ultimaCobranca: s.last_charged_date || null,
+    // red = cobranças recusadas pendentes (o Mercado Pago tenta de novo por alguns dias).
+    semaforo: s.semaphore || null,
+    metodo: a.payment_method_id || null,
+  }
+}
+
+// Cobrança mensal → formato do site. status: aprovado | recusado | pendente.
+export function normalizarCobranca(c) {
+  const pg = c.payment || {}
+  const st = pg.status === 'approved' ? 'aprovado' : ['rejected', 'cancelled'].includes(pg.status) || c.status === 'cancelled' ? 'recusado' : 'pendente'
+  return {
+    id: String(c.id),
+    assinatura: c.preapproval_id,
+    status: st,
+    detalhe: pg.status_detail || c.rejection_code || '',
+    valor: Number(c.transaction_amount) || 0,
+    data: c.debit_date || c.date_created || new Date().toISOString(),
+    novaTentativa: c.next_retry_date || null,
+    tentativa: Number(c.retry_attempt) || 0,
+  }
+}
+
 // Status da order → status do pagamento usado no site.
 function statusDaOrder(o, pg) {
   const detalhe = o.status_detail || pg?.status_detail || ''
