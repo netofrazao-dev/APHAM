@@ -103,11 +103,14 @@ export default function Navbar() {
 
         {!site.lojaPausada && (
           <div className="hidden shrink-0 items-center gap-2 xl:flex">
-            {/* Em telas médias só o coração (o menu já ocupa quase tudo); "Doe" aparece nas grandes. */}
+            {/* Em telas médias só o coração (o menu já ocupa quase tudo); "Doe" aparece nas grandes.
+                Só com as doações online ligadas (Admin → Apadrinhamento). */}
+            {settings?.doacoesOnline === true && (
             <Link to="/doe" className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-amber-400 px-2.5 text-sm font-bold text-navy-950 transition-colors hover:bg-amber-300 2xl:px-4" title="Apadrinhe um aluno-atleta" aria-label="Doe: apadrinhe um aluno-atleta">
               <Heart className="h-4 w-4 fill-current" />
               <span className="hidden 2xl:inline">Doe</span>
             </Link>
+            )}
             <Link to="/loja" className="btn-primary whitespace-nowrap px-4 ring-1 ring-white/25 2xl:px-6">
               <ShoppingBag className="h-4 w-4" />
               Loja SocialPlay
@@ -161,10 +164,12 @@ export default function Navbar() {
                 </Link>
               )
             })}
-            <Link to="/doe" onClick={() => setOpen(false)} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-3 font-bold text-navy-950">
-              <Heart className="h-4 w-4 fill-current" />
-              Apadrinhe um aluno-atleta
-            </Link>
+            {settings?.doacoesOnline === true && (
+              <Link to="/doe" onClick={() => setOpen(false)} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-3 font-bold text-navy-950">
+                <Heart className="h-4 w-4 fill-current" />
+                Apadrinhe um aluno-atleta
+              </Link>
+            )}
             {!site.lojaPausada && (
               <Link to="/loja" onClick={() => setOpen(false)} className="btn-primary mt-2 w-full">
                 <ShoppingBag className="h-4 w-4" />

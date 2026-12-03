@@ -108,7 +108,13 @@ async function contador() {
   const rows = (await sb('doacoes_online?select=tipo:data->>tipo,status:data->>status')) || []
   const padrinhos = rows.filter((r) => r.tipo === 'mensal' && ['ativa', 'atrasada'].includes(r.status)).length
   const s = await settings()
-  return { padrinhos, meta: Number(s.metaPadrinhos) || 120 }
+  return { padrinhos, meta: Number(s.metaPadrinhos) || 120, ligado: s.doacoesOnline === true }
+}
+
+// Novas doações só com o interruptor ligado (Admin → Apadrinhamento). Quem já doa
+// continua podendo ver, pagar o Pix do mês, mudar o valor ou cancelar.
+async function exigirLigado() {
+  if ((await settings()).doacoesOnline !== true) falha(503, 'As doações online começam em breve. Enquanto isso, doe pelo Pix comunicacao.apham@gmail.com.')
 }
 
 // Erro do Mercado Pago → mensagem para o doador (o detalhe técnico vai para o log).
@@ -164,6 +170,7 @@ async function criarOrderDoacao(d, { formData = {}, tipoCartao, chave, sufixo })
 
 async function doacaoAvulsa(req, b) {
   if (!mpOk()) falha(503, 'Pagamento online ainda não configurado.')
+  await exigirLigado()
   const ipHash = await protegerEnvio(req, b)
   const v = validarDoador(b, 'avulsa')
   const formData = b.formData || {}
@@ -193,6 +200,7 @@ async function doacaoAvulsa(req, b) {
 
 async function doacaoMensal(req, b) {
   if (!mpOk()) falha(503, 'Pagamento online ainda não configurado.')
+  await exigirLigado()
   const metodo = METODOS_MENSAL.includes(b.metodo) ? b.metodo : 'cartao'
   const ipHash = await protegerEnvio(req, b)
   const v = validarDoador(b, 'mensal')
@@ -378,7 +386,8 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     try {
       res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300')
-      return res.status(200).json({ ok: true, configurado: mpOk(), ...(await contador()) })
+      const c = await contador()
+      return res.status(200).json({ ok: true, configurado: mpOk() && c.ligado, padrinhos: c.padrinhos, meta: c.meta })
     } catch (e) {
       // Tabela ainda não criada (supabase/apadrinhamento.sql): a página mostra só o Pix direto.
       console.error('doacao contador', String(e))

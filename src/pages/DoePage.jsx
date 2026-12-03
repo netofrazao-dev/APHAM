@@ -12,6 +12,7 @@ import { MP_PUBLIC_KEY } from '../lib/mercadopago'
 import { acaoDoacao, contadorPadrinhos } from '../lib/doacao'
 import { doacao as contaApham } from '../data/content'
 import { formatBRL } from '../store/format'
+import { useStore } from '../store/StoreContext'
 
 // /doe — campanha "Apadrinhe um aluno-atleta": doação mensal (cartão de crédito,
 // cobrado sozinho todo mês, ou Pix todo mês com lembrete) ou doação única por
@@ -56,11 +57,14 @@ function Contador({ c }) {
 
 function PixDireto() {
   const [copiado, setCopiado] = useState(false)
-  const chave = contaApham.cnpj.replace(/\D/g, '')
+  const chave = contaApham.pixChave
   return (
     <div className="rounded-2xl border border-navy-100 bg-paper p-5 text-sm text-navy-700">
       <p className="font-semibold text-navy-900">Prefere fazer um Pix direto?</p>
-      <p className="mt-1">Chave Pix (CNPJ da APHAM): <strong className="font-mono">{contaApham.cnpj}</strong></p>
+      <p className="mt-1">
+        Chave Pix ({contaApham.pixTipo.toLowerCase()}): <strong className="break-all font-mono">{contaApham.pixChave}</strong>
+      </p>
+      <p className="mt-1 text-xs text-navy-500">Conta da APHAM no {contaApham.instituicao}. Confira o nome APHAM antes de confirmar.</p>
       <button
         type="button"
         onClick={async () => {
@@ -82,6 +86,9 @@ function PixDireto() {
 }
 
 export default function DoePage() {
+  const { settings } = useStore()
+  // Interruptor do painel (Admin → Apadrinhamento): desligado, a página só mostra o Pix direto.
+  const ligado = settings?.doacoesOnline === true
   const [contador, setContador] = useState(null)
   const [tipo, setTipo] = useState('mensal')
   const [valor, setValor] = useState(30)
@@ -105,7 +112,7 @@ export default function DoePage() {
 
   const valorFinal = outro ? Number(String(outro).replace(',', '.')) || 0 : valor
   // Doação online só com a chave do Mercado Pago e o banco pronto (senão, só o Pix direto).
-  const online = Boolean(MP_PUBLIC_KEY) && contador?.configurado !== false
+  const online = ligado && Boolean(MP_PUBLIC_KEY) && contador?.configurado !== false
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const mudarTipo = (t) => {
     setTipo(t)
@@ -183,7 +190,10 @@ export default function DoePage() {
               Muitos dos nossos atletas, em Breves, no Marajó, não têm nem um tênis para jogar. Com <strong className="text-amber-300">R$ 1 por dia</strong>, você calça e veste
               um aluno-atleta da APHAM.
             </p>
-            {contador?.configurado !== false && <Contador c={contador} />}
+            {ligado && contador?.configurado !== false && <Contador c={contador} />}
+            {!ligado && (
+              <p className="mt-6 inline-flex rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-amber-200 ring-1 ring-white/15">A campanha começa em janeiro. Enquanto isso, doe por Pix 💙</p>
+            )}
             <a href="#doar" className="btn-accent mt-8">
               Quero ajudar
             </a>
@@ -347,7 +357,10 @@ export default function DoePage() {
                           {tipo === 'mensal' ? ' por mês' : ''}
                         </button>
                       ) : (
-                        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">A doação online ainda está sendo ativada. Enquanto isso, use o Pix abaixo.</p>
+                        <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
+                          {ligado ? 'A doação online ainda está sendo ativada.' : 'A doação online (todo mês ou única) começa em janeiro.'} Enquanto isso, faça um Pix para{' '}
+                          <strong className="break-all">{contaApham.pixChave}</strong>.
+                        </p>
                       )}
                     </form>
                   )}

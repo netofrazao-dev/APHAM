@@ -67,10 +67,10 @@ export async function pixQrDataUrl(payload) {
   }
 }
 
-// Pix da loja: a chave das Configurações ou, se estiver vazia, o CNPJ da APHAM
-// (a mesma chave Pix das doações, conta da Caixa).
+// Pix da loja: a chave das Configurações ou, se estiver vazia, a chave Pix das
+// doações (e-mail da conta da APHAM no Mercado Pago).
 export const pixDaLoja = (s) => ({
-  chave: (s?.pixChave || '').trim() || doacao.cnpj.replace(/\D/g, ''),
+  chave: (s?.pixChave || '').trim() || doacao.pixChave,
   nome: s?.pixNome || 'APHAM',
   cidade: s?.pixCidade || 'BREVES',
 })

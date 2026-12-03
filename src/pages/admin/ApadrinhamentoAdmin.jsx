@@ -119,6 +119,23 @@ export default function ApadrinhamentoAdmin() {
         </Link>
       </PageTitle>
 
+      {/* Interruptor geral das doações online no site. */}
+      <Card className={`mb-4 ${settings.doacoesOnline === true ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60'}`}>
+        <label className="flex items-start gap-3">
+          <input type="checkbox" checked={settings.doacoesOnline === true} onChange={(e) => updateSettings({ doacoesOnline: e.target.checked })} className="mt-1 h-5 w-5 rounded border-navy-300 text-cyan-500" />
+          <span>
+            <span className="block font-display font-bold text-navy-900">
+              Doações online no site: {settings.doacoesOnline === true ? 'LIGADAS' : 'desligadas'}
+            </span>
+            <span className="block text-sm text-navy-600">
+              {settings.doacoesOnline === true
+                ? 'O botão “Doe” aparece no menu e a página /doe aceita doações (todo mês e únicas).'
+                : 'Ninguém consegue doar online ainda: a página /doe mostra só o Pix (comunicacao.apham@gmail.com) e o botão “Doe” fica escondido. Ligue quando a campanha começar (janeiro), depois de rodar o SQL e configurar o webhook.'}
+            </span>
+          </span>
+        </label>
+      </Card>
+
       {erro && <Card className="mb-4 border-amber-200 bg-amber-50 text-sm font-semibold text-amber-800">{erro}</Card>}
 
       {/* Métricas */}

@@ -19,19 +19,23 @@ function useCopiar(texto) {
   return [ok, copiar]
 }
 
-// Chave Pix em destaque: o CNPJ da APHAM é a chave Pix da conta da Caixa.
+// Chave Pix em destaque: e-mail da conta da APHAM no Mercado Pago.
 function ChavePix() {
-  const [ok, copiar] = useCopiar(doacao.cnpj.replace(/\D/g, ''))
+  const [ok, copiar] = useCopiar(doacao.pixChave)
   return (
     <div className="rounded-2xl bg-[#32bcad]/15 p-5 ring-1 ring-[#32bcad]/50 sm:col-span-2">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#32bcad] text-white">
             <Zap className="h-5 w-5" />
           </span>
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#6ee7d8]">Chave Pix · CNPJ</p>
-            <p className="mt-0.5 select-all whitespace-nowrap font-display text-xl font-extrabold text-white sm:text-2xl">{doacao.cnpj}</p>
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#6ee7d8]">Chave Pix · {doacao.pixTipo}</p>
+            <p className="mt-0.5 select-all break-words font-display text-lg font-extrabold text-white sm:text-2xl">
+              {/* Em tela estreita, quebra a linha antes do @ (não no meio da palavra). */}
+              {doacao.pixChave.split('@')[0]}
+              <wbr />@{doacao.pixChave.split('@')[1]}
+            </p>
           </div>
         </div>
         <button
@@ -45,8 +49,8 @@ function ChavePix() {
         </button>
       </div>
       <p className="mt-3 text-sm text-white/75">
-        O CNPJ da APHAM é a chave Pix da conta: no app do banco, escolha <strong className="text-white">Pix → CNPJ</strong> e cole a chave. A
-        doação cai direto nesta conta da Caixa.
+        No app do seu banco, escolha <strong className="text-white">Pix → E-mail</strong>, cole a chave e confira o nome <strong className="text-white">APHAM</strong> antes de
+        confirmar. A doação cai direto na conta da associação.
       </p>
     </div>
   )
@@ -85,30 +89,29 @@ export default function Doacao() {
           </span>
           <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">Faça sua doação</h2>
           <p className="mt-4 text-ink/70">
-            Qualquer valor ajuda a manter os treinos, os projetos e as ações sociais da APHAM. Faça um <strong className="text-navy-900">Pix</strong> ou uma
-            transferência para a conta oficial da associação:
+            Qualquer valor ajuda a manter os treinos, os projetos e as ações sociais da APHAM. Faça um <strong className="text-navy-900">Pix</strong> para a conta
+            oficial da associação:
           </p>
         </Reveal>
 
         <Reveal delay={0.05}>
           <div className="mt-10 overflow-hidden rounded-3xl bg-navy-950 shadow-lift">
-            <div className="flex items-center gap-4 border-b border-white/10 bg-[#005ca9] px-6 py-5 sm:px-8">
-              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-[#005ca9]">
+            <div className="flex items-center gap-4 border-b border-white/10 bg-[#0b3b73] px-6 py-5 sm:px-8">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-[#0b3b73]">
                 <Landmark className="h-6 w-6" />
               </span>
               <div>
-                <p className="font-display text-xl font-extrabold text-white">{doacao.banco}</p>
-                <p className="text-sm text-white/80">{doacao.tipo}</p>
+                <p className="font-display text-xl font-extrabold text-white">Pix da APHAM</p>
+                <p className="text-sm text-white/80">Conta da associação no {doacao.instituicao}</p>
               </div>
             </div>
             <div className="grid grid-cols-1 gap-3 p-6 sm:grid-cols-2 sm:p-8">
               <ChavePix />
-              <Dado rotulo="Agência" valor={doacao.agencia} />
-              <Dado rotulo="Conta corrente" valor={doacao.conta} />
-              <div className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10 sm:col-span-2">
+              <div className="rounded-2xl bg-white/[0.06] p-4 ring-1 ring-white/10">
                 <p className="text-xs font-semibold uppercase tracking-wide text-cyan-300">Titular</p>
                 <p className="mt-1 font-display text-base font-extrabold leading-snug text-white">{doacao.titular}</p>
               </div>
+              <Dado rotulo="CNPJ" valor={doacao.cnpj} copiar={doacao.cnpj.replace(/\D/g, '')} />
             </div>
           </div>
         </Reveal>
