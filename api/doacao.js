@@ -366,7 +366,7 @@ async function adesao(req, b) {
           payer_email: txt(b.emailCartao, 160) || v.email,
           card_token_id: String(b.cardToken),
           auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: c.valor, currency_id: 'BRL' },
-          back_url: `${SITE()}/doe`,
+          back_url: `${SITE()}/apadrinhe`,
           status: 'authorized',
         },
         idempotencia(b.chave, `assinatura-${tentativa}`)

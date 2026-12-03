@@ -114,7 +114,7 @@ export default function ParceirosPage() {
             <p className="mt-4 rounded-2xl bg-white p-4 text-sm text-navy-600 ring-1 ring-navy-100">
               <Heart className="mr-1.5 inline h-4 w-4 text-amber-500" />
               É pessoa física? Você pode{' '}
-              <Link to="/doe" className="font-semibold text-cyan-700 hover:underline">
+              <Link to="/apadrinhe" className="font-semibold text-cyan-700 hover:underline">
                 apadrinhar um aluno atleta
               </Link>{' '}
               com {formatBRL(dados?.campanha?.valor || 30)} por mês.

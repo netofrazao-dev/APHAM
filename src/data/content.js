@@ -940,7 +940,7 @@ export const faq = [
   {
     pergunta: 'Como faço uma doação ou viro parceiro?',
     resposta:
-      'Você pode doar, ser voluntário ou firmar parceria. Para doar, faça um Pix para a chave comunicacao.apham@gmail.com (e-mail), da conta da APHAM no Mercado Pago. Os dados estão na página “Apadrinhe um Aluno Atleta” (handebolmarajo.org/doe). Para parcerias, fale conosco pelo formulário de contato ou WhatsApp.',
+      'Você pode doar, ser voluntário ou firmar parceria. Para doar, faça um Pix para a chave comunicacao.apham@gmail.com (e-mail), da conta da APHAM no Mercado Pago. Para apadrinhar um aluno atleta, veja handebolmarajo.org/apadrinhe; empresas podem ser Parceiras do Projeto em handebolmarajo.org/parceiros. Para parcerias, fale conosco pelo formulário de contato ou WhatsApp.',
   },
   {
     pergunta: 'A APHAM tem uma loja oficial?',

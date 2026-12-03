@@ -458,7 +458,7 @@ export const emails = {
     texto:
       `${primeiroNome(d.nome)}, recebemos a sua doação de ${brl(d.valor)}. Muito obrigado!\n\n` +
       'Ela ajuda a manter os treinos, os projetos e as ações sociais da APHAM no Marajó.\n\n' +
-      `Quer ir além? Apadrinhe um aluno atleta: ${SITE()}/doe` +
+      `Quer ir além? Apadrinhe um aluno atleta: ${SITE()}/apadrinhe` +
       assinaturaEmail,
   }),
   cancelada: (d) => ({
@@ -466,7 +466,7 @@ export const emails = {
     texto:
       (ehParceiro(d)
         ? `${primeiroNome(d.nome)}, a parceria da ${d.empresa} foi cancelada e não haverá novas cobranças. Obrigado por tudo o que vocês fizeram pelos nossos alunos atletas. Se quiserem voltar, é só acessar ${SITE()}/parceiros 🤝`
-        : `${primeiroNome(d.nome)}, o seu apadrinhamento foi cancelado e não haverá novas cobranças. Obrigado por tudo o que você fez pelos nossos alunos atletas. Se quiser voltar, é só acessar ${SITE()}/doe 💛`) +
+        : `${primeiroNome(d.nome)}, o seu apadrinhamento foi cancelado e não haverá novas cobranças. Obrigado por tudo o que você fez pelos nossos alunos atletas. Se quiser voltar, é só acessar ${SITE()}/apadrinhe 💛`) +
       assinaturaEmail,
   }),
 }

@@ -291,7 +291,7 @@ export default function MinhaDoacaoPage() {
                 <div className="rounded-3xl bg-navy-950 p-6 text-center text-white">
                   <Heart className="mx-auto h-8 w-8 text-amber-300" />
                   <p className="mt-3 font-semibold">{parceiro ? 'Quer voltar a ser parceiro?' : 'Quer voltar a apadrinhar?'}</p>
-                  <Link to={parceiro ? '/parceiros' : '/doe'} className="btn-accent mt-4">
+                  <Link to={parceiro ? '/parceiros' : '/apadrinhe'} className="btn-accent mt-4">
                     {parceiro ? 'Ver o programa Parceiros do Projeto' : 'Ver os alunos atletas'}
                   </Link>
                 </div>

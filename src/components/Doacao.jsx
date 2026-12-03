@@ -117,7 +117,7 @@ export default function Doacao() {
         </Reveal>
 
         <Reveal delay={0.08}>
-          <Link to="/doe" className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-amber-50 p-5 text-center ring-1 ring-amber-200 transition-shadow hover:shadow-lift sm:flex-row sm:text-left">
+          <Link to="/apadrinhe" className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-amber-50 p-5 text-center ring-1 ring-amber-200 transition-shadow hover:shadow-lift sm:flex-row sm:text-left">
             <span className="text-4xl">💛</span>
             <span className="flex-1">
               <span className="block font-display text-lg font-extrabold text-navy-900">Apadrinhe um Aluno Atleta!</span>

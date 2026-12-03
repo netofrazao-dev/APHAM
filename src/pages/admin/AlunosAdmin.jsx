@@ -85,7 +85,7 @@ export default function AlunosAdmin() {
     <div>
       <PageTitle title="Alunos atletas" subtitle={`Campanha Apadrinhe um Aluno Atleta · ${comPadrinho} de ${total} com padrinho`}>
         <div className="flex items-center gap-3">
-          <Link to="/doe" target="_blank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-700 hover:underline">
+          <Link to="/apadrinhe" target="_blank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-700 hover:underline">
             Ver no site
             <ExternalLink className="h-4 w-4" />
           </Link>

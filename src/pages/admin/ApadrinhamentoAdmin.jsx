@@ -9,7 +9,7 @@ import { formatBRL } from '../../store/format'
 import { PageTitle, Card, inputCls } from './ui'
 import { ListaEditavel, BarraSalvar, useRascunho } from './ListaEditavel'
 
-// Admin → Apadrinhamento: padrinhos (pessoa física, /doe), Parceiros do Projeto
+// Admin → Apadrinhamento: padrinhos (pessoa física, /apadrinhe), Parceiros do Projeto
 // (empresas, /parceiros) e doações avulsas feitas pelo site. Métricas, quem está
 // em atraso, lembretes pelo WhatsApp, logos dos parceiros (rodapé) e configurações.
 
@@ -158,7 +158,7 @@ export default function ApadrinhamentoAdmin() {
             />
           </label>
           <p className="flex-1 text-sm text-navy-600">
-            Até essa data (padrão: <strong>4 de janeiro</strong>), as páginas /doe e /parceiros mostram a <strong>contagem regressiva</strong> e a adesão fica travada. O Pix e a
+            Até essa data (padrão: <strong>4 de janeiro</strong>), as páginas /doe, /apadrinhe e /parceiros mostram a <strong>contagem regressiva</strong> e a adesão fica travada. O Pix e a
             doação única continuam liberados. No dia, abre sozinho.
           </p>
         </div>
@@ -207,7 +207,7 @@ export default function ApadrinhamentoAdmin() {
         <div className="mt-2 h-3 overflow-hidden rounded-full bg-navy-100">
           <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-cyan-500" style={{ width: `${Math.max(Math.min(100, Math.round((parceirosAtivos.length / metaParN) * 100)), 1)}%` }} />
         </div>
-        <p className="mt-2 text-xs text-navy-400">Os mesmos contadores aparecem nas páginas /doe e /parceiros.</p>
+        <p className="mt-2 text-xs text-navy-400">Os mesmos contadores aparecem nas páginas /doe, /apadrinhe e /parceiros.</p>
       </Card>
 
       {/* Padrinhos */}
@@ -254,7 +254,7 @@ export default function ApadrinhamentoAdmin() {
               : 'Ainda não há empresas parceiras. Divulgue a página handebolmarajo.org/parceiros!'
             : padrinhos.length
               ? 'Nenhum padrinho com esse filtro.'
-              : 'Ainda não há padrinhos. Divulgue a página de doação (handebolmarajo.org/doe)!'}
+              : 'Ainda não há padrinhos. Divulgue a página handebolmarajo.org/apadrinhe!'}
         </Card>
       ) : (
         <div className="space-y-2">
