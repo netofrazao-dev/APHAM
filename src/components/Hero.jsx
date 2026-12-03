@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
-import { HeartHandshake, ChevronDown, Youtube, Facebook, Instagram, Linkedin } from 'lucide-react'
+import { Heart, ChevronDown, Youtube, Facebook, Instagram, Linkedin } from 'lucide-react'
 import { hero, assinaturaSocialPlay, site, redesHeader } from '../data/content'
 import { useStore } from '../store/StoreContext'
 import HeroFeed from './HeroFeed'
@@ -152,12 +152,13 @@ export default function Hero() {
             >
               {hero.ctaQuemSomos.label}
             </Link>
+            {/* Destaque: brilho pulsando em volta e coração batendo. */}
             <Link
               to={hero.ctaApoie.href}
-              className="inline-flex items-center justify-center gap-2 rounded-full border-2 border-white bg-[#7cb342] px-8 py-4 text-base font-bold text-white shadow-lift transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#6ba233]"
+              className="relative inline-flex items-center justify-center gap-2.5 rounded-full border-2 border-white bg-[#7cb342] px-8 py-4 text-base font-bold text-white shadow-lift transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#6ba233] motion-safe:animate-brilho"
             >
               {hero.ctaApoie.label}
-              <HeartHandshake className="h-9 w-9" />
+              <Heart className="h-7 w-7 fill-white motion-safe:animate-batida" />
             </Link>
           </motion.div>
         </div>

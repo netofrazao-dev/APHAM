@@ -58,6 +58,17 @@ export default {
           '0%, 100%': { transform: 'scale(1)' },
           '50%': { transform: 'scale(1.07)' },
         },
+        // Botão "Apoie o nosso projeto": coração batendo e brilho em volta.
+        batida: {
+          '0%, 40%, 100%': { transform: 'scale(1)' },
+          '10%': { transform: 'scale(1.25)' },
+          '20%': { transform: 'scale(1)' },
+          '30%': { transform: 'scale(1.18)' },
+        },
+        brilho: {
+          '0%, 100%': { boxShadow: '0 0 0 0 rgba(124,179,66,0.55), 0 24px 60px -20px rgba(16,29,57,0.38)' },
+          '50%': { boxShadow: '0 0 0 12px rgba(124,179,66,0), 0 24px 60px -20px rgba(16,29,57,0.38)' },
+        },
         float: {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-12px)' },
@@ -70,6 +81,8 @@ export default {
       animation: {
         'fade-up': 'fade-up 0.7s ease-out both',
         float: 'float 6s ease-in-out infinite',
+        batida: 'batida 1.6s ease-in-out infinite',
+        brilho: 'brilho 2s ease-out infinite',
         respira: 'respira 5s ease-in-out infinite',
         kenburns: 'kenburns 12s ease-out both',
       },

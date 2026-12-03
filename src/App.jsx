@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route } from 'react-router-dom'
+import { Routes, Route, Navigate } from 'react-router-dom'
 import ScrollToTop from './components/ScrollToTop'
 import Home from './pages/Home'
 
@@ -28,7 +28,6 @@ const LivesPage = lazy(() => import('./pages/LivesPage'))
 const PostsAnteriores = lazy(() => import('./pages/PostsAnteriores'))
 const NovidadePage = lazy(() => import('./pages/NovidadePage'))
 const MarajoSolidarioPage = lazy(() => import('./pages/MarajoSolidarioPage'))
-const ApoiePage = lazy(() => import('./pages/ApoiePage'))
 const QuemSomosPage = lazy(() => import('./pages/QuemSomosPage'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const DoePage = lazy(() => import('./pages/DoePage'))
@@ -72,7 +71,8 @@ export default function App() {
           <Route path="/posts-anteriores" element={<PostsAnteriores />} />
           <Route path="/novidades/:id" element={<NovidadePage />} />
           <Route path="/marajo-solidario" element={<MarajoSolidarioPage />} />
-          <Route path="/apoie" element={<ApoiePage />} />
+          {/* A antiga página Apoie agora leva direto à campanha. */}
+          <Route path="/apoie" element={<Navigate to="/doe" replace />} />
           <Route path="/doe" element={<DoePage />} />
           <Route path="/doe/minha-doacao" element={<MinhaDoacaoPage />} />
           <Route path="/quem-somos" element={<QuemSomosPage />} />

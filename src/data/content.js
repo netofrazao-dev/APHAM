@@ -73,7 +73,7 @@ export const hero = {
   titulo: 'Muito mais que handebol',
   // Assinatura script que aparece ao lado da logo no topo.
   assinatura: 'Handebol · Marajó · Pará!',
-  ctaApoie: { label: 'Apoie o nosso projeto', href: '/apoie' },
+  ctaApoie: { label: 'Apoie o nosso projeto', href: '/doe' },
   ctaQuemSomos: { label: 'Quem somos', href: '/quem-somos' },
 }
 
@@ -940,7 +940,7 @@ export const faq = [
   {
     pergunta: 'Como faço uma doação ou viro parceiro?',
     resposta:
-      'Você pode doar, ser voluntário ou firmar parceria. Para doar, faça um Pix para a chave comunicacao.apham@gmail.com (e-mail), da conta da APHAM no Mercado Pago. Os dados estão na página “Apoie”. Para parcerias, fale conosco pelo formulário de contato ou WhatsApp.',
+      'Você pode doar, ser voluntário ou firmar parceria. Para doar, faça um Pix para a chave comunicacao.apham@gmail.com (e-mail), da conta da APHAM no Mercado Pago. Os dados estão na página “Apadrinhe um Aluno Atleta” (handebolmarajo.org/doe). Para parcerias, fale conosco pelo formulário de contato ou WhatsApp.',
   },
   {
     pergunta: 'A APHAM tem uma loja oficial?',

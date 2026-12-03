@@ -474,9 +474,6 @@ export default function DoePage() {
                 <p className="mx-auto mt-4 max-w-2xl text-lg text-white/80">
                   Com R$ 1,00 por dia, você ajuda a dar dignidade, disciplina e oportunidade a quem sonha com um futuro melhor por meio do esporte e da educação.
                 </p>
-                <button type="button" onClick={irParaAlunos} className="btn-accent mt-7">
-                  👉 QUERO SER PADRINHO
-                </button>
               </div>
             </div>
           </Reveal>
