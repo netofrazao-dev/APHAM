@@ -6,6 +6,7 @@ import Logo from './Logo'
 import Icon from './Icon'
 import MarajoaraBand from './MarajoaraBand'
 import Patrocinadores from './Patrocinadores'
+import ParceirosRodape from './ParceirosRodape'
 import CreditoDev from './CreditoDev'
 
 export default function Footer() {
@@ -114,6 +115,7 @@ export default function Footer() {
         </div>
 
         <Patrocinadores />
+        <ParceirosRodape />
 
         <div className="mt-12 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-xs text-white/50 sm:flex-row">
           <p>

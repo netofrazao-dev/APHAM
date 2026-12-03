@@ -60,7 +60,7 @@ export default function MinhaDoacaoPage() {
       const r = await acaoDoacao('cancelar', { id, token, motivo })
       setD(r.doacao)
       setModo('')
-      setAviso('Apadrinhamento cancelado. Não haverá novas cobranças. Obrigado por tudo! 💛')
+      setAviso(`${parceiro ? 'Parceria cancelada' : 'Apadrinhamento cancelado'}. Não haverá novas cobranças. Obrigado por tudo! 💛`)
     } catch (er) {
       alert(er.message)
     } finally {
@@ -70,12 +70,21 @@ export default function MinhaDoacaoPage() {
 
   const [rotulo, cor] = STATUS_DOACAO[d?.status] || [d?.status, 'bg-navy-100 text-navy-600']
   const mensal = d?.tipo === 'mensal'
+  const parceiro = d?.perfil === 'parceiro'
+  const programa = parceiro ? 'parceria' : 'apadrinhamento'
+  useEffect(() => {
+    if (parceiro) document.title = 'Minha parceria · APHAM'
+  }, [parceiro])
   const manual = mensal && ['pix', 'boleto'].includes(d.metodo)
   const aberta = mensal && !['cancelada', 'concluida', 'recusada'].includes(d.status)
   const pct = d?.parcelasTotal ? Math.round((d.parcelasPagas / d.parcelasTotal) * 100) : 0
 
   return (
-    <PageShell eyebrow="Apadrinhe um Aluno Atleta" titulo={mensal ? 'Meu apadrinhamento' : 'Minha doação'} descricao="Acompanhe a sua contribuição para a APHAM.">
+    <PageShell
+      eyebrow={parceiro ? 'Parceiros do Projeto' : 'Apadrinhe um Aluno Atleta'}
+      titulo={parceiro ? 'Minha parceria' : mensal ? 'Meu apadrinhamento' : 'Minha doação'}
+      descricao="Acompanhe a sua contribuição para a APHAM."
+    >
       <section className="section-pad py-12 lg:py-16">
         <div className="container-x max-w-2xl">
           {erro && (
@@ -100,7 +109,7 @@ export default function MinhaDoacaoPage() {
                     <p className="text-sm text-navy-600">Olá, {String(d.nome).split(' ')[0]}! 💛</p>
                     {mensal ? (
                       <p className="mt-1 font-display text-2xl font-extrabold text-navy-900">
-                        {d.alunoNome ? `Padrinho(a) de ${d.alunoNome}` : 'Apadrinhamento'}
+                        {parceiro ? `🤝 ${d.empresa || 'Parceria'}` : d.alunoNome ? `Padrinho(a) de ${d.alunoNome}` : 'Apadrinhamento'}
                       </p>
                     ) : (
                       <p className="mt-1 font-display text-3xl font-extrabold text-navy-900">{formatBRL(d.valor)}</p>
@@ -130,7 +139,7 @@ export default function MinhaDoacaoPage() {
                 )}
                 {manual && d.status === 'atrasada' && (
                   <p className="mt-5 flex gap-2 rounded-xl bg-red-50 p-4 text-sm text-red-800">
-                    <AlertTriangle className="h-5 w-5 shrink-0" />A parcela deste mês está em aberto. Pague abaixo para continuar apadrinhando.
+                    <AlertTriangle className="h-5 w-5 shrink-0" />A parcela deste mês está em aberto. Pague abaixo para {parceiro ? 'manter a parceria' : 'continuar apadrinhando'}.
                   </p>
                 )}
                 {aberta && d.proximaCobranca && (
@@ -138,7 +147,11 @@ export default function MinhaDoacaoPage() {
                     {manual ? `Próxima parcela (${d.parcelasPagas + 1} de ${d.parcelasTotal})` : 'Próxima cobrança'}: vence em <strong>{dataBR(d.proximaCobranca)}</strong>
                   </p>
                 )}
-                {d.status === 'concluida' && <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm font-semibold text-amber-900">Apadrinhamento completo! Obrigado por fazer parte dessa história. 💛</p>}
+                {d.status === 'concluida' && (
+                  <p className="mt-4 rounded-xl bg-amber-50 p-4 text-sm font-semibold text-amber-900">
+                    {parceiro ? 'Parceria completa' : 'Apadrinhamento completo'}! Obrigado por fazer parte dessa história. 💛
+                  </p>
+                )}
                 {d.status === 'pendente' && d.metodo === 'boleto' && d.boletoAberto && !modo && (
                   <p className="mt-4 text-sm text-navy-600">O boleto da 1ª parcela está aguardando a compensação (até 3 dias úteis depois do pagamento).</p>
                 )}
@@ -166,7 +179,7 @@ export default function MinhaDoacaoPage() {
                       setModo('')
                       setCobranca(null)
                       await recarregar()
-                      setAviso('Pagamento recebido! Obrigado por apadrinhar 💛')
+                      setAviso(parceiro ? 'Pagamento recebido! Obrigado, parceiro 🤝' : 'Pagamento recebido! Obrigado por apadrinhar 💛')
                     }}
                     onExpirado={() => {
                       setModo('')
@@ -218,15 +231,19 @@ export default function MinhaDoacaoPage() {
                   )}
                   <button type="button" onClick={() => setModo('cancelar')} className="inline-flex items-center gap-2 rounded-2xl border border-red-200 bg-white px-4 py-3 font-semibold text-red-600 hover:bg-red-50">
                     <XCircle className="h-5 w-5" />
-                    Cancelar apadrinhamento
+                    Cancelar {programa}
                   </button>
                 </div>
               )}
 
               {modo === 'cancelar' && (
                 <form onSubmit={cancelar} className="rounded-3xl border border-red-200 bg-white p-6">
-                  <h2 className="font-display text-lg font-bold text-navy-900">Cancelar o apadrinhamento?</h2>
-                  <p className="mt-2 text-sm text-ink/70">As próximas parcelas não serão cobradas e {d.alunoNome || 'o aluno'} volta para a lista, à espera de um novo padrinho.</p>
+                  <h2 className="font-display text-lg font-bold text-navy-900">Cancelar a {programa}?</h2>
+                  <p className="mt-2 text-sm text-ink/70">
+                    {parceiro
+                      ? 'As próximas parcelas não serão cobradas.'
+                      : `As próximas parcelas não serão cobradas e ${d.alunoNome || 'o aluno'} volta para a lista, à espera de um novo padrinho.`}
+                  </p>
                   <label className="mt-4 block text-sm font-semibold text-navy-800">
                     Quer contar o motivo? <span className="font-normal text-navy-400">(opcional)</span>
                     <textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} className="mt-1.5 w-full rounded-xl border border-navy-200 bg-paper px-3 py-2 outline-none focus:border-cyan-500" />
@@ -237,7 +254,7 @@ export default function MinhaDoacaoPage() {
                       Confirmar cancelamento
                     </button>
                     <button type="button" onClick={() => setModo('')} className="rounded-xl border border-navy-200 px-5 py-2.5 font-semibold text-navy-700">
-                      Continuar apadrinhando
+                      {parceiro ? 'Manter a parceria' : 'Continuar apadrinhando'}
                     </button>
                   </div>
                 </form>
@@ -273,9 +290,9 @@ export default function MinhaDoacaoPage() {
               {d.status === 'cancelada' && (
                 <div className="rounded-3xl bg-navy-950 p-6 text-center text-white">
                   <Heart className="mx-auto h-8 w-8 text-amber-300" />
-                  <p className="mt-3 font-semibold">Quer voltar a apadrinhar?</p>
-                  <Link to="/doe" className="btn-accent mt-4">
-                    Ver os alunos atletas
+                  <p className="mt-3 font-semibold">{parceiro ? 'Quer voltar a ser parceiro?' : 'Quer voltar a apadrinhar?'}</p>
+                  <Link to={parceiro ? '/parceiros' : '/doe'} className="btn-accent mt-4">
+                    {parceiro ? 'Ver o programa Parceiros do Projeto' : 'Ver os alunos atletas'}
                   </Link>
                 </div>
               )}

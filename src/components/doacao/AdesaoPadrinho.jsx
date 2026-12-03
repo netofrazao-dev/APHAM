@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { X, QrCode, FileText, CreditCard, Zap, CheckCircle2, ArrowLeft, Loader2 } from 'lucide-react'
+import { X, QrCode, FileText, CreditCard, Zap, CheckCircle2, ArrowLeft, Loader2, Handshake } from 'lucide-react'
 import PixQr from '../PixQr'
 import BoletoBox from './BoletoBox'
 import PagamentoOnline from '../store/PagamentoOnline'
@@ -9,8 +9,11 @@ import { buscarCep, formatarCep } from '../../store/entrega'
 import { formatBRL } from '../../store/format'
 import AvatarAluno from './AvatarAluno'
 
-// Adesão à campanha "Apadrinhe um Aluno Atleta" (janela sobre a página /doe):
-// dados do padrinho → forma de contribuição → pagamento → pronto.
+// Adesão à campanha "Apadrinhe um Aluno Atleta" (janela sobre a página /doe) ou
+// ao programa "Parceiros do Projeto" (perfil="parceiro", página /parceiros):
+// dados → forma de contribuição → pagamento → pronto.
+// Padrinho: aluno escolhido, R$ 30 fixos. Parceiro: empresa, CNPJ e valor mensal
+// escolhido pela empresa (mínimo R$ 50).
 // Pix e boleto: 1ª parcela agora e as outras todo mês (com lembrete).
 // Cartão: o total em até 10x. Pix Automático: em breve.
 
@@ -23,6 +26,16 @@ const cpfMascara = (v) =>
     .replace(/(\d{3})(\d)/, '$1.$2')
     .replace(/(\d{3})(\d)/, '$1.$2')
     .replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+const cnpjMascara = (v) =>
+  String(v || '')
+    .replace(/\D/g, '')
+    .slice(0, 14)
+    .replace(/^(\d{2})(\d)/, '$1.$2')
+    .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+    .replace(/\.(\d{3})(\d)/, '.$1/$2')
+    .replace(/(\d{4})(\d)/, '$1-$2')
+export const MINIMO_PARCEIRO = 50
+const SUGESTOES_PARCEIRO = [100, 250, 500]
 
 const inputCls = 'w-full rounded-xl border border-navy-200 bg-paper px-4 py-2.5 outline-none focus:border-cyan-500 focus:bg-white'
 
@@ -35,15 +48,19 @@ function Campo({ rotulo, children, className = '' }) {
   )
 }
 
-export default function AdesaoPadrinho({ aluno, campanha, onFechar, onConcluido }) {
-  const valor = campanha?.valor || 30
+export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, onFechar, onConcluido }) {
+  const parceiro = perfil === 'parceiro'
+  const [valorEscolhido, setValorEscolhido] = useState(SUGESTOES_PARCEIRO[0])
+  const [outroValor, setOutroValor] = useState('')
+  const valorParceiro = outroValor ? Number(String(outroValor).replace(/\./g, '').replace(',', '.')) || 0 : valorEscolhido
+  const valor = parceiro ? valorParceiro : campanha?.valor || 30
   const parcelas = campanha?.parcelas || 11
   const total = valor * parcelas
   const parcelaCartao = Math.ceil((total / 10) * 100) / 100
   const mesInicio = MESES[Math.max(0, 11 - parcelas)]
   const [etapa, setEtapa] = useState('dados') // dados | pagamento | pronto
   const [metodo, setMetodo] = useState('pix')
-  const [form, setForm] = useState({ nome: '', email: '', telefone: '' })
+  const [form, setForm] = useState({ nome: '', email: '', telefone: '', empresa: '', cnpj: '' })
   const [pag, setPag] = useState({ cpf: '', cep: '', rua: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' })
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -53,7 +70,11 @@ export default function AdesaoPadrinho({ aluno, campanha, onFechar, onConcluido 
   const robo = useRef(null)
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const setP = (k, v) => setPag((p) => ({ ...p, [k]: v }))
-  const extras = () => ({ chave: chaveRef.current, site: robo.current?.value || '', alunoId: aluno.id })
+  const extras = () => ({
+    chave: chaveRef.current,
+    site: robo.current?.value || '',
+    ...(parceiro ? { perfil: 'parceiro', valor: valorParceiro } : { alunoId: aluno.id }),
+  })
 
   const METODOS = [
     ['pix', QrCode, 'PIX mensal', `${parcelas} × ${formatBRL(valor)}, todo mês`],
@@ -75,9 +96,12 @@ export default function AdesaoPadrinho({ aluno, campanha, onFechar, onConcluido 
   const continuar = async (e) => {
     e.preventDefault()
     setErro('')
-    if (!form.nome.trim().includes(' ')) return setErro('Informe o seu nome completo (nome e sobrenome).')
+    if (parceiro && form.empresa.trim().length < 2) return setErro('Informe o nome da empresa.')
+    if (parceiro && form.cnpj.replace(/\D/g, '').length !== 14) return setErro('Informe o CNPJ da empresa.')
+    if (parceiro && !(valorParceiro >= MINIMO_PARCEIRO)) return setErro(`O valor mensal mínimo é ${formatBRL(MINIMO_PARCEIRO)}.`)
+    if (!form.nome.trim().includes(' ')) return setErro(parceiro ? 'Informe o nome completo do responsável (nome e sobrenome).' : 'Informe o seu nome completo (nome e sobrenome).')
     if (form.telefone.replace(/\D/g, '').length < 10) return setErro('Informe o WhatsApp com DDD.')
-    if (metodo === 'boleto' && pag.cpf.replace(/\D/g, '').length !== 11) return setErro('Para o boleto, informe o CPF.')
+    if (!parceiro && metodo === 'boleto' && pag.cpf.replace(/\D/g, '').length !== 11) return setErro('Para o boleto, informe o CPF.')
     chaveRef.current = novaChave()
     if (metodo === 'cartao_parcelado') return setEtapa('pagamento')
     setEnviando(true)
@@ -105,18 +129,33 @@ export default function AdesaoPadrinho({ aluno, campanha, onFechar, onConcluido 
     setEtapa('pronto')
     onConcluido?.()
   }
-  const primeiroNome = String(aluno.nome || '').split(' ')[0]
+  const primeiroNome = parceiro ? '' : String(aluno.nome || '').split(' ')[0]
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-navy-950/70 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={`Apadrinhar ${aluno.nome}`}>
+    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-navy-950/70 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={parceiro ? 'Seja Parceiro do Projeto' : `Apadrinhar ${aluno.nome}`}>
       <div className="my-4 w-full max-w-xl rounded-3xl bg-paper shadow-lift">
         <div className="flex items-center gap-3 border-b border-navy-100 p-5">
-          <AvatarAluno aluno={aluno} className="h-14 w-14 text-lg" />
-          <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Apadrinhar</p>
-            <p className="truncate font-display text-xl font-extrabold text-navy-900">{aluno.nome}</p>
-            <p className="text-xs text-navy-500">{[aluno.idade && `${aluno.idade} anos`, aluno.categoria].filter(Boolean).join(' · ')}</p>
-          </div>
+          {parceiro ? (
+            <>
+              <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-cyan-100 text-cyan-700">
+                <Handshake className="h-7 w-7" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Seja parceiro</p>
+                <p className="truncate font-display text-xl font-extrabold text-navy-900">Parceiros do Projeto</p>
+                <p className="text-xs text-navy-500">Merenda e materiais esportivos</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <AvatarAluno aluno={aluno} className="h-14 w-14 text-lg" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Apadrinhar</p>
+                <p className="truncate font-display text-xl font-extrabold text-navy-900">{aluno.nome}</p>
+                <p className="text-xs text-navy-500">{[aluno.idade && `${aluno.idade} anos`, aluno.categoria].filter(Boolean).join(' · ')}</p>
+              </div>
+            </>
+          )}
           <button type="button" onClick={onFechar} className="inline-flex h-10 w-10 items-center justify-center rounded-xl text-navy-500 hover:bg-navy-100" aria-label="Fechar">
             <X className="h-5 w-5" />
           </button>
@@ -126,14 +165,56 @@ export default function AdesaoPadrinho({ aluno, campanha, onFechar, onConcluido 
           {etapa === 'dados' && (
             <form onSubmit={continuar} className="space-y-5">
               <input ref={robo} type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+              {parceiro && (
+                <div>
+                  <p className="mb-2 text-sm font-semibold text-navy-800">Valor mensal da empresa</p>
+                  <div className="grid grid-cols-4 gap-2">
+                    {SUGESTOES_PARCEIRO.map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => {
+                          setValorEscolhido(v)
+                          setOutroValor('')
+                        }}
+                        aria-pressed={!outroValor && valorEscolhido === v}
+                        className={`rounded-xl border-2 py-2.5 font-display text-lg font-extrabold ${!outroValor && valorEscolhido === v ? 'border-cyan-500 bg-cyan-50 text-cyan-800' : 'border-navy-100 bg-white text-navy-800'}`}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                    <input
+                      inputMode="decimal"
+                      value={outroValor}
+                      onChange={(e) => setOutroValor(e.target.value.replace(/[^\d,.]/g, ''))}
+                      placeholder="Outro"
+                      aria-label="Outro valor mensal"
+                      className={`rounded-xl border-2 px-2 text-center font-display text-lg font-extrabold outline-none ${outroValor ? 'border-cyan-500 bg-cyan-50' : 'border-navy-100'}`}
+                    />
+                  </div>
+                  <p className="mt-1.5 text-xs text-navy-500">Valor mínimo: {formatBRL(MINIMO_PARCEIRO)} por mês.</p>
+                </div>
+              )}
               <div className="rounded-2xl bg-navy-950 p-4 text-sm text-white">
                 <p className="font-semibold">
                   {formatBRL(valor)} por mês · {parcelas} {parcelas === 1 ? 'parcela' : 'parcelas'} ({mesInicio === 'janeiro' ? 'janeiro a novembro' : `${mesInicio} a novembro`})
                 </p>
-                <p className="mt-0.5 text-white/70">Total: {formatBRL(total)} para o Kit do Aluno Atleta de {primeiroNome}.</p>
+                <p className="mt-0.5 text-white/70">
+                  {parceiro ? `Total: ${formatBRL(total)} para a merenda e os materiais esportivos do Projeto.` : `Total: ${formatBRL(total)} para o Kit do Aluno Atleta de ${primeiroNome}.`}
+                </p>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <Campo rotulo="Seu nome completo" className="sm:col-span-2">
+                {parceiro && (
+                  <>
+                    <Campo rotulo="Nome da empresa" className="sm:col-span-2">
+                      <input required value={form.empresa} onChange={set('empresa')} autoComplete="organization" className={inputCls} />
+                    </Campo>
+                    <Campo rotulo="CNPJ" className="sm:col-span-2">
+                      <input required inputMode="numeric" value={form.cnpj} onChange={(e) => setForm((f) => ({ ...f, cnpj: cnpjMascara(e.target.value) }))} placeholder="00.000.000/0000-00" className={inputCls} />
+                    </Campo>
+                  </>
+                )}
+                <Campo rotulo={parceiro ? 'Nome completo do responsável' : 'Seu nome completo'} className="sm:col-span-2">
                   <input required value={form.nome} onChange={set('nome')} autoComplete="name" className={inputCls} />
                 </Campo>
                 <Campo rotulo="E-mail">
@@ -180,12 +261,16 @@ export default function AdesaoPadrinho({ aluno, campanha, onFechar, onConcluido 
 
               {metodo === 'boleto' && (
                 <div className="rounded-2xl border border-navy-100 bg-white p-4">
-                  <p className="mb-3 text-xs text-navy-500">O boleto registrado exige CPF e endereço de quem paga.</p>
+                  <p className="mb-3 text-xs text-navy-500">
+                    {parceiro ? 'O boleto sai no CNPJ da empresa. Informe o endereço da empresa.' : 'O boleto registrado exige CPF e endereço de quem paga.'}
+                  </p>
                   <div className="grid grid-cols-6 gap-3">
-                    <Campo rotulo="CPF" className="col-span-6 sm:col-span-3">
-                      <input inputMode="numeric" value={pag.cpf} onChange={(e) => setP('cpf', cpfMascara(e.target.value))} placeholder="000.000.000-00" className={inputCls} />
-                    </Campo>
-                    <Campo rotulo={buscandoCep ? 'CEP (buscando…)' : 'CEP'} className="col-span-6 sm:col-span-3">
+                    {!parceiro && (
+                      <Campo rotulo="CPF" className="col-span-6 sm:col-span-3">
+                        <input inputMode="numeric" value={pag.cpf} onChange={(e) => setP('cpf', cpfMascara(e.target.value))} placeholder="000.000.000-00" className={inputCls} />
+                      </Campo>
+                    )}
+                    <Campo rotulo={buscandoCep ? 'CEP (buscando…)' : 'CEP'} className={`col-span-6 ${parceiro ? '' : 'sm:col-span-3'}`}>
                       <input inputMode="numeric" value={pag.cep} onChange={(e) => mudarCep(e.target.value)} placeholder="00000-000" className={inputCls} />
                     </Campo>
                     <Campo rotulo="Rua" className="col-span-6 sm:col-span-4">
@@ -260,15 +345,19 @@ export default function AdesaoPadrinho({ aluno, campanha, onFechar, onConcluido 
           {etapa === 'pronto' && (
             <div className="text-center">
               <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
-              <h3 className="mt-3 font-display text-2xl font-extrabold text-navy-900">Obrigado, padrinho! 💛</h3>
+              <h3 className="mt-3 font-display text-2xl font-extrabold text-navy-900">{parceiro ? 'Obrigado, parceiro! 🤝' : 'Obrigado, padrinho! 💛'}</h3>
               <p className="mt-2 text-ink/75">
-                {metodo === 'boleto'
+                {parceiro
+                  ? metodo === 'boleto'
+                    ? 'A adesão da empresa foi registrada. Assim que o boleto compensar, vocês recebem a confirmação por e-mail.'
+                    : `Agora a ${form.empresa.trim()} é Parceira do Projeto. Enviamos um e-mail para ${form.email} com o link para acompanhar a parceria${metodo === 'cartao_parcelado' ? '' : ' e pagar as próximas parcelas'}.`
+                  : metodo === 'boleto'
                   ? `Sua adesão foi registrada e ${primeiroNome} fica reservado(a) para você. Assim que o boleto compensar, você recebe a confirmação por e-mail.`
                   : `Agora você é padrinho(a) de ${primeiroNome}. Enviamos um e-mail para ${form.email} com o link para acompanhar o apadrinhamento${metodo === 'cartao_parcelado' ? '' : ' e pagar as próximas parcelas'}.`}
               </p>
               {res?.id && res?.token && (
                 <Link to={`/doe/minha-doacao?id=${encodeURIComponent(res.id)}&t=${res.token}`} className="btn-primary mt-5">
-                  Ver meu apadrinhamento
+                  {parceiro ? 'Ver a parceria' : 'Ver meu apadrinhamento'}
                 </Link>
               )}
               <button type="button" onClick={onFechar} className="mt-3 block w-full text-sm font-semibold text-navy-500 hover:underline">

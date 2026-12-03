@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift } from 'lucide-react'
+import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift, Handshake } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { supabase, isSupabaseEnabled } from '../../lib/supabaseClient'
 import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO, NOME_METODO } from '../../lib/doacao'
@@ -9,9 +9,9 @@ import { formatBRL } from '../../store/format'
 import { PageTitle, Card, inputCls } from './ui'
 import { ListaEditavel, BarraSalvar, useRascunho } from './ListaEditavel'
 
-// Admin → Apadrinhamento: padrinhos (doação mensal no cartão) e doações avulsas
-// feitas pelo site (/doe). Métricas da campanha, quem está com o cartão recusado,
-// lembretes pelo WhatsApp e as configurações (meta e lembretes por e-mail).
+// Admin → Apadrinhamento: padrinhos (pessoa física, /doe), Parceiros do Projeto
+// (empresas, /parceiros) e doações avulsas feitas pelo site. Métricas, quem está
+// em atraso, lembretes pelo WhatsApp, logos dos parceiros (rodapé) e configurações.
 
 const mesAtual = () => new Date().toISOString().slice(0, 7)
 const wpp = (tel, texto) => `https://wa.me/55${String(tel || '').replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '')}?text=${encodeURIComponent(texto)}`
@@ -51,7 +51,9 @@ export default function ApadrinhamentoAdmin() {
   const [filtro, setFiltro] = useState('todos')
   const [ocupado, setOcupado] = useState('')
   const [meta, setMeta] = useState(String(settings.metaPadrinhos || 120))
-  // Empresas que apoiam a campanha (aparecem na página /doe).
+  const [metaPar, setMetaPar] = useState(String(settings.metaParceiros || 30))
+  const [aba, setAba] = useState('padrinhos') // padrinhos | parceiros
+  // Logos das empresas Parceiras do Projeto (aparecem no rodapé do site).
   const empresas = useRascunho({ lista: settings.apoiadoresCampanha || [] }, ({ lista }) => updateSettings({ apoiadoresCampanha: lista.filter((e) => e.nome?.trim()) }))
 
   const carregar = useCallback(async () => {
@@ -68,26 +70,33 @@ export default function ApadrinhamentoAdmin() {
     carregar()
   }, [carregar])
 
-  // Tentativas recusadas no cadastro (cartão não aceito) não viram padrinho.
-  const padrinhos = useMemo(() => (lista || []).filter((d) => d.tipo === 'mensal' && d.status !== 'recusada'), [lista])
+  // Tentativas recusadas no cadastro (cartão não aceito) não contam.
+  const mensais = useMemo(() => (lista || []).filter((d) => d.tipo === 'mensal' && d.status !== 'recusada'), [lista])
+  const padrinhos = mensais.filter((d) => d.perfil !== 'parceiro')
+  const parceiros = mensais.filter((d) => d.perfil === 'parceiro')
+  const ATIVOS = ['ativa', 'atrasada', 'concluida']
+  const parceirosAtivos = parceiros.filter((d) => ATIVOS.includes(d.status))
+  const metaParN = Number(settings.metaParceiros) || 30
   // Doações únicas: as recebidas e as que ainda esperam o Pix há menos de 1 dia.
   const avulsas = useMemo(
     () => (lista || []).filter((d) => d.tipo === 'avulsa' && (['aprovada', 'estornada'].includes(d.status) || (['aguardando', 'em_analise'].includes(d.status) && Date.now() - Date.parse(d.criadoEm) < 86400e3))),
     [lista]
   )
-  const ativos = padrinhos.filter((d) => ['ativa', 'atrasada', 'concluida'].includes(d.status))
-  const atrasados = padrinhos.filter((d) => d.status === 'atrasada')
+  const ativos = padrinhos.filter((d) => ATIVOS.includes(d.status))
+  const todosAtivos = mensais.filter((d) => ATIVOS.includes(d.status))
+  const atrasados = mensais.filter((d) => d.status === 'atrasada')
   const mes = mesAtual()
   // Previsto na campanha: R$ 30 × parcelas de cada padrinho; arrecadado: o que já caiu.
-  const recorrente = ativos.reduce((s, d) => s + Number(d.valor || 0) * (Number(d.parcelasTotal) || 1), 0)
-  const arrecadadoTotal = ativos.reduce((s, d) => s + Number(d.totalPago || 0), 0)
+  const recorrente = todosAtivos.reduce((s, d) => s + Number(d.valor || 0) * (Number(d.parcelasTotal) || 1), 0)
+  const arrecadadoTotal = todosAtivos.reduce((s, d) => s + Number(d.totalPago || 0), 0)
   const arrecadadoMes =
-    padrinhos.reduce((s, d) => s + (d.pagamentos || []).filter((p) => p.status === 'aprovado' && String(p.data).startsWith(mes)).reduce((t, p) => t + p.valor, 0), 0) +
+    mensais.reduce((s, d) => s + (d.pagamentos || []).filter((p) => p.status === 'aprovado' && String(p.data).startsWith(mes)).reduce((t, p) => t + p.valor, 0), 0) +
     avulsas.filter((d) => d.status === 'aprovada' && String(d.pagoEm || d.criadoEm).startsWith(mes)).reduce((s, d) => s + Number(d.valor || 0), 0)
   const metaN = Number(settings.metaPadrinhos) || 120
   const pct = Math.min(100, Math.round((ativos.length / metaN) * 100))
 
-  const visiveis = padrinhos.filter((d) => filtro === 'todos' || (filtro === 'ativos' ? ['ativa', 'atrasada', 'concluida'].includes(d.status) : d.status === filtro))
+  const daAba = aba === 'parceiros' ? parceiros : padrinhos
+  const visiveis = daAba.filter((d) => filtro === 'todos' || (filtro === 'ativos' ? ['ativa', 'atrasada', 'concluida'].includes(d.status) : d.status === filtro))
 
   const acao = async (nome, d, confirmar) => {
     if (confirmar && !window.confirm(confirmar)) return
@@ -105,6 +114,14 @@ export default function ApadrinhamentoAdmin() {
   const mensagemWpp = (d) => {
     const nome = String(d.nome).split(' ')[0]
     const link = linkGestaoDoacao(d)
+    if (d.perfil === 'parceiro') {
+      const como = d.metodo === 'boleto' ? 'gerar o boleto' : 'pagar com Pix'
+      if (d.metodo === 'cartao_parcelado') return `Oi, ${nome}! Aqui é da APHAM 🤝 Muito obrigado pela parceria da ${d.empresa}! A parceria está paga. Acompanhe por aqui: ${link}`
+      if (d.status === 'pendente') return `Oi, ${nome}! Aqui é da APHAM 🤝 Vimos que a ${d.empresa} começou a adesão como Parceira do Projeto, mas a 1ª parcela (${formatBRL(d.valor)}) ainda não foi paga. Para concluir, é por este link: ${link}`
+      if (d.status === 'atrasada') return `Oi, ${nome}! Aqui é da APHAM 🤝 A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} da parceria da ${d.empresa} (${formatBRL(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) está em aberto. Para ${como}, use este link: ${link}\nObrigado!`
+      if (d.status === 'concluida') return `Oi, ${nome}! Aqui é da APHAM 🤝 Muito obrigado à ${d.empresa} por completar a parceria deste ano! Vocês fizeram parte dessa história.`
+      return `Oi, ${nome}! Aqui é da APHAM 🤝 Obrigado pela parceria da ${d.empresa}! ${d.proximaCobranca ? `A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} (${formatBRL(d.valor)}) vence em ${dataBR(d.proximaCobranca)}. ` : ''}Para ${como}, use este link: ${link}`
+    }
     const aluno = d.alunoNome ? ` ${d.alunoNome}` : ''
     if (d.metodo === 'pix' || d.metodo === 'boleto') {
       const como = d.metodo === 'boleto' ? 'gerar o boleto' : 'pagar com Pix'
@@ -121,7 +138,7 @@ export default function ApadrinhamentoAdmin() {
 
   return (
     <div>
-      <PageTitle title="Apadrinhamento" subtitle="Padrinhos (doação mensal) e doações feitas pelo site">
+      <PageTitle title="Apadrinhamento" subtitle="Padrinhos, Parceiros do Projeto e doações feitas pelo site">
         <Link to="/doe" target="_blank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-700 hover:underline">
           Ver a página de doação
           <ExternalLink className="h-4 w-4" />
@@ -132,7 +149,7 @@ export default function ApadrinhamentoAdmin() {
       <Card className={`mb-4 ${settings.doacoesPausadas ? 'border-red-200 bg-red-50/60' : 'border-cyan-200 bg-cyan-50/50'}`}>
         <div className="flex flex-wrap items-end gap-4">
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Início das adesões de padrinhos</span>
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Início das adesões (padrinhos e parceiros)</span>
             <input
               type="date"
               value={settings.campanhaInicio || ''}
@@ -141,7 +158,7 @@ export default function ApadrinhamentoAdmin() {
             />
           </label>
           <p className="flex-1 text-sm text-navy-600">
-            Até essa data (padrão: <strong>4 de janeiro</strong>), a página /doe mostra a lista de alunos com a <strong>contagem regressiva</strong> e a adesão fica travada. O Pix e a
+            Até essa data (padrão: <strong>4 de janeiro</strong>), as páginas /doe e /parceiros mostram a <strong>contagem regressiva</strong> e a adesão fica travada. O Pix e a
             doação única continuam liberados. No dia, abre sozinho.
           </p>
         </div>
@@ -157,9 +174,10 @@ export default function ApadrinhamentoAdmin() {
       {erro && <Card className="mb-4 border-amber-200 bg-amber-50 text-sm font-semibold text-amber-800">{erro}</Card>}
 
       {/* Métricas */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
           [Users, 'Padrinhos', `${ativos.length}`, `meta: ${metaN}`],
+          [Handshake, 'Parceiros', `${parceirosAtivos.length}`, `meta: ${metaParN}`],
           [TrendingUp, 'Previsto na campanha', formatBRL(recorrente), `já arrecadado: ${formatBRL(arrecadadoTotal)}`],
           [Heart, 'Arrecadado este mês', formatBRL(arrecadadoMes), 'parcelas + doações únicas'],
           [AlertTriangle, 'Em atraso', `${atrasados.length}`, atrasados.length ? 'mande um lembrete' : 'tudo em dia'],
@@ -182,12 +200,28 @@ export default function ApadrinhamentoAdmin() {
         <div className="mt-2 h-3 overflow-hidden rounded-full bg-navy-100">
           <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500" style={{ width: `${Math.max(pct, 1)}%` }} />
         </div>
-        <p className="mt-2 text-xs text-navy-400">O mesmo contador aparece na página de doação do site.</p>
+        <div className="mt-4 flex items-center justify-between text-sm font-semibold text-navy-700">
+          <span>Parceiros do Projeto: {parceirosAtivos.length} de {metaParN} empresas</span>
+          <span>{Math.min(100, Math.round((parceirosAtivos.length / metaParN) * 100))}%</span>
+        </div>
+        <div className="mt-2 h-3 overflow-hidden rounded-full bg-navy-100">
+          <div className="h-full rounded-full bg-gradient-to-r from-cyan-300 to-cyan-500" style={{ width: `${Math.max(Math.min(100, Math.round((parceirosAtivos.length / metaParN) * 100)), 1)}%` }} />
+        </div>
+        <p className="mt-2 text-xs text-navy-400">Os mesmos contadores aparecem nas páginas /doe e /parceiros.</p>
       </Card>
 
       {/* Padrinhos */}
       <div className="mb-3 mt-8 flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-display text-lg font-bold text-navy-900">Padrinhos</h2>
+        <div className="flex gap-1 rounded-xl bg-navy-100 p-1">
+          {[
+            ['padrinhos', `💛 Padrinhos (${padrinhos.length})`],
+            ['parceiros', `🤝 Parceiros (${parceiros.length})`],
+          ].map(([k, r]) => (
+            <button key={k} type="button" onClick={() => setAba(k)} className={`rounded-lg px-3 py-1.5 font-display text-sm font-bold ${aba === k ? 'bg-white text-navy-900 shadow-sm' : 'text-navy-500'}`}>
+              {r}
+            </button>
+          ))}
+        </div>
         <div className="flex flex-wrap gap-1.5">
           {[
             ['todos', 'Todos'],
@@ -213,7 +247,15 @@ export default function ApadrinhamentoAdmin() {
           Carregando…
         </Card>
       ) : visiveis.length === 0 ? (
-        <Card className="text-sm text-navy-500">{padrinhos.length ? 'Nenhum padrinho com esse filtro.' : 'Ainda não há padrinhos. Divulgue a página de doação (handebolmarajo.org/doe)!'}</Card>
+        <Card className="text-sm text-navy-500">
+          {aba === 'parceiros'
+            ? parceiros.length
+              ? 'Nenhum parceiro com esse filtro.'
+              : 'Ainda não há empresas parceiras. Divulgue a página handebolmarajo.org/parceiros!'
+            : padrinhos.length
+              ? 'Nenhum padrinho com esse filtro.'
+              : 'Ainda não há padrinhos. Divulgue a página de doação (handebolmarajo.org/doe)!'}
+        </Card>
       ) : (
         <div className="space-y-2">
           {visiveis.map((d) => (
@@ -221,10 +263,15 @@ export default function ApadrinhamentoAdmin() {
               <div className="flex flex-wrap items-center gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-navy-900">
-                    {d.nome} <Badge status={d.status} />
+                    {d.perfil === 'parceiro' ? `🏢 ${d.empresa}` : d.nome} <Badge status={d.status} />
                     <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-500">{NOME_METODO[d.metodo] || d.metodo}</span>
                   </p>
                   {d.alunoNome && <p className="mt-0.5 text-sm font-semibold text-amber-700">💛 Aluno atleta: {d.alunoNome}</p>}
+                  {d.perfil === 'parceiro' && (
+                    <p className="mt-0.5 text-sm font-semibold text-cyan-700">
+                      Responsável: {d.nome} · CNPJ {String(d.cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}
+                    </p>
+                  )}
                   <p className="mt-0.5 text-xs text-navy-500">
                     {formatBRL(d.valor)}/mês{d.parcelasTotal ? ` · ${d.parcelasPagas || 0} de ${d.parcelasTotal} parcelas` : ''} · desde {dataBR(d.criadoEm)} · {formatBRL(d.totalPago || 0)} doados
                     {d.proximaCobranca && d.status !== 'cancelada' ? ` · ${d.metodo === 'pix' ? 'vence' : 'próxima'}: ${dataBR(d.proximaCobranca)}` : ''}
@@ -254,7 +301,15 @@ export default function ApadrinhamentoAdmin() {
                   {!['cancelada', 'concluida'].includes(d.status) && d.metodo !== 'cartao_parcelado' && (
                     <button
                       type="button"
-                      onClick={() => acao('admin-cancelar', d, `Cancelar o apadrinhamento de ${d.nome}${d.alunoNome ? ` (${d.alunoNome})` : ''}? As próximas parcelas não serão cobradas e o aluno volta para a lista.`)}
+                      onClick={() =>
+                        acao(
+                          'admin-cancelar',
+                          d,
+                          d.perfil === 'parceiro'
+                            ? `Cancelar a parceria da ${d.empresa}? As próximas parcelas não serão cobradas.`
+                            : `Cancelar o apadrinhamento de ${d.nome}${d.alunoNome ? ` (${d.alunoNome})` : ''}? As próximas parcelas não serão cobradas e o aluno volta para a lista.`
+                        )
+                      }
                       title="Cancelar"
                       aria-label="Cancelar doação"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
@@ -304,20 +359,22 @@ export default function ApadrinhamentoAdmin() {
 
       {/* Empresas apoiadoras */}
       <Card className="mt-8">
-        <h2 className="font-display font-bold text-navy-900">Empresas que apoiam a campanha</h2>
-        <p className="mb-4 mt-0.5 text-sm text-navy-500">Aparecem na página da campanha (/doe), com a logo e o link. Use a logo com fundo branco ou transparente.</p>
+        <h2 className="font-display font-bold text-navy-900">Parceiros do Projeto: logos no rodapé</h2>
+        <p className="mb-4 mt-0.5 text-sm text-navy-500">
+          As logos aparecem no rodapé de todas as páginas do site, embaixo dos Apoiadores. Adicione a empresa depois que ela virar parceira (e com a autorização dela). Use a logo com
+          fundo branco ou transparente.
+        </p>
         <ListaEditavel
           itens={empresas.form.lista}
           onChange={(v) => empresas.setForm({ lista: v })}
           titulo={(e, i) => e.nome || `Empresa ${i + 1}`}
           novo={{ nome: '', logo: '', link: '', apoio: '' }}
           rotuloNovo="Adicionar empresa"
-          vazio="Nenhuma empresa ainda. A página mostra um convite para empresas apoiarem."
+          vazio="Nenhuma empresa ainda. O rodapé só mostra a faixa “Parceiros do Projeto” quando houver pelo menos uma logo."
           campos={[
             { k: 'logo', rotulo: 'Logo', tipo: 'foto', largura: 500, ajuste: 'contain', col: 'sm:col-span-2' },
             { k: 'nome', rotulo: 'Nome da empresa', dica: 'Ex.: Supermercado Breves', col: 'sm:col-span-4' },
-            { k: 'apoio', rotulo: 'Como apoia (opcional)', dica: 'Ex.: Apadrinhou 10 alunos atletas', col: 'sm:col-span-3' },
-            { k: 'link', rotulo: 'Site ou Instagram (opcional)', dica: 'https://… ou @empresa', col: 'sm:col-span-3' },
+            { k: 'link', rotulo: 'Site ou Instagram (opcional)', dica: 'https://… ou @empresa (a logo vira link)', col: 'sm:col-span-6' },
           ]}
         />
         <BarraSalvar alterado={empresas.alterado} salvo={empresas.salvo} onSalvar={empresas.salvar} onDescartar={empresas.descartar} />
@@ -331,8 +388,16 @@ export default function ApadrinhamentoAdmin() {
             <span className="mb-1.5 block text-sm font-semibold text-navy-800">Meta de padrinhos</span>
             <input type="number" min="1" value={meta} onChange={(e) => setMeta(e.target.value)} className={`${inputCls} w-32`} />
           </label>
-          <button type="button" onClick={() => updateSettings({ metaPadrinhos: Math.max(1, Number(meta) || 120) })} className="rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900">
-            Salvar meta
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Meta de parceiros</span>
+            <input type="number" min="1" value={metaPar} onChange={(e) => setMetaPar(e.target.value)} className={`${inputCls} w-32`} />
+          </label>
+          <button
+            type="button"
+            onClick={() => updateSettings({ metaPadrinhos: Math.max(1, Number(meta) || 120), metaParceiros: Math.max(1, Number(metaPar) || 30) })}
+            className="rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900"
+          >
+            Salvar metas
           </button>
         </div>
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -349,7 +414,7 @@ export default function ApadrinhamentoAdmin() {
           <div>
             <span className="mb-1.5 block text-sm font-semibold text-navy-800">Valor mensal</span>
             <p className="rounded-xl bg-navy-50 px-4 py-2.5 font-semibold text-navy-800">R$ 30,00 (fixo)</p>
-            <span className="mt-1 block text-xs text-navy-400">11 parcelas = R$ 330,00 por padrinho.</span>
+            <span className="mt-1 block text-xs text-navy-400">11 parcelas = R$ 330,00 por padrinho. Parceiros escolhem o valor (mínimo R$ 50,00).</span>
           </div>
         </div>
         <p className="mt-3 text-xs text-navy-500">

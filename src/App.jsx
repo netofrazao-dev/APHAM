@@ -31,6 +31,7 @@ const MarajoSolidarioPage = lazy(() => import('./pages/MarajoSolidarioPage'))
 const QuemSomosPage = lazy(() => import('./pages/QuemSomosPage'))
 const NotFound = lazy(() => import('./pages/NotFound'))
 const DoePage = lazy(() => import('./pages/DoePage'))
+const ParceirosPage = lazy(() => import('./pages/ParceirosPage'))
 const MinhaDoacaoPage = lazy(() => import('./pages/MinhaDoacaoPage'))
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'))
 const VenderPage = lazy(() => import('./pages/VenderPage'))
@@ -74,6 +75,7 @@ export default function App() {
           {/* A antiga página Apoie agora leva direto à campanha. */}
           <Route path="/apoie" element={<Navigate to="/doe" replace />} />
           <Route path="/doe" element={<DoePage />} />
+          <Route path="/parceiros" element={<ParceirosPage />} />
           <Route path="/doe/minha-doacao" element={<MinhaDoacaoPage />} />
           <Route path="/quem-somos" element={<QuemSomosPage />} />
           <Route path="/loja" element={<Store />} />

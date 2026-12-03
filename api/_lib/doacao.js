@@ -13,6 +13,9 @@ import { sb } from './supabase.js'
 //     "cartao_parcelado" (o total de uma vez, em até 10x no cartão de crédito).
 //     Pix Automático: a API do Mercado Pago ainda não oferece.
 //   - "cartao" (assinatura mensal do Mercado Pago) continua suportado no servidor.
+//  PARCEIROS DO PROJETO (tipo "mensal", perfil "parceiro"): empresas que ajudam
+//   na merenda e nos materiais esportivos. Mesmas parcelas e formas de pagamento,
+//   sem aluno e com o valor mensal definido pela empresa (CNPJ obrigatório).
 //  DOAÇÃO ÚNICA (tipo "avulsa"): qualquer valor, Pix ou cartão.
 //
 //  Cada doação tem um `token` secreto. O link de gestão que vai por e-mail
@@ -37,7 +40,7 @@ export function somarMeses(iso, n, dia) {
 }
 
 export const KIT = 'tênis, meias, mochila e cadernos'
-export const LIMITES = { avulsa: { min: 10, max: 50000 } }
+export const LIMITES = { avulsa: { min: 10, max: 50000 }, parceiro: { min: 50, max: 50000 } }
 export const METODOS_MENSAL = ['pix', 'boleto', 'cartao_parcelado', 'cartao']
 export const MAX_PARCELAS_CARTAO = 10
 // Reserva do aluno enquanto o 1º pagamento não cai (Pix ou boleto em aberto).
@@ -79,8 +82,9 @@ export function vencimentosRestantes(c, hoje = hojeBelem()) {
 // duplo, internet caindo) cai no mesmo id e na mesma chave de idempotência do
 // Mercado Pago, e não cobra duas vezes.
 export const chaveValida = (c) => /^[A-Za-z0-9-]{16,64}$/.test(String(c || ''))
+const PREFIXOS = { mensal: 'pad', parceiro: 'par', avulsa: 'doa' }
 export function novoId(tipo, chave) {
-  const prefixo = tipo === 'mensal' ? 'pad' : 'doa'
+  const prefixo = PREFIXOS[tipo] || 'doa'
   if (chaveValida(chave)) return `${prefixo}-${crypto.createHash('sha256').update(String(chave)).digest('hex').slice(0, 20)}`
   return `${prefixo}-${Date.now().toString(36)}-${crypto.randomBytes(4).toString('hex')}`
 }
@@ -91,7 +95,8 @@ export function tokenConfere(row, token) {
   const b = Buffer.from(String(token || ''))
   return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b)
 }
-export const ehDoacao = (ref) => /^(doa|pad)-/.test(String(ref || ''))
+export const ehDoacao = (ref) => /^(doa|pad|par)-/.test(String(ref || ''))
+export const ehParceiro = (d) => d?.perfil === 'parceiro'
 export const linkGestao = (d) => `${SITE()}/doe/minha-doacao?id=${encodeURIComponent(d.id)}&t=${d.token}`
 
 export function hashIp(req) {
@@ -117,6 +122,18 @@ export function cpfValido(v) {
     return r === 10 ? 0 : r
   }
   return dv(9) === Number(c[9]) && dv(10) === Number(c[10])
+}
+
+// CNPJ válido (dígitos verificadores).
+export function cnpjValido(v) {
+  const c = String(v || '').replace(/\D/g, '')
+  if (c.length !== 14 || /^(\d)\1+$/.test(c)) return false
+  const dv = (n) => {
+    const pesos = n === 12 ? [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2] : [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]
+    const r = pesos.reduce((s, p, i) => s + Number(c[i]) * p, 0) % 11
+    return r < 2 ? 0 : 11 - r
+  }
+  return dv(12) === Number(c[12]) && dv(13) === Number(c[13])
 }
 
 // ----- banco -----
@@ -183,6 +200,8 @@ export function publicoDoacao(row) {
   return {
     id: row.id,
     tipo: d.tipo,
+    perfil: d.perfil || (d.tipo === 'mensal' ? 'padrinho' : null),
+    empresa: d.empresa || null,
     metodo: d.metodo || (d.tipo === 'mensal' ? 'cartao' : null),
     nome: d.nome,
     alunoNome: d.alunoNome || null,
@@ -317,13 +336,17 @@ async function aplicarOrderParcela(row, mp) {
     const dd = atual.data
     const email = primeiro ? emails.boasVindas(dd) : concluida ? emails.concluida(dd) : emails.recebidoParcela(dd)
     await enviarEmail({ para: dd.email, ...email })
-    if (primeiro) await avisarApham(`Novo padrinho: ${dd.nome} → ${dd.alunoNome || 'aluno atleta'}`, resumoPadrinho(dd))
+    if (primeiro) await avisarApham(ehParceiro(dd) ? `Novo parceiro: ${dd.empresa} — ${brl(dd.valor)}/mês` : `Novo padrinho: ${dd.nome} → ${dd.alunoNome || 'aluno atleta'}`, resumoPadrinho(dd))
   }
   return atual
 }
 
 export const NOME_METODO = { pix: 'Pix mensal', boleto: 'boleto mensal', cartao_parcelado: 'cartão de crédito parcelado', cartao: 'cartão de crédito (mensal)' }
 export const resumoPadrinho = (d) =>
+  ehParceiro(d)
+    ? `${d.empresa} (CNPJ ${d.cnpj}) é Parceira do Projeto — ${brl(d.valor)} por mês, ${NOME_METODO[d.metodo] || d.metodo}${d.parcelasTotal ? ` (${d.parcelasTotal} parcelas)` : ''}.\n` +
+      `Responsável: ${d.nome}\nE-mail: ${d.email}\nWhatsApp: ${d.telefone}\nVeja em Admin → Apadrinhamento → Parceiros.`
+    :
   `${d.nome} apadrinhou ${d.alunoNome ? `o(a) aluno(a) atleta ${d.alunoNome}` : 'um aluno atleta'} — ${brl(d.valor)} por mês, ${NOME_METODO[d.metodo] || d.metodo}` +
   `${d.parcelasTotal ? ` (${d.parcelasTotal} parcelas)` : ''}.\nE-mail: ${d.email}\nWhatsApp: ${d.telefone}\nVeja em Admin → Apadrinhamento.`
 
@@ -354,20 +377,24 @@ const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || 'Olá'
 const assinaturaEmail = '\n\n"Nós Acreditamos... Com Fé, Esperança & Amor!"\nAPHAM — Associação de Praticantes de Handebol do Marajó\nBreves — Marajó — PA · www.handebolmarajo.org'
 const doAluno = (d) => (d.alunoNome ? `do(a) aluno(a) atleta ${d.alunoNome}` : 'de um aluno atleta')
 const comoPagar = (d) => (d.metodo === 'boleto' ? 'gere o boleto' : 'pague com Pix')
+// "do seu apadrinhamento" (padrinho) ou "da sua parceria" (empresa parceira).
+const doSeu = (d) => (ehParceiro(d) ? 'da sua parceria' : 'do seu apadrinhamento')
+const Seu = (d) => (ehParceiro(d) ? 'Sua parceria' : 'Seu apadrinhamento')
+const PARA_ONDE_PARCEIRO = 'a merenda dos alunos atletas e os materiais esportivos das aulas (bolas, cones e equipamentos de treino)'
 
 export const emails = {
   boasVindas: (d) => ({
-    assunto: 'Obrigado por apadrinhar um aluno atleta! 💛',
+    assunto: ehParceiro(d) ? `Bem-vindos, Parceiros do Projeto! 🤝` : 'Obrigado por apadrinhar um aluno atleta! 💛',
     texto:
       `${primeiroNome(d.nome)}, muito obrigado!\n\n` +
-      `Você agora é padrinho(a) ${doAluno(d)} da APHAM. ` +
+      (ehParceiro(d) ? `A ${d.empresa} agora é Parceira do Projeto da APHAM. ` : `Você agora é padrinho(a) ${doAluno(d)} da APHAM. `) +
       (d.metodo === 'cartao_parcelado'
-        ? `O valor da campanha foi pago no cartão de crédito.\n\n`
+        ? `O valor foi pago no cartão de crédito.\n\n`
         : d.metodo === 'cartao'
           ? `Sua doação de ${brl(d.valor)} por mês é cobrada no cartão.\n\n`
-          : `Sua contribuição é de ${brl(d.valor)} por mês (${d.parcelasTotal} parcelas). Perto de cada vencimento mandamos um lembrete com o link para ${comoPagar(d)}.\n\n`) +
-      `Todo o valor vai para o Kit do Aluno Atleta: ${KIT}.\n\n` +
-      'Para acompanhar o seu apadrinhamento e pagar as próximas parcelas, use este link (guarde este e-mail):\n' +
+          : `A contribuição é de ${brl(d.valor)} por mês (${d.parcelasTotal} parcelas). Perto de cada vencimento mandamos um lembrete com o link para ${comoPagar(d)}.\n\n`) +
+      (ehParceiro(d) ? `A doação ajuda a manter ${PARA_ONDE_PARCEIRO}.\n\n` : `Todo o valor vai para o Kit do Aluno Atleta: ${KIT}.\n\n`) +
+      `Para acompanhar ${ehParceiro(d) ? 'a parceria' : 'o seu apadrinhamento'} e pagar as próximas parcelas, use este link (guarde este e-mail):\n` +
       `${linkGestao(d)}` +
       assinaturaEmail,
   }),
@@ -376,7 +403,7 @@ export const emails = {
       ? {
           assunto: `Sua contribuição de ${brl(d.valor)} vence em ${dataBR(d.proximaCobranca)}`,
           texto:
-            `${primeiroNome(d.nome)}, passando para lembrar: no dia ${dataBR(d.proximaCobranca)} vence a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} do seu apadrinhamento (${brl(d.valor)}).\n\n` +
+            `${primeiroNome(d.nome)}, passando para lembrar: no dia ${dataBR(d.proximaCobranca)} vence a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} ${doSeu(d)} (${brl(d.valor)}).\n\n` +
             `Para ${comoPagar(d)}, use este link: ${linkGestao(d)}\n\nObrigado por continuar com a gente! 💛` +
             assinaturaEmail,
         }
@@ -390,8 +417,8 @@ export const emails = {
   venceHoje: (d) => ({
     assunto: `Hoje vence a sua contribuição de ${brl(d.valor)} 💛`,
     texto:
-      `${primeiroNome(d.nome)}, hoje vence a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} do seu apadrinhamento (${brl(d.valor)}).\n\n` +
-      `Para ${comoPagar(d)}: ${linkGestao(d)}\n\nObrigado por apadrinhar um aluno atleta!` +
+      `${primeiroNome(d.nome)}, hoje vence a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} ${doSeu(d)} (${brl(d.valor)}).\n\n` +
+      `Para ${comoPagar(d)}: ${linkGestao(d)}\n\n${ehParceiro(d) ? 'Obrigado por ser Parceiro do Projeto!' : 'Obrigado por apadrinhar um aluno atleta!'}` +
       assinaturaEmail,
   }),
   recusado: (d) =>
@@ -399,7 +426,7 @@ export const emails = {
       ? {
           assunto: 'Sua contribuição para a APHAM está em aberto',
           texto:
-            `${primeiroNome(d.nome)}, a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} do seu apadrinhamento (${brl(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) ainda não foi paga.\n\n` +
+            `${primeiroNome(d.nome)}, a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} ${doSeu(d)} (${brl(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) ainda não foi paga.\n\n` +
             `Se puder, ${comoPagar(d)} por este link: ${linkGestao(d)}\n\nObrigado por apoiar os nossos alunos atletas! 💛` +
             assinaturaEmail,
         }
@@ -413,15 +440,17 @@ export const emails = {
   recebidoParcela: (d) => ({
     assunto: `Recebemos a parcela ${d.parcelasPagas} de ${d.parcelasTotal}. Obrigado! 💛`,
     texto:
-      `${primeiroNome(d.nome)}, recebemos a parcela ${d.parcelasPagas} de ${d.parcelasTotal} do seu apadrinhamento. Muito obrigado!\n\n` +
-      `A próxima vence em ${dataBR(d.proximaCobranca)}. Seu apadrinhamento: ${linkGestao(d)}` +
+      `${primeiroNome(d.nome)}, recebemos a parcela ${d.parcelasPagas} de ${d.parcelasTotal} ${doSeu(d)}. Muito obrigado!\n\n` +
+      `A próxima vence em ${dataBR(d.proximaCobranca)}. ${Seu(d)}: ${linkGestao(d)}` +
       assinaturaEmail,
   }),
   concluida: (d) => ({
-    assunto: 'Você completou o apadrinhamento! 💛',
+    assunto: ehParceiro(d) ? 'Parceria completa! Obrigado 🤝' : 'Você completou o apadrinhamento! 💛',
     texto:
-      `${primeiroNome(d.nome)}, recebemos a última parcela: você completou o apadrinhamento ${doAluno(d)} na campanha ${d.campanha || ''}. ` +
-      `Muito obrigado por fazer parte dessa história!\n\nSeu apadrinhamento: ${linkGestao(d)}` +
+      (ehParceiro(d)
+        ? `${primeiroNome(d.nome)}, recebemos a última parcela: a ${d.empresa} completou a parceria de ${d.campanha || 'este ano'} com a APHAM. `
+        : `${primeiroNome(d.nome)}, recebemos a última parcela: você completou o apadrinhamento ${doAluno(d)} na campanha ${d.campanha || ''}. `) +
+      `Muito obrigado por fazer parte dessa história!\n\n${Seu(d)}: ${linkGestao(d)}` +
       assinaturaEmail,
   }),
   agradecimento: (d) => ({
@@ -433,10 +462,11 @@ export const emails = {
       assinaturaEmail,
   }),
   cancelada: (d) => ({
-    assunto: 'Seu apadrinhamento foi cancelado',
+    assunto: ehParceiro(d) ? 'Sua parceria foi cancelada' : 'Seu apadrinhamento foi cancelado',
     texto:
-      `${primeiroNome(d.nome)}, o seu apadrinhamento foi cancelado e não haverá novas cobranças. ` +
-      `Obrigado por tudo o que você fez pelos nossos alunos atletas. Se quiser voltar, é só acessar ${SITE()}/doe 💛` +
+      (ehParceiro(d)
+        ? `${primeiroNome(d.nome)}, a parceria da ${d.empresa} foi cancelada e não haverá novas cobranças. Obrigado por tudo o que vocês fizeram pelos nossos alunos atletas. Se quiserem voltar, é só acessar ${SITE()}/parceiros 🤝`
+        : `${primeiroNome(d.nome)}, o seu apadrinhamento foi cancelado e não haverá novas cobranças. Obrigado por tudo o que você fez pelos nossos alunos atletas. Se quiser voltar, é só acessar ${SITE()}/doe 💛`) +
       assinaturaEmail,
   }),
 }

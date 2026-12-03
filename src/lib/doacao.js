@@ -81,9 +81,23 @@ export async function dadosCampanha() {
       padrinhos: j.padrinhos || 0,
       meta: j.meta || 120,
       apadrinhados: j.apadrinhados || [],
+      parceiros: j.parceiros || 0,
+      metaParceiros: j.metaParceiros || 30,
       campanha: j.campanha || null,
     }
   } catch {
     return null
   }
 }
+
+// Início das adesões: o do servidor, o das Configurações ou 4 de janeiro (Belém).
+export function inicioPadrao(settings) {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(settings?.campanhaInicio || ''))) return settings.campanhaInicio
+  const d = new Date()
+  return `${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}-01-04`
+}
+export const dataLonga = (iso) => {
+  const [a, m, d] = iso.split('-').map(Number)
+  return `${d} de ${['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][m - 1]} de ${a}`
+}
+

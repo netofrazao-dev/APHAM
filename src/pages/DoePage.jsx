@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Heart, CheckCircle2, Copy, Check, QrCode, FileText, CreditCard, Zap, Gift, ArrowLeft, Building2, MessageCircle } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { Heart, CheckCircle2, Copy, Check, QrCode, FileText, CreditCard, Zap, Gift, ArrowLeft, Building2, ArrowRight } from 'lucide-react'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import BackToTop from '../components/BackToTop'
@@ -9,8 +10,8 @@ import AdesaoPadrinho from '../components/doacao/AdesaoPadrinho'
 import AvatarAluno from '../components/doacao/AvatarAluno'
 import ContagemRegressiva from '../components/doacao/ContagemRegressiva'
 import { MP_PUBLIC_KEY } from '../lib/mercadopago'
-import { acaoDoacao, carregarAlunos, dadosCampanha } from '../lib/doacao'
-import { doacao as contaApham, site } from '../data/content'
+import { acaoDoacao, carregarAlunos, dadosCampanha, inicioPadrao, dataLonga } from '../lib/doacao'
+import { doacao as contaApham } from '../data/content'
 import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
 
@@ -36,66 +37,6 @@ const novaChave = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()
 
 function Titulo({ children, claro = false }) {
   return <h2 className={`font-display text-2xl font-extrabold tracking-tight sm:text-3xl ${claro ? 'text-white' : 'text-navy-900'}`}>{children}</h2>
-}
-
-// Link da empresa: aceita site completo ou @instagram.
-const linkEmpresa = (l) => {
-  const v = String(l || '').trim()
-  if (!v) return ''
-  if (/^https?:\/\//i.test(v)) return v
-  if (v.startsWith('@')) return `https://instagram.com/${v.slice(1)}`
-  return `https://${v}`
-}
-
-// 🏢 Empresas que apoiam a campanha (Admin → Apadrinhamento) + convite.
-function EmpresasApoiadoras({ lista, whatsapp }) {
-  const convite = encodeURIComponent('Olá! Minha empresa quer apoiar a campanha Apadrinhe um Aluno Atleta da APHAM. Como funciona?')
-  return (
-    <section className="section-pad border-t border-navy-100 bg-white py-14 lg:py-20">
-      <div className="container-x">
-        <Reveal className="mx-auto max-w-2xl text-center">
-          <Titulo>🏢 Empresas que apoiam a campanha</Titulo>
-          <p className="mt-3 text-ink/75">{lista.length ? 'Obrigado a quem acredita no esporte e na educação do Marajó.' : 'Sua empresa pode ser a primeira a apoiar os alunos atletas do Marajó.'}</p>
-        </Reveal>
-        {lista.length > 0 && (
-          <div className="mt-10 flex flex-wrap justify-center gap-4">
-            {lista.map((e, i) => {
-              const href = linkEmpresa(e.link)
-              const Tag = href ? 'a' : 'div'
-              return (
-                <Reveal key={`${e.nome}-${i}`} delay={0.04 * i} className="w-[calc(50%-0.5rem)] sm:w-56">
-                  <Tag
-                    {...(href ? { href, target: '_blank', rel: 'noopener noreferrer' } : {})}
-                    className={`flex h-full flex-col items-center rounded-2xl border border-navy-100 bg-paper p-4 text-center ${href ? 'transition-shadow hover:shadow-lift' : ''}`}
-                  >
-                    <span className="flex h-24 w-full items-center justify-center rounded-xl bg-white p-3">
-                      {e.logo ? (
-                        <img src={e.logo} alt={`Logo ${e.nome}`} loading="lazy" className="max-h-full max-w-full object-contain" />
-                      ) : (
-                        <Building2 className="h-10 w-10 text-navy-300" />
-                      )}
-                    </span>
-                    <span className="mt-3 font-display text-sm font-bold text-navy-900">{e.nome}</span>
-                    {e.apoio && <span className="mt-0.5 text-xs text-navy-500">{e.apoio}</span>}
-                  </Tag>
-                </Reveal>
-              )
-            })}
-          </div>
-        )}
-        <div className="mx-auto mt-10 flex max-w-2xl flex-col items-center gap-3 rounded-2xl bg-navy-50 p-6 text-center sm:flex-row sm:text-left">
-          <Building2 className="h-10 w-10 shrink-0 text-cyan-600" />
-          <p className="flex-1 text-sm text-navy-700">
-            <strong className="text-navy-900">Sua empresa quer apoiar?</strong> Apadrinhe alunos atletas, contribua com os kits e tenha a sua marca aqui.
-          </p>
-          <a href={`${whatsapp}?text=${convite}`} target="_blank" rel="noopener noreferrer" className="btn bg-[#25d366] text-white hover:bg-[#1ebe5b]">
-            <MessageCircle className="h-4 w-4" />
-            Falar com a APHAM
-          </a>
-        </div>
-      </div>
-    </section>
-  )
 }
 
 function PixDireto() {
@@ -212,17 +153,6 @@ function DoacaoUnica() {
   )
 }
 
-// Início das adesões: o do servidor, o das Configurações ou 4 de janeiro (Belém).
-function inicioPadrao(settings) {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(String(settings?.campanhaInicio || ''))) return settings.campanhaInicio
-  const d = new Date()
-  return `${d.getMonth() === 11 ? d.getFullYear() + 1 : d.getFullYear()}-01-04`
-}
-const dataLonga = (iso) => {
-  const [a, m, d] = iso.split('-').map(Number)
-  return `${d} de ${['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][m - 1]} de ${a}`
-}
-
 export default function DoePage() {
   const { settings } = useStore()
   const pausadas = settings?.doacoesPausadas === true
@@ -280,16 +210,47 @@ export default function DoePage() {
                 <ContagemRegressiva alvo={alvo} onFim={() => setAberta(true)} claro />
               </div>
             )}
-            <div className="mt-8">
+            <div className="mt-8 flex flex-wrap gap-3">
               <button type="button" onClick={irParaAlunos} className="btn-accent">
                 👉 Quero ser padrinho
               </button>
+              <Link to="/parceiros" className="btn bg-[#7cb342] text-white shadow-lift hover:bg-[#6ba233]">
+                👉 Quero ser parceiro
+              </Link>
             </div>
           </Reveal>
         </div>
       </header>
 
       <main>
+        {/* Duas formas de ajudar: padrinho (pessoa física) ou parceiro (empresa). */}
+        <section className="section-pad -mt-8 relative z-10">
+          <div className="container-x grid max-w-5xl grid-cols-1 gap-4 md:grid-cols-2">
+            <button type="button" onClick={irParaAlunos} className="group flex h-full flex-col rounded-3xl bg-white p-6 text-left shadow-lift ring-2 ring-amber-300">
+              <span className="text-xs font-bold uppercase tracking-wide text-amber-700">Para você · pessoa física</span>
+              <span className="mt-2 font-display text-2xl font-extrabold text-navy-900">💛 Padrinho ou Madrinha</span>
+              <span className="mt-2 flex-1 text-ink/75">
+                Escolha um aluno atleta e garanta o Kit do Aluno Atleta dele (tênis, meias, mochila e cadernos) com <strong className="text-navy-900">{formatBRL(valor)} por mês</strong>.
+              </span>
+              <span className="mt-4 inline-flex items-center gap-1.5 font-semibold text-amber-700">
+                Ver os alunos atletas <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </span>
+            </button>
+            <Link to="/parceiros" className="group flex h-full flex-col rounded-3xl bg-white p-6 shadow-lift ring-1 ring-navy-100">
+              <span className="text-xs font-bold uppercase tracking-wide text-cyan-700">Para a sua empresa</span>
+              <span className="mt-2 font-display text-2xl font-extrabold text-navy-900">🤝 Parceiros do Projeto</span>
+              <span className="mt-2 flex-1 text-ink/75">
+                Sua empresa ajuda a manter a <strong className="text-navy-900">merenda</strong> e os <strong className="text-navy-900">materiais esportivos</strong> do Projeto, com o
+                valor mensal que escolher, e a logo aparece no site.
+              </span>
+              <span className="mt-4 inline-flex items-center gap-1.5 font-semibold text-cyan-700">
+                <Building2 className="h-4 w-4" />
+                Conhecer o programa <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </span>
+            </Link>
+          </div>
+        </section>
+
         {/* Por que apadrinhar? */}
         <section className="section-pad py-14 lg:py-20">
           <Reveal className="container-x max-w-3xl">
@@ -478,8 +439,6 @@ export default function DoePage() {
             </div>
           </Reveal>
         </section>
-
-        <EmpresasApoiadoras lista={settings?.apoiadoresCampanha || []} whatsapp={site.whatsapp} />
 
         {/* Doação única */}
         <section className="section-pad border-t border-navy-100 bg-white py-14 lg:py-20">
