@@ -27,7 +27,7 @@ export async function contadorPadrinhos() {
   try {
     const r = await fetch('/api/doacao')
     const j = await r.json()
-    return j.ok ? { padrinhos: j.padrinhos || 0, meta: j.meta || 120 } : null
+    return j.ok ? { padrinhos: j.padrinhos || 0, meta: j.meta || 120, configurado: j.configurado !== false } : null
   } catch {
     return null
   }

@@ -104,7 +104,8 @@ export default function DoePage() {
   }, [])
 
   const valorFinal = outro ? Number(String(outro).replace(',', '.')) || 0 : valor
-  const online = Boolean(MP_PUBLIC_KEY)
+  // Doação online só com a chave do Mercado Pago e o banco pronto (senão, só o Pix direto).
+  const online = Boolean(MP_PUBLIC_KEY) && contador?.configurado !== false
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }))
   const mudarTipo = (t) => {
     setTipo(t)
@@ -182,7 +183,7 @@ export default function DoePage() {
               Muitos dos nossos atletas, em Breves, no Marajó, não têm nem um tênis para jogar. Com <strong className="text-amber-300">R$ 1 por dia</strong>, você calça e veste
               um aluno-atleta da APHAM.
             </p>
-            <Contador c={contador} />
+            {contador?.configurado !== false && <Contador c={contador} />}
             <a href="#doar" className="btn-accent mt-8">
               Quero ajudar
             </a>

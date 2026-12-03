@@ -378,10 +378,12 @@ export default async function handler(req, res) {
   if (req.method === 'GET') {
     try {
       res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300')
-      return res.status(200).json({ ok: true, ...(await contador()) })
+      return res.status(200).json({ ok: true, configurado: mpOk(), ...(await contador()) })
     } catch (e) {
+      // Tabela ainda não criada (supabase/apadrinhamento.sql): a página mostra só o Pix direto.
       console.error('doacao contador', String(e))
-      return res.status(200).json({ ok: true, padrinhos: 0, meta: 120 })
+      res.setHeader('Cache-Control', 'no-store')
+      return res.status(200).json({ ok: true, configurado: false, padrinhos: 0, meta: 120 })
     }
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false, erro: 'Método não permitido' })
