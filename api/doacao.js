@@ -13,11 +13,15 @@ import {
   SITE,
   LIMITES,
   METODOS_MENSAL,
+  MAX_PARCELAS_CARTAO,
   LIMITE_TENTATIVAS_HORA,
   LIMITE_RECUSAS_HORA,
+  PADRINHO_ATIVO,
   arred,
   brl,
-  hojeBelem,
+  campanha,
+  vencimentosRestantes,
+  cpfValido,
   novoId,
   idempotencia,
   novoToken,
@@ -25,10 +29,12 @@ import {
   hashIp,
   tentativasRecentes,
   lerDoacao,
+  lerAluno,
   criarDoacao,
   atualizar,
   publicoDoacao,
-  podePagarPix,
+  podePagarParcela,
+  seguraAluno,
   patchAssinatura,
   aplicarOrder,
   resumoPadrinho,
@@ -41,31 +47,35 @@ import {
 // ============================================================================
 //  /api/doacao — doações online da APHAM pelo Mercado Pago.
 //
-//  GET → contador público da campanha { padrinhos, meta } (sem dados pessoais).
+//  GET → dados públicos da campanha: { padrinhos, meta, apadrinhados: [ids dos
+//        alunos já apadrinhados], campanha: { ano, valor, parcelas } } (sem
+//        nenhum dado pessoal).
 //  POST { acao, ... }:
-//    avulsa        doação única (Pix ou cartão), dados do Payment Brick
-//    mensal        "Apadrinhe um aluno-atleta": metodo "cartao" (assinatura) ou
-//                  "pix" (Pix todo mês; já devolve o QR do 1º mês)
-//    status        situação do Pix em aberto (a tela do QR consulta)
+//    mensal        adesão à campanha "Apadrinhe um Aluno Atleta": aluno escolhido
+//                  + metodo "pix" | "boleto" (já devolve o 1º Pix/boleto) |
+//                  "cartao_parcelado" (total em até 10x, dados do Payment Brick)
+//    avulsa        doação única (Pix ou cartão), qualquer valor
+//    status        situação do Pix/boleto/pagamento em aberto
 //    minha         o doador vê a própria doação (id + token do link)
-//    pagarPix      gera o QR do mês (Pix mensal)
-//    trocarCartao / alterarValor / cancelar      gestão pelo próprio doador
-//    admin-cancelar / admin-sincronizar          só o admin logado
+//    pagarParcela  gera o Pix ou boleto da próxima parcela (alias: pagarPix)
+//    cancelar      encerra as próximas parcelas (Pix/boleto)
+//    trocarCartao  (assinatura mensal no cartão, modo antigo)
+//    admin-cancelar / admin-sincronizar      só o admin logado
 //
-//  Regras: o valor é sempre validado aqui; a mesma `chave` (uma por tentativa,
-//  gerada no navegador) nunca cobra duas vezes; cada IP tem limite de tentativas
-//  por hora (protege contra teste de cartão roubado); a doação é gravada antes
-//  de ir ao Mercado Pago, para nenhum pagamento ficar sem registro.
+//  Regras: valores sempre definidos aqui (R$ 30 fixos, parcelas até novembro);
+//  a mesma `chave` (uma por tentativa, gerada no navegador) nunca cobra duas
+//  vezes; limite de tentativas por IP (teste de cartão roubado); a doação é
+//  gravada antes de ir ao Mercado Pago; novas adesões só com o interruptor de
+//  Admin → Apadrinhamento ligado.
 // ============================================================================
 
 const txt = (v, max = 120) => String(v ?? '').trim().slice(0, max)
 const dig = (v) => String(v ?? '').replace(/\D/g, '')
 const reais = (v) => Number(v).toFixed(2)
-const RAZAO_MENSAL = 'Apadrinhe um aluno-atleta — APHAM'
-// Tentativas de cartão por doação (o doador pode trocar de cartão após uma recusa).
+const RAZAO_MENSAL = 'Apadrinhe um Aluno Atleta — APHAM'
 const MAX_TENTATIVAS_CARTAO = 3
 const FINALIZADAS = ['recusada', 'cancelada']
-const DESCRICAO = { avulsa: 'Doação para a APHAM', mensal: 'Doação mensal — Apadrinhe um aluno-atleta (APHAM)' }
+const UFS = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
 
 class ErroDoacao extends Error {
   constructor(status, msg) {
@@ -77,17 +87,32 @@ const falha = (status, msg) => {
   throw new ErroDoacao(status, msg)
 }
 
-function validarDoador(b, tipo) {
-  const nome = txt(b.nome)
+function validarDoador(b, nomeCompleto = false) {
+  const nome = txt(b.nome).replace(/\s+/g, ' ')
   const email = txt(b.email, 160).toLowerCase()
   const telefone = txt(b.telefone, 30)
-  const valor = arred(b.valor)
-  const { min, max } = LIMITES[tipo]
   if (nome.length < 2) falha(400, 'Informe o seu nome.')
+  if (nomeCompleto && !nome.includes(' ')) falha(400, 'Informe o seu nome completo (nome e sobrenome).')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) falha(400, 'Informe um e-mail válido (é para onde vai o recibo).')
-  if (tipo === 'mensal' && dig(telefone).length < 10) falha(400, 'Informe o WhatsApp com DDD.')
-  if (!(valor >= min && valor <= max)) falha(400, tipo === 'mensal' ? `A doação mensal é a partir de ${brl(min)} (R$ 1 por dia).` : `O valor deve ser entre ${brl(min)} e ${brl(max)}.`)
-  return { nome, email, telefone, valor }
+  return { nome, email, telefone }
+}
+
+// Boleto registrado: CPF e endereço de quem paga.
+function validarPagador(b) {
+  const p = b.pagador || {}
+  const cpf = dig(p.cpf)
+  if (!cpfValido(cpf)) falha(400, 'Para o boleto, informe um CPF válido.')
+  const endereco = {
+    cep: dig(p.cep).slice(0, 8),
+    rua: txt(p.rua, 120),
+    numero: txt(p.numero, 20) || 'S/N',
+    bairro: txt(p.bairro, 80),
+    cidade: txt(p.cidade, 80),
+    uf: txt(p.uf, 2).toUpperCase(),
+    complemento: txt(p.complemento, 80),
+  }
+  if (endereco.cep.length !== 8 || !endereco.rua || !endereco.bairro || !endereco.cidade || !UFS.includes(endereco.uf)) falha(400, 'Para o boleto, preencha o endereço completo (CEP, rua, bairro, cidade e UF).')
+  return { cpf, endereco }
 }
 
 // Robôs (campo escondido preenchido) e excesso de tentativas pelo mesmo IP.
@@ -104,17 +129,40 @@ async function settings() {
   return row?.data || {}
 }
 
-async function contador() {
-  const rows = (await sb('doacoes_online?select=tipo:data->>tipo,status:data->>status')) || []
-  const padrinhos = rows.filter((r) => r.tipo === 'mensal' && ['ativa', 'atrasada'].includes(r.status)).length
+// Pausa de emergência (Admin → Apadrinhamento) bloqueia doações novas. As
+// adesões de padrinhos só abrem na data de início da campanha (padrão: 4 de
+// janeiro). Quem já doa continua podendo ver, pagar as parcelas e cancelar.
+const dataBRCurta = (iso) => iso.split('-').reverse().join('/')
+async function exigirLiberado({ adesao = false } = {}) {
   const s = await settings()
-  return { padrinhos, meta: Number(s.metaPadrinhos) || 120, ligado: s.doacoesOnline === true }
+  if (s.doacoesPausadas === true) falha(503, 'As doações online estão pausadas no momento. Você pode doar pelo Pix comunicacao.apham@gmail.com.')
+  if (adesao) {
+    const c = campanha(s)
+    if (!c.aberta) falha(403, `As adesões de padrinhos começam em ${dataBRCurta(c.inicio)}. Enquanto isso, você pode doar pelo Pix comunicacao.apham@gmail.com.`)
+  }
+  return s
 }
 
-// Novas doações só com o interruptor ligado (Admin → Apadrinhamento). Quem já doa
-// continua podendo ver, pagar o Pix do mês, mudar o valor ou cancelar.
-async function exigirLigado() {
-  if ((await settings()).doacoesOnline !== true) falha(503, 'As doações online começam em breve. Enquanto isso, doe pelo Pix comunicacao.apham@gmail.com.')
+async function dadosPublicos() {
+  const rows = (await sb('doacoes_online?select=tipo:data->>tipo,status:data->>status,alunoId:data->>alunoId,criadoEm:data->>criadoEm')) || []
+  const s = await settings()
+  const c = campanha(s)
+  return {
+    padrinhos: rows.filter((r) => r.tipo === 'mensal' && PADRINHO_ATIVO.includes(r.status)).length,
+    apadrinhados: [...new Set(rows.filter((r) => seguraAluno(r)).map((r) => r.alunoId))],
+    meta: Number(s.metaPadrinhos) || 120,
+    pausadas: s.doacoesPausadas === true,
+    campanha: { ano: c.ano, valor: c.valor, dia: c.dia, parcelas: vencimentosRestantes(c).length, inicio: c.inicio, aberta: c.aberta },
+  }
+}
+
+// O aluno escolhido existe, está na lista e ninguém o apadrinhou ainda?
+async function conferirAluno(alunoId, proprioId) {
+  const aluno = await lerAluno(txt(alunoId, 80))
+  if (!aluno || aluno.ativo === false) falha(400, 'Escolha um aluno atleta da lista.')
+  const rows = (await sb(`doacoes_online?select=id,data&data->>alunoId=eq.${encodeURIComponent(aluno.id)}`)) || []
+  if (rows.some((r) => r.id !== proprioId && seguraAluno(r.data))) falha(409, `${aluno.nome} acabou de ganhar um padrinho! Escolha outro aluno atleta da lista.`)
+  return aluno
 }
 
 // Erro do Mercado Pago → mensagem para o doador (o detalhe técnico vai para o log).
@@ -124,39 +172,47 @@ function erroMp(e, padrao) {
   return new ErroDoacao(400, padrao)
 }
 
-// Cria uma order de Pix (ou cartão) para uma doação.
-async function criarOrderDoacao(d, { formData = {}, tipoCartao, chave, sufixo }) {
-  const pix = !formData.payment_method_id || formData.payment_method_id === 'pix'
+// Order no Mercado Pago para uma doação: Pix, boleto ou cartão.
+async function criarOrderDoacao(d, { metodo, valor, formData = {}, tipoCartao, maxParcelas, chave, sufixo, titulo }) {
   const [nome, ...sobrenome] = d.nome.split(' ')
-  const ident = formData.payer?.identification
+  const ident = metodo === 'boleto' ? { type: 'CPF', number: d.pagador.cpf } : formData.payer?.identification
+  const end = d.pagador?.endereco
+  let payment_method
+  if (metodo === 'pix') payment_method = { id: 'pix', type: 'bank_transfer' }
+  else if (metodo === 'boleto') payment_method = { id: 'boleto', type: 'ticket' }
+  else {
+    const parcelas = Math.min(Math.max(Number(formData.installments) || 1, 1), maxParcelas || 1)
+    payment_method = {
+      id: formData.payment_method_id,
+      type: tipoCartao === 'debit_card' ? 'debit_card' : 'credit_card',
+      token: formData.token,
+      installments: parcelas,
+      statement_descriptor: 'APHAM DOACAO',
+    }
+  }
   const order = await criarOrder(
     {
       type: 'online',
       processing_mode: 'automatic',
-      total_amount: reais(d.valor),
+      total_amount: reais(valor),
       external_reference: d.id,
-      description: DESCRICAO[d.tipo],
+      description: titulo,
       payer: {
         email: formData.payer?.email || d.email,
         first_name: nome,
         ...(sobrenome.length ? { last_name: sobrenome.join(' ') } : {}),
-        ...(ident?.number ? { identification: { type: ident.type, number: String(ident.number) } } : {}),
+        ...(ident?.number ? { identification: { type: ident.type || 'CPF', number: String(ident.number) } } : {}),
+        ...(metodo === 'boleto'
+          ? { address: { zip_code: end.cep, street_name: end.rua, street_number: end.numero, neighborhood: end.bairro, city: end.cidade, state: end.uf, ...(end.complemento ? { complement: end.complemento } : {}) } }
+          : {}),
       },
-      items: [{ title: d.tipo === 'mensal' ? 'Doação mensal — APHAM' : 'Doação — APHAM (handebol no Marajó)', unit_price: reais(d.valor), quantity: 1, external_code: 'doacao' }],
+      items: [{ title: titulo, unit_price: reais(valor), quantity: 1, external_code: 'doacao' }],
       transactions: {
         payments: [
           {
-            amount: reais(d.valor),
-            ...(pix ? { expiration_time: 'PT30M' } : {}),
-            payment_method: pix
-              ? { id: 'pix', type: 'bank_transfer' }
-              : {
-                  id: formData.payment_method_id,
-                  type: tipoCartao === 'debit_card' ? 'debit_card' : 'credit_card',
-                  token: formData.token,
-                  installments: Number(formData.installments) || 1,
-                  statement_descriptor: 'APHAM DOACAO',
-                },
+            amount: reais(valor),
+            ...(metodo === 'pix' ? { expiration_time: 'PT30M' } : metodo === 'boleto' ? { expiration_time: 'P3D' } : {}),
+            payment_method,
           },
         ],
       },
@@ -170,16 +226,16 @@ async function criarOrderDoacao(d, { formData = {}, tipoCartao, chave, sufixo })
 
 async function doacaoAvulsa(req, b) {
   if (!mpOk()) falha(503, 'Pagamento online ainda não configurado.')
-  await exigirLigado()
+  await exigirLiberado()
   const ipHash = await protegerEnvio(req, b)
-  const v = validarDoador(b, 'avulsa')
+  const v = validarDoador(b)
+  const valor = arred(b.valor)
+  if (!(valor >= LIMITES.avulsa.min && valor <= LIMITES.avulsa.max)) falha(400, `O valor deve ser entre ${brl(LIMITES.avulsa.min)} e ${brl(LIMITES.avulsa.max)}.`)
   const formData = b.formData || {}
   const pix = formData.payment_method_id === 'pix'
   if (!pix && !formData.token) falha(400, 'Preencha os dados do cartão.')
-  const nova = { id: novoId('avulsa', b.chave), tipo: 'avulsa', ...v, token: novoToken(), status: 'criando', ipHash, criadoEm: new Date().toISOString() }
+  const nova = { id: novoId('avulsa', b.chave), tipo: 'avulsa', ...v, valor, token: novoToken(), status: 'criando', ipHash, criadoEm: new Date().toISOString() }
   let row = await criarDoacao(nova)
-  // Envio repetido de uma doação que já foi ao Mercado Pago: devolve o que já existe
-  // (a não ser que a tentativa anterior tenha sido recusada: aí tenta de novo).
   if (row.existente && row.data.pagamento?.id && !FINALIZADAS.includes(row.data.status)) {
     const mp = normalizarOrder(await lerOrder(row.data.pagamento.id))
     return { id: row.id, token: row.data.token, pagamento: mp.status, statusDetalhe: mp.detalhe, pix: mp.pix }
@@ -189,7 +245,7 @@ async function doacaoAvulsa(req, b) {
   ;({ row } = await atualizar(row, { tentativas: tentativa }))
   let mp
   try {
-    mp = await criarOrderDoacao(row.data, { formData, tipoCartao: b.tipoCartao, chave: b.chave, sufixo: `avulsa-${tentativa}` })
+    mp = await criarOrderDoacao(row.data, { metodo: pix ? 'pix' : 'cartao', valor, formData, tipoCartao: b.tipoCartao, maxParcelas: 1, chave: b.chave, sufixo: `avulsa-${tentativa}`, titulo: 'Doação — APHAM (handebol no Marajó)' })
   } catch (e) {
     await atualizar(row, { status: 'recusada', erro: String(e.message).slice(0, 200) })
     throw erroMp(e, 'O Mercado Pago não aceitou os dados do pagamento. Confira e tente de novo.')
@@ -198,40 +254,82 @@ async function doacaoAvulsa(req, b) {
   return { id: row.id, token: row.data.token, pagamento: mp.status, statusDetalhe: mp.detalhe, pix: pix ? mp.pix : null }
 }
 
-async function doacaoMensal(req, b) {
+async function adesao(req, b) {
   if (!mpOk()) falha(503, 'Pagamento online ainda não configurado.')
-  await exigirLigado()
-  const metodo = METODOS_MENSAL.includes(b.metodo) ? b.metodo : 'cartao'
+  const s = await exigirLiberado({ adesao: true })
+  const metodo = METODOS_MENSAL.includes(b.metodo) ? b.metodo : 'pix'
   const ipHash = await protegerEnvio(req, b)
-  const v = validarDoador(b, 'mensal')
+  const v = validarDoador(b, true)
+  if (dig(v.telefone).length < 10) falha(400, 'Informe o WhatsApp com DDD.')
+  const c = campanha(s)
+  const vencimentos = vencimentosRestantes(c)
+  if (!vencimentos.length) falha(400, `As adesões da campanha ${c.ano} estão encerradas. Obrigado pelo interesse!`)
+  const id = novoId('mensal', b.chave)
+  const aluno = await conferirAluno(b.alunoId, id)
+  const pagador = metodo === 'boleto' ? validarPagador(b) : undefined
+  if (metodo === 'cartao_parcelado' && !b.formData?.token) falha(400, 'Preencha os dados do cartão.')
   if (metodo === 'cartao' && !b.cardToken) falha(400, 'Preencha os dados do cartão.')
-  const hoje = hojeBelem()
-  const nova = {
-    id: novoId('mensal', b.chave),
+
+  let row = await criarDoacao({
+    id,
     tipo: 'mensal',
     metodo,
     ...v,
+    alunoId: aluno.id,
+    alunoNome: aluno.nome,
+    valor: c.valor,
+    campanha: c.ano,
+    vencimentos,
+    parcelasTotal: vencimentos.length,
+    parcelasPagas: 0,
+    proximaCobranca: vencimentos[0],
+    ...(pagador ? { pagador } : {}),
     token: novoToken(),
     status: 'pendente',
-    diaCobranca: Math.min(Number(hoje.slice(8, 10)), 28),
-    proximaCobranca: metodo === 'pix' ? hoje : null,
     pagamentos: [],
     totalPago: 0,
     ipHash,
     criadoEm: new Date().toISOString(),
-  }
-  let row = await criarDoacao(nova)
+  })
+  const base = { id: row.id, token: row.data.token, alunoNome: aluno.nome, parcelas: row.data.parcelasTotal, valor: row.data.valor }
 
-  // ---- Pix todo mês: grava e já devolve o QR do primeiro mês.
-  if (metodo === 'pix') {
-    const r = await gerarPixMensal(row, b.chave)
-    return { id: row.id, token: row.data.token, status: row.data.status, pix: r.pix, pagamento: r.pagamento }
+  // ---- Pix ou boleto mensal: já devolve a 1ª parcela.
+  if (metodo === 'pix' || metodo === 'boleto') {
+    const r = await gerarCobranca(row, b.chave)
+    return { ...base, status: row.data.status, ...r }
   }
 
-  // ---- Cartão: assinatura do Mercado Pago (cobra todo mês sozinha).
-  if (row.existente && row.data.mpId) return { id: row.id, token: row.data.token, status: row.data.status, link: linkGestao(row.data) }
+  // ---- Cartão parcelado: o total (R$ 30 × parcelas) de uma vez, em até 10x.
+  if (metodo === 'cartao_parcelado') {
+    if (row.existente && row.data.status === 'concluida') return { ...base, status: 'concluida', pagamento: 'aprovado' }
+    const tentativa = (Number(row.data.tentativas) || 0) + 1
+    if (tentativa > MAX_TENTATIVAS_CARTAO) falha(429, 'Muitas tentativas nesta adesão. Recarregue a página e tente de novo mais tarde.')
+    ;({ row } = await atualizar(row, { tentativas: tentativa, status: 'pendente' }))
+    const total = arred(row.data.valor * row.data.parcelasTotal)
+    let mp
+    try {
+      mp = await criarOrderDoacao(row.data, {
+        metodo: 'cartao',
+        valor: total,
+        formData: b.formData,
+        tipoCartao: 'credit_card',
+        maxParcelas: MAX_PARCELAS_CARTAO,
+        chave: b.chave,
+        sufixo: `parcelado-${tentativa}`,
+        titulo: `${RAZAO_MENSAL} — ${row.data.parcelasTotal} meses`,
+      })
+    } catch (e) {
+      await atualizar(row, { status: 'recusada', erro: String(e.message).slice(0, 200) })
+      throw erroMp(e, 'O cartão não foi aceito. Confira os dados ou use outro cartão de crédito.')
+    }
+    ;({ row } = { row: await aplicarOrder(row, mp) })
+    return { ...base, status: row.data.status, pagamento: mp.status, statusDetalhe: mp.detalhe }
+  }
+
+  // ---- Cartão mensal (assinatura do Mercado Pago; modo antigo).
+  if (row.existente && row.data.mpId) return { ...base, status: row.data.status, link: linkGestao(row.data) }
   const tentativa = (Number(row.data.tentativas) || 0) + 1
-  if (tentativa > MAX_TENTATIVAS_CARTAO) falha(429, 'Muitas tentativas nesta doação. Recarregue a página e tente de novo mais tarde.')
+  if (tentativa > MAX_TENTATIVAS_CARTAO) falha(429, 'Muitas tentativas nesta adesão. Recarregue a página e tente de novo mais tarde.')
   ;({ row } = await atualizar(row, { tentativas: tentativa, status: 'pendente' }))
   let a
   try {
@@ -242,7 +340,7 @@ async function doacaoMensal(req, b) {
           external_reference: row.id,
           payer_email: txt(b.emailCartao, 160) || v.email,
           card_token_id: String(b.cardToken),
-          auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: v.valor, currency_id: 'BRL' },
+          auto_recurring: { frequency: 1, frequency_type: 'months', transaction_amount: c.valor, currency_id: 'BRL' },
           back_url: `${SITE()}/doe`,
           status: 'authorized',
         },
@@ -255,31 +353,41 @@ async function doacaoMensal(req, b) {
   }
   ;({ row } = await atualizar(row, patchAssinatura(row, a)))
   const d = row.data
-  const enviado = await enviarEmail({ para: d.email, ...emails.boasVindas(d) })
-  await avisarApham(`Novo padrinho: ${d.nome} — ${brl(d.valor)}/mês`, resumoPadrinho(d))
-  return { id: row.id, token: d.token, status: d.status, emailEnviado: enviado, link: linkGestao(d) }
+  await enviarEmail({ para: d.email, ...emails.boasVindas(d) })
+  await avisarApham(`Novo padrinho: ${d.nome} → ${d.alunoNome}`, resumoPadrinho(d))
+  return { ...base, status: d.status, link: linkGestao(d) }
 }
 
-// QR do Pix mensal. Reaproveita o QR em aberto por até 25 minutos.
-async function gerarPixMensal(row, chave) {
+// Pix ou boleto da próxima parcela. Reaproveita o que está em aberto (Pix por
+// até 25 min; boleto por até 3 dias, enquanto for da mesma parcela).
+async function gerarCobranca(row, chave) {
   const d = row.data
-  const aberto = d.cobrancaPix
-  if (aberto?.orderId && Date.now() - Date.parse(aberto.criadoEm) < 25 * 60e3 && Number(aberto.valor) === Number(d.valor)) {
-    const mp = normalizarOrder(await lerOrder(aberto.orderId))
-    if (mp.status === 'aguardando' && mp.pix) return { pix: mp.pix, pagamento: mp.status }
+  const metodo = d.metodo
+  const parcela = (Number(d.parcelasPagas) || 0) + 1
+  const aberta = d.cobrancaAberta
+  const validade = metodo === 'boleto' ? 3 * 86400e3 - 3600e3 : 25 * 60e3
+  if (aberta?.orderId && aberta.metodo === metodo && aberta.parcela === parcela && Date.now() - Date.parse(aberta.criadoEm) < validade) {
+    const mp = normalizarOrder(await lerOrder(aberta.orderId))
+    if (mp.status === 'aguardando' && (mp.pix || mp.boleto || aberta.boleto)) return { pagamento: mp.status, pix: mp.pix, boleto: mp.boleto || aberta.boleto || null }
     if (mp.status === 'aprovado') {
       await aplicarOrder(row, mp)
-      return { pix: null, pagamento: 'aprovado' }
+      return { pagamento: 'aprovado', pix: null, boleto: null }
     }
   }
   let mp
   try {
-    mp = await criarOrderDoacao(d, { chave, sufixo: `pix-${d.proximaCobranca || 'inicio'}-${Math.floor(Date.now() / (25 * 60e3))}` })
+    mp = await criarOrderDoacao(d, {
+      metodo,
+      valor: d.valor,
+      chave,
+      sufixo: `${metodo}-p${parcela}-${Math.floor(Date.now() / validade)}`,
+      titulo: `${RAZAO_MENSAL} — parcela ${parcela} de ${d.parcelasTotal}`,
+    })
   } catch (e) {
-    throw erroMp(e, 'Não foi possível gerar o Pix agora. Tente de novo.')
+    throw erroMp(e, metodo === 'boleto' ? 'Não foi possível gerar o boleto. Confira o CPF e o endereço e tente de novo.' : 'Não foi possível gerar o Pix agora. Tente de novo.')
   }
-  await atualizar(row, { cobrancaPix: { orderId: mp.id, criadoEm: new Date().toISOString(), valor: d.valor } })
-  return { pix: mp.pix, pagamento: mp.status }
+  await atualizar(row, { cobrancaAberta: { orderId: mp.id, metodo, parcela, valor: d.valor, criadoEm: new Date().toISOString(), ...(mp.boleto ? { boleto: mp.boleto } : {}) } })
+  return { pagamento: mp.status, pix: mp.pix, boleto: mp.boleto }
 }
 
 // Ações com o link do doador (id + token).
@@ -289,9 +397,9 @@ async function gestao(acao, b) {
   const d = row.data
 
   if (acao === 'status') {
-    const orderId = d.tipo === 'avulsa' ? d.pagamento?.id : d.cobrancaPix?.orderId
+    const orderId = d.tipo === 'avulsa' ? d.pagamento?.id : d.cobrancaAberta?.orderId
     if (!orderId) {
-      const pago = d.tipo === 'avulsa' ? d.status === 'aprovada' : d.status === 'ativa' && (d.pagamentos || []).some((p) => p.status === 'aprovado')
+      const pago = d.tipo === 'avulsa' ? d.status === 'aprovada' : (d.pagamentos || []).some((p) => p.status === 'aprovado')
       return { pagamento: pago ? 'aprovado' : 'aguardando' }
     }
     const mp = normalizarOrder(await lerOrder(orderId))
@@ -300,7 +408,7 @@ async function gestao(acao, b) {
   }
 
   if (acao === 'minha') {
-    if (d.tipo === 'mensal' && d.metodo !== 'pix' && d.mpId && mpOk()) {
+    if (d.tipo === 'mensal' && d.metodo === 'cartao' && d.mpId && mpOk()) {
       try {
         ;({ row } = await atualizar(row, patchAssinatura(row, normalizarAssinatura(await lerAssinatura(d.mpId)))))
       } catch (e) {
@@ -310,19 +418,18 @@ async function gestao(acao, b) {
     return { doacao: publicoDoacao(row) }
   }
 
-  if (d.tipo !== 'mensal') falha(400, 'Só a doação mensal pode ser alterada.')
-  if (d.status === 'cancelada') falha(400, 'Esta doação já foi cancelada.')
-  const pix = d.metodo === 'pix'
+  if (d.tipo !== 'mensal') falha(400, 'Só o apadrinhamento pode ser alterado.')
+  if (d.status === 'cancelada') falha(400, 'Este apadrinhamento já foi cancelado.')
 
-  if (acao === 'pagarPix') {
-    if (!pix) falha(400, 'Esta doação é no cartão.')
-    if (!podePagarPix(d)) falha(400, 'A doação deste mês já está paga. Obrigado!')
+  if (acao === 'pagarParcela' || acao === 'pagarPix') {
+    if (!['pix', 'boleto'].includes(d.metodo)) falha(400, 'Este apadrinhamento não é por Pix ou boleto.')
+    if (!podePagarParcela(d)) falha(400, d.status === 'concluida' ? 'Todas as parcelas já foram pagas. Obrigado!' : 'A parcela deste mês já está paga. Obrigado!')
     if (!mpOk()) falha(503, 'Pagamento online ainda não configurado.')
-    return await gerarPixMensal(row)
+    return await gerarCobranca(row)
   }
 
   if (acao === 'trocarCartao') {
-    if (pix) falha(400, 'Esta doação é por Pix.')
+    if (d.metodo !== 'cartao') falha(400, 'Este apadrinhamento não usa cartão mensal.')
     if (!b.cardToken) falha(400, 'Preencha os dados do novo cartão.')
     try {
       await alterarAssinatura(d.mpId, { card_token_id: String(b.cardToken) })
@@ -333,33 +440,23 @@ async function gestao(acao, b) {
     return { doacao: publicoDoacao(row) }
   }
 
-  if (acao === 'alterarValor') {
-    const valor = arred(b.valor)
-    const { min, max } = LIMITES.mensal
-    if (!(valor >= min && valor <= max)) falha(400, `A doação mensal é a partir de ${brl(min)} (R$ 1 por dia).`)
-    if (!pix) {
-      try {
-        await alterarAssinatura(d.mpId, { auto_recurring: { transaction_amount: valor, currency_id: 'BRL' } })
-      } catch (e) {
-        throw erroMp(e, 'Não foi possível mudar o valor agora.')
-      }
-    }
-    ;({ row } = await atualizar(row, { valor, cobrancaPix: null }))
-    await avisarApham(`Padrinho mudou o valor: ${d.nome}`, `${d.nome} mudou a doação mensal de ${brl(d.valor)} para ${brl(valor)}.`)
-    return { doacao: publicoDoacao(row) }
-  }
+  if (acao === 'alterarValor') falha(400, 'O valor da campanha é fixo (R$ 30,00 por mês).')
 
   if (acao === 'cancelar') {
-    if (!pix && d.mpId) {
+    if (d.metodo === 'cartao_parcelado' || d.status === 'concluida') falha(400, 'Este apadrinhamento já está pago. Para qualquer ajuste, fale com a APHAM pelo WhatsApp.')
+    if (d.metodo === 'cartao' && d.mpId) {
       try {
         await alterarAssinatura(d.mpId, { status: 'cancelled' })
       } catch (e) {
         throw erroMp(e, 'Não foi possível cancelar agora. Tente de novo.')
       }
     }
-    ;({ row } = await atualizar(row, { status: 'cancelada', canceladoEm: new Date().toISOString(), motivoCancelamento: txt(b.motivo, 300), canceladoPor: 'doador', cobrancaPix: null }))
+    ;({ row } = await atualizar(row, { status: 'cancelada', canceladoEm: new Date().toISOString(), motivoCancelamento: txt(b.motivo, 300), canceladoPor: 'doador', cobrancaAberta: null }))
     await enviarEmail({ para: d.email, ...emails.cancelada(row.data) })
-    await avisarApham(`Padrinho cancelou: ${d.nome}`, `${d.nome} cancelou a doação mensal de ${brl(d.valor)}.${b.motivo ? `\nMotivo: ${txt(b.motivo, 300)}` : ''}\nWhatsApp: ${d.telefone}`)
+    await avisarApham(
+      `Padrinho cancelou: ${d.nome} (${d.alunoNome || 'aluno'})`,
+      `${d.nome} cancelou o apadrinhamento de ${d.alunoNome || 'um aluno atleta'} (${d.parcelasPagas || 0} de ${d.parcelasTotal || '?'} parcelas pagas).${b.motivo ? `\nMotivo: ${txt(b.motivo, 300)}` : ''}\nWhatsApp: ${d.telefone}\nO aluno volta para a lista.`
+    )
     return { doacao: publicoDoacao(row) }
   }
   falha(400, 'Ação inválida.')
@@ -370,11 +467,11 @@ async function admin(req, acao, b) {
   let row = await lerDoacao(txt(b.id, 80))
   if (!row) falha(404, 'Doação não encontrada.')
   const d = row.data
-  if (d.tipo !== 'mensal') falha(400, 'Só vale para doação mensal.')
+  if (d.tipo !== 'mensal') falha(400, 'Só vale para apadrinhamento.')
   if (acao === 'admin-cancelar') {
-    if (d.status !== 'cancelada' && d.metodo !== 'pix' && d.mpId) await alterarAssinatura(d.mpId, { status: 'cancelled' })
-    ;({ row } = await atualizar(row, { status: 'cancelada', canceladoEm: d.canceladoEm || new Date().toISOString(), canceladoPor: 'admin', cobrancaPix: null }))
-  } else if (d.metodo !== 'pix' && d.mpId) {
+    if (d.status !== 'cancelada' && d.metodo === 'cartao' && d.mpId) await alterarAssinatura(d.mpId, { status: 'cancelled' })
+    ;({ row } = await atualizar(row, { status: 'cancelada', canceladoEm: d.canceladoEm || new Date().toISOString(), canceladoPor: 'admin', cobrancaAberta: null }))
+  } else if (d.metodo === 'cartao' && d.mpId) {
     ;({ row } = await atualizar(row, patchAssinatura(row, normalizarAssinatura(await lerAssinatura(d.mpId)))))
   }
   return { row }
@@ -385,14 +482,14 @@ export default async function handler(req, res) {
 
   if (req.method === 'GET') {
     try {
-      res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate=300')
-      const c = await contador()
-      return res.status(200).json({ ok: true, configurado: mpOk() && c.ligado, padrinhos: c.padrinhos, meta: c.meta })
+      res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=120')
+      const p = await dadosPublicos()
+      return res.status(200).json({ ok: true, configurado: mpOk() && !p.pausadas, padrinhos: p.padrinhos, apadrinhados: p.apadrinhados, meta: p.meta, campanha: p.campanha })
     } catch (e) {
-      // Tabela ainda não criada (supabase/apadrinhamento.sql): a página mostra só o Pix direto.
-      console.error('doacao contador', String(e))
+      // Tabelas ainda não criadas (supabase/apadrinhamento.sql): a página mostra só o Pix direto.
+      console.error('doacao publico', String(e))
       res.setHeader('Cache-Control', 'no-store')
-      return res.status(200).json({ ok: true, configurado: false, padrinhos: 0, meta: 120 })
+      return res.status(200).json({ ok: true, configurado: false, padrinhos: 0, apadrinhados: [], meta: 120 })
     }
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false, erro: 'Método não permitido' })
@@ -403,8 +500,8 @@ export default async function handler(req, res) {
   try {
     let r
     if (acao === 'avulsa') r = await doacaoAvulsa(req, b)
-    else if (acao === 'mensal') r = await doacaoMensal(req, b)
-    else if (['status', 'minha', 'pagarPix', 'trocarCartao', 'alterarValor', 'cancelar'].includes(acao)) r = await gestao(acao, b)
+    else if (acao === 'mensal') r = await adesao(req, b)
+    else if (['status', 'minha', 'pagarParcela', 'pagarPix', 'trocarCartao', 'alterarValor', 'cancelar'].includes(acao)) r = await gestao(acao, b)
     else if (acao === 'admin-cancelar' || acao === 'admin-sincronizar') r = await admin(req, acao, b)
     else falha(400, 'Ação inválida.')
     return res.status(200).json({ ok: true, ...r })

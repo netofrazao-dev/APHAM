@@ -4,13 +4,16 @@ import { sb } from './supabase.js'
 // ============================================================================
 //  Doações online da APHAM (tabela doacoes_online, supabase/apadrinhamento.sql)
 //
-//  tipo "mensal" ("Apadrinhe um aluno-atleta"), com dois métodos:
-//   - metodo "cartao": assinatura do Mercado Pago (preapproval); o próprio
-//     Mercado Pago cobra todo mês e avisa por webhook.
-//   - metodo "pix": Pix todo mês. A API do Mercado Pago não tem Pix Automático,
-//     então o site controla o vencimento: lembra o padrinho e gera o QR Code
-//     (API de Orders) quando ele abre o link; o pagamento chega por webhook.
-//  tipo "avulsa": doação única por Pix ou cartão (API de Orders).
+//  CAMPANHA "APADRINHE UM ALUNO ATLETA" (tipo "mensal"):
+//   - o padrinho escolhe um aluno atleta da lista (tabela alunos_atletas);
+//   - R$ 30,00 por mês (valor fixo), 11 parcelas de janeiro a novembro
+//     (R$ 330,00); quem entra depois paga só os meses que faltam;
+//   - formas: "pix" (Pix mensal) ou "boleto" (boleto mensal) — o site controla os
+//     vencimentos, lembra o padrinho e gera o Pix/boleto pelo link —, ou
+//     "cartao_parcelado" (o total de uma vez, em até 10x no cartão de crédito).
+//     Pix Automático: a API do Mercado Pago ainda não oferece.
+//   - "cartao" (assinatura mensal do Mercado Pago) continua suportado no servidor.
+//  DOAÇÃO ÚNICA (tipo "avulsa"): qualquer valor, Pix ou cartão.
 //
 //  Cada doação tem um `token` secreto. O link de gestão que vai por e-mail
 //  (/doe/minha-doacao?id=...&t=...) é a única forma de o doador ver ou mudar a
@@ -33,17 +36,48 @@ export function somarMeses(iso, n, dia) {
   return new Date(Date.UTC(a, m - 1 + n, Math.min(dia || d, 28))).toISOString().slice(0, 10)
 }
 
-// Mínimo da doação mensal: R$ 30 (o "R$ 1 por dia"). Acima disso, o que a pessoa quiser.
-export const LIMITES = { mensal: { min: 30, max: 5000 }, avulsa: { min: 10, max: 50000 } }
-export const METODOS_MENSAL = ['cartao', 'pix']
+export const KIT = 'tênis, meias, mochila e cadernos'
+export const LIMITES = { avulsa: { min: 10, max: 50000 } }
+export const METODOS_MENSAL = ['pix', 'boleto', 'cartao_parcelado', 'cartao']
+export const MAX_PARCELAS_CARTAO = 10
+// Reserva do aluno enquanto o 1º pagamento não cai (Pix ou boleto em aberto).
+export const DIAS_RESERVA = 5
 // Proteção contra teste de cartão roubado e robôs, por IP (guardado só como hash).
 export const LIMITE_TENTATIVAS_HORA = 8
 export const LIMITE_RECUSAS_HORA = 3
 
+// ----- calendário da campanha -----
+// Ano: o das Configurações (campanhaAno) ou, em dezembro, o ano seguinte.
+// Vencimento: todo dia `diaVencimento` (padrão 10), de janeiro a novembro.
+// Início das adesões: campanhaInicio (AAAA-MM-DD) ou 4 de janeiro do ano da
+// campanha, à meia-noite de Belém. Antes disso o site mostra a contagem regressiva.
+export function campanha(settings = {}) {
+  const [a, m] = hojeBelem().split('-').map(Number)
+  const ano = Number(settings.campanhaAno) || (m === 12 ? a + 1 : a)
+  const inicio = /^\d{4}-\d{2}-\d{2}$/.test(String(settings.campanhaInicio || '')) ? settings.campanhaInicio : `${ano}-01-04`
+  return {
+    ano,
+    dia: Math.min(Math.max(Number(settings.diaVencimento) || 10, 1), 28),
+    valor: Number(settings.valorPadrinho) || 30,
+    inicio,
+    aberta: Date.now() >= Date.parse(`${inicio}T00:00:00-03:00`),
+  }
+}
+// Vencimentos que faltam (do mês atual até novembro). O do mês atual entra mesmo
+// que o dia já tenha passado: é a primeira parcela, paga na adesão.
+export function vencimentosRestantes(c, hoje = hojeBelem()) {
+  const lista = []
+  for (let mes = 1; mes <= 11; mes++) {
+    const venc = `${c.ano}-${String(mes).padStart(2, '0')}-${String(c.dia).padStart(2, '0')}`
+    if (venc.slice(0, 7) >= hoje.slice(0, 7)) lista.push(venc)
+  }
+  return lista
+}
+
 // ----- ids, tokens e repetição de envio -----
-// `chave` vem do navegador (uma por tentativa de doação). O mesmo envio repetido
-// (clique duplo, internet caindo) cai no mesmo id e na mesma chave de
-// idempotência do Mercado Pago, e não cobra duas vezes.
+// `chave` vem do navegador (uma por tentativa). O mesmo envio repetido (clique
+// duplo, internet caindo) cai no mesmo id e na mesma chave de idempotência do
+// Mercado Pago, e não cobra duas vezes.
 export const chaveValida = (c) => /^[A-Za-z0-9-]{16,64}$/.test(String(c || ''))
 export function novoId(tipo, chave) {
   const prefixo = tipo === 'mensal' ? 'pad' : 'doa'
@@ -70,6 +104,19 @@ export async function tentativasRecentes(ipHash) {
   const desde = new Date(Date.now() - 3600e3).toISOString()
   const rows = (await sb(`doacoes_online?select=status:data->>status&data->>ipHash=eq.${ipHash}&created_at=gte.${encodeURIComponent(desde)}`)) || []
   return { total: rows.length, recusas: rows.filter((r) => r.status === 'recusada').length }
+}
+
+// CPF válido (dígitos verificadores). O boleto registrado exige CPF.
+export function cpfValido(v) {
+  const c = String(v || '').replace(/\D/g, '')
+  if (c.length !== 11 || /^(\d)\1+$/.test(c)) return false
+  const dv = (n) => {
+    let s = 0
+    for (let i = 0; i < n; i++) s += Number(c[i]) * (n + 1 - i)
+    const r = (s * 10) % 11
+    return r === 10 ? 0 : r
+  }
+  return dv(9) === Number(c[9]) && dv(10) === Number(c[10])
 }
 
 // ----- banco -----
@@ -114,36 +161,57 @@ export const salvarDoacao = async (row, patch) => (await atualizar(row, patch)).
 export async function listarDoacoes() {
   return (await sb('doacoes_online?select=id,data&order=created_at.desc')) || []
 }
+export async function lerAluno(id) {
+  if (!id) return null
+  const [row] = (await sb(`alunos_atletas?select=id,data&id=eq.${encodeURIComponent(id)}`)) || []
+  return row ? { id: row.id, ...row.data } : null
+}
 
-// O que o próprio doador vê (pelo link com o token). Sem e-mail, telefone ou token.
+// Padrinho que conta na campanha (e segura o aluno). Cadastro com o 1º Pix/boleto
+// ainda em aberto reserva o aluno por alguns dias.
+export const PADRINHO_ATIVO = ['ativa', 'atrasada', 'concluida']
+export function seguraAluno(d) {
+  if (d.tipo !== 'mensal' || !d.alunoId) return false
+  if (PADRINHO_ATIVO.includes(d.status)) return true
+  return d.status === 'pendente' && Date.now() - Date.parse(d.criadoEm) < DIAS_RESERVA * 86400e3
+}
+
+// O que o próprio doador vê (pelo link com o token). Sem e-mail, telefone, CPF ou token.
 export function publicoDoacao(row) {
   const d = row.data
+  const aberta = d.cobrancaAberta
   return {
     id: row.id,
     tipo: d.tipo,
     metodo: d.metodo || (d.tipo === 'mensal' ? 'cartao' : null),
     nome: d.nome,
+    alunoNome: d.alunoNome || null,
     valor: d.valor,
     status: d.status,
     proximaCobranca: d.proximaCobranca || null,
+    parcelasPagas: Number(d.parcelasPagas) || 0,
+    parcelasTotal: Number(d.parcelasTotal) || null,
+    campanha: d.campanha || null,
+    totalPago: d.totalPago || 0,
     criadoEm: d.criadoEm,
-    podePagarPix: podePagarPix(d),
+    podePagar: podePagarParcela(d),
+    boletoAberto: aberta?.metodo === 'boleto' && aberta.boleto ? aberta.boleto : null,
     pagamento: d.pagamento ? { status: d.pagamento.status, metodo: d.pagamento.metodo } : null,
-    pagamentos: (d.pagamentos || []).slice(0, 12).map(({ id, status, valor, data }) => ({ id, status, valor, data })),
+    pagamentos: (d.pagamentos || []).slice(0, 12).map(({ id, status, valor, data, parcela }) => ({ id, status, valor, data, parcela })),
   }
 }
 
-// Pix mensal: o padrinho pode pagar a partir de 5 dias antes do vencimento (ou
-// em atraso, ou o primeiro mês ainda não pago).
-export function podePagarPix(d) {
-  if (d.tipo !== 'mensal' || d.metodo !== 'pix' || d.status === 'cancelada') return false
-  if (!d.proximaCobranca) return true
-  return diasEntre(hojeBelem(), d.proximaCobranca) <= 5
+// Pix/boleto mensal: o padrinho pode pagar a partir de 7 dias antes do
+// vencimento, em atraso, ou a 1ª parcela (na adesão).
+export function podePagarParcela(d) {
+  if (d.tipo !== 'mensal' || !['pix', 'boleto'].includes(d.metodo)) return false
+  if (['cancelada', 'concluida', 'recusada'].includes(d.status) || !d.proximaCobranca) return false
+  if (!(Number(d.parcelasPagas) > 0)) return true
+  return diasEntre(hojeBelem(), d.proximaCobranca) <= 7
 }
 
-// ----- eventos do Mercado Pago: doação mensal no cartão -----
+// ----- eventos do Mercado Pago: assinatura mensal no cartão ("cartao") -----
 
-// Assinatura mudou (criada, cancelada, pausada, próxima data…).
 export function patchAssinatura(row, a) {
   const atrasada = row.data.status === 'atrasada' && a.status === 'ativa'
   return {
@@ -166,7 +234,6 @@ function juntarPagamento(lista, item) {
 }
 const totalAprovado = (lista) => arred(lista.filter((p) => p.status === 'aprovado').reduce((s, p) => s + Number(p.valor || 0), 0))
 
-// Uma cobrança mensal do cartão foi processada.
 export function patchCobranca(row, c) {
   const pagamentos = juntarPagamento(row.data.pagamentos, { id: c.id, status: c.status, valor: c.valor, data: c.data, detalhe: c.detalhe })
   const cancelada = row.data.status === 'cancelada'
@@ -181,7 +248,6 @@ export function patchCobranca(row, c) {
     ...(c.status === 'aprovado' ? { lembretes: { ...(row.data.lembretes || {}), atraso: [] } } : {}),
   }
 }
-// O que mudou entre antes/depois de gravar (para não mandar o mesmo e-mail duas vezes).
 export function mudancaCobranca(antes, depois, id) {
   const a = (antes?.pagamentos || []).find((p) => p.id === id)?.status
   const d = (depois?.pagamentos || []).find((p) => p.id === id)?.status
@@ -189,11 +255,10 @@ export function mudancaCobranca(antes, depois, id) {
   return { aprovadoAgora: d === 'aprovado' && a !== 'aprovado', recusadoAgora: ativa && d === 'recusado' && a !== 'recusado' }
 }
 
-// ----- eventos do Mercado Pago: Pix (doação única e Pix mensal) -----
+// ----- eventos do Mercado Pago: orders (doação única e parcelas da campanha) -----
 
-// Order de uma doação → banco. Manda o e-mail certo uma única vez.
 export async function aplicarOrder(row, mp) {
-  return row.data.tipo === 'mensal' ? aplicarOrderPixMensal(row, mp) : aplicarOrderAvulsa(row, mp)
+  return row.data.tipo === 'mensal' ? aplicarOrderParcela(row, mp) : aplicarOrderAvulsa(row, mp)
 }
 
 const STATUS_AVULSA = { aprovado: 'aprovada', recusado: 'recusada', cancelado: 'cancelada', estornado: 'estornada' }
@@ -211,44 +276,56 @@ async function aplicarOrderAvulsa(row, mp) {
   return atual
 }
 
-// Pix do mês pago: registra, marca como ativa e passa o vencimento para o mês seguinte.
-async function aplicarOrderPixMensal(row, mp) {
+// Parcela da campanha paga (Pix, boleto ou o total no cartão parcelado).
+async function aplicarOrderParcela(row, mp) {
   const d = row.data
   if (mp.status !== 'aprovado') {
-    // QR expirado ou recusado: só esquece o QR atual (o padrinho gera outro).
-    if (d.cobrancaPix?.orderId === mp.id && ['cancelado', 'recusado'].includes(mp.status)) return (await atualizar(row, { cobrancaPix: null })).row
+    const mesma = d.cobrancaAberta?.orderId === mp.id
+    // Cartão parcelado recusado: a adesão não vale (o aluno volta para a lista).
+    if (d.metodo === 'cartao_parcelado' && ['recusado', 'cancelado'].includes(mp.status) && !(d.parcelasPagas > 0)) {
+      return (await atualizar(row, { status: 'recusada', cobrancaAberta: null, pagamento: { id: mp.id, status: mp.status } })).row
+    }
+    // Pix/boleto expirado ou cancelado: esquece a cobrança (o padrinho gera outra).
+    if (mesma && ['cancelado', 'recusado'].includes(mp.status)) return (await atualizar(row, { cobrancaAberta: null })).row
     return row
   }
   if ((d.pagamentos || []).some((p) => p.id === mp.id && p.status === 'aprovado')) return row
-  const hoje = hojeBelem()
-  const venc = d.proximaCobranca || hoje
-  let proxima = somarMeses(venc, 1, d.diaCobranca)
-  // Atraso de mais de um mês: o próximo vencimento fica no mês que vem (não acumula).
-  if (diasEntre(hoje, proxima) < 0) {
-    proxima = somarMeses(hoje, 0, d.diaCobranca)
-    if (diasEntre(hoje, proxima) <= 0) proxima = somarMeses(hoje, 1, d.diaCobranca)
-  }
-  const pagamentos = juntarPagamento(d.pagamentos, { id: mp.id, status: 'aprovado', valor: mp.pago || mp.valor || d.valor, data: new Date().toISOString(), referente: venc })
+
+  const total = Number(d.parcelasTotal) || 1
+  const pagasAntes = Number(d.parcelasPagas) || 0
+  const parcial = d.metodo !== 'cartao_parcelado'
+  const pagas = parcial ? Math.min(pagasAntes + 1, total) : total
+  const proxima = parcial ? (d.vencimentos || [])[pagas] || null : null
+  const valorPago = mp.pago || mp.valor || (parcial ? d.valor : d.valor * total)
+  const item = { id: mp.id, status: 'aprovado', valor: valorPago, data: new Date().toISOString(), parcela: parcial ? pagas : `1 a ${total}`, metodo: mp.metodo }
+  const pagamentos = juntarPagamento(d.pagamentos, item)
+  const concluida = pagas >= total
   const { row: atual, antes } = await atualizar(row, {
     pagamentos,
     totalPago: totalAprovado(pagamentos),
-    status: d.status === 'cancelada' ? 'cancelada' : 'ativa',
-    proximaCobranca: proxima,
-    cobrancaPix: null,
-    ultimoPagamento: pagamentos.find((p) => p.id === mp.id),
+    parcelasPagas: pagas,
+    status: d.status === 'cancelada' ? 'cancelada' : concluida ? 'concluida' : 'ativa',
+    proximaCobranca: concluida ? null : proxima,
+    cobrancaAberta: null,
+    ultimoPagamento: item,
     lembretes: { ...(d.lembretes || {}), atraso: [] },
+    ...(concluida ? { concluidaEm: new Date().toISOString() } : {}),
   })
   const jaTinha = (antes?.pagamentos || []).some((p) => p.id === mp.id && p.status === 'aprovado')
   if (!jaTinha) {
     const primeiro = !(antes?.pagamentos || []).some((p) => p.status === 'aprovado')
-    await enviarEmail({ para: atual.data.email, ...(primeiro ? emails.boasVindas(atual.data) : emails.recebidoMensal(atual.data)) })
-    if (primeiro) await avisarApham(`Novo padrinho (Pix): ${atual.data.nome} — ${brl(atual.data.valor)}/mês`, resumoPadrinho(atual.data))
+    const dd = atual.data
+    const email = primeiro ? emails.boasVindas(dd) : concluida ? emails.concluida(dd) : emails.recebidoParcela(dd)
+    await enviarEmail({ para: dd.email, ...email })
+    if (primeiro) await avisarApham(`Novo padrinho: ${dd.nome} → ${dd.alunoNome || 'aluno atleta'}`, resumoPadrinho(dd))
   }
   return atual
 }
 
+export const NOME_METODO = { pix: 'Pix mensal', boleto: 'boleto mensal', cartao_parcelado: 'cartão de crédito parcelado', cartao: 'cartão de crédito (mensal)' }
 export const resumoPadrinho = (d) =>
-  `${d.nome} apadrinhou um aluno-atleta com ${brl(d.valor)} por mês (${d.metodo === 'pix' ? 'Pix todo mês' : 'cartão de crédito'}).\nE-mail: ${d.email}\nWhatsApp: ${d.telefone}\nVeja em Admin → Apadrinhamento.`
+  `${d.nome} apadrinhou ${d.alunoNome ? `o(a) aluno(a) atleta ${d.alunoNome}` : 'um aluno atleta'} — ${brl(d.valor)} por mês, ${NOME_METODO[d.metodo] || d.metodo}` +
+  `${d.parcelasTotal ? ` (${d.parcelasTotal} parcelas)` : ''}.\nE-mail: ${d.email}\nWhatsApp: ${d.telefone}\nVeja em Admin → Apadrinhamento.`
 
 // ----- e-mails (Resend) -----
 // Para mandar e-mail aos doadores, o domínio do remetente (NOTIFY_FROM) precisa
@@ -274,84 +351,92 @@ export async function enviarEmail({ para, assunto, texto }) {
 export const avisarApham = (assunto, texto) => enviarEmail({ para: process.env.NOTIFY_EMAIL, assunto, texto })
 
 const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || 'Olá'
-const assinaturaEmail = '\n\nCom carinho,\nAPHAM — Associação de Praticantes de Handebol do Marajó\nBreves — Marajó — PA · www.handebolmarajo.org'
-const ehPix = (d) => d.metodo === 'pix'
+const assinaturaEmail = '\n\n"Nós Acreditamos... Com Fé, Esperança & Amor!"\nAPHAM — Associação de Praticantes de Handebol do Marajó\nBreves — Marajó — PA · www.handebolmarajo.org'
+const doAluno = (d) => (d.alunoNome ? `do(a) aluno(a) atleta ${d.alunoNome}` : 'de um aluno atleta')
+const comoPagar = (d) => (d.metodo === 'boleto' ? 'gere o boleto' : 'pague com Pix')
 
 export const emails = {
   boasVindas: (d) => ({
-    assunto: 'Obrigado por apadrinhar um aluno-atleta! 💙',
+    assunto: 'Obrigado por apadrinhar um aluno atleta! 💛',
     texto:
       `${primeiroNome(d.nome)}, muito obrigado!\n\n` +
-      `Você agora é padrinho(a) de um aluno-atleta da APHAM, com ${brl(d.valor)} por mês` +
-      (ehPix(d) ? `, por Pix. Todo mês, perto do dia ${dataBR(d.proximaCobranca).slice(0, 2)}, mandamos um lembrete com o link para pagar.\n\n` : ' no cartão.\n\n') +
-      'Sua doação compra tênis, meias, uniformes e mochilas para os atletas que mais precisam aqui no Marajó.\n\n' +
-      `Para ver suas doações, ${ehPix(d) ? 'pagar o Pix do mês' : 'trocar o cartão'}, mudar o valor ou cancelar quando quiser, use este link (guarde este e-mail):\n` +
+      `Você agora é padrinho(a) ${doAluno(d)} da APHAM. ` +
+      (d.metodo === 'cartao_parcelado'
+        ? `O valor da campanha foi pago no cartão de crédito.\n\n`
+        : d.metodo === 'cartao'
+          ? `Sua doação de ${brl(d.valor)} por mês é cobrada no cartão.\n\n`
+          : `Sua contribuição é de ${brl(d.valor)} por mês (${d.parcelasTotal} parcelas). Perto de cada vencimento mandamos um lembrete com o link para ${comoPagar(d)}.\n\n`) +
+      `Todo o valor vai para o Kit do Aluno Atleta: ${KIT}.\n\n` +
+      'Para acompanhar o seu apadrinhamento e pagar as próximas parcelas, use este link (guarde este e-mail):\n' +
       `${linkGestao(d)}` +
       assinaturaEmail,
   }),
   lembrete: (d) =>
-    ehPix(d)
+    ['pix', 'boleto'].includes(d.metodo)
       ? {
-          assunto: `Sua doação de ${brl(d.valor)} vence em ${dataBR(d.proximaCobranca)}`,
+          assunto: `Sua contribuição de ${brl(d.valor)} vence em ${dataBR(d.proximaCobranca)}`,
           texto:
-            `${primeiroNome(d.nome)}, passando para lembrar: no dia ${dataBR(d.proximaCobranca)} vence a sua doação mensal de ${brl(d.valor)} para a APHAM.\n\n` +
-            `Pague com Pix por este link (o QR Code aparece na hora): ${linkGestao(d)}\n\nObrigado por continuar com a gente! 💙` +
+            `${primeiroNome(d.nome)}, passando para lembrar: no dia ${dataBR(d.proximaCobranca)} vence a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} do seu apadrinhamento (${brl(d.valor)}).\n\n` +
+            `Para ${comoPagar(d)}, use este link: ${linkGestao(d)}\n\nObrigado por continuar com a gente! 💛` +
             assinaturaEmail,
         }
       : {
           assunto: `Sua doação de ${brl(d.valor)} será cobrada em ${dataBR(d.proximaCobranca)}`,
           texto:
-            `${primeiroNome(d.nome)}, passando para lembrar: no dia ${dataBR(d.proximaCobranca)} a sua doação mensal de ${brl(d.valor)} ` +
-            'para a APHAM será cobrada no cartão. Obrigado por continuar com a gente! 💙\n\n' +
-            `Se precisar trocar o cartão ou mudar o valor: ${linkGestao(d)}` +
+            `${primeiroNome(d.nome)}, passando para lembrar: no dia ${dataBR(d.proximaCobranca)} a sua doação mensal de ${brl(d.valor)} para a APHAM será cobrada no cartão. Obrigado! 💛\n\n` +
+            `Se precisar trocar o cartão: ${linkGestao(d)}` +
             assinaturaEmail,
         },
   venceHoje: (d) => ({
-    assunto: `Hoje vence a sua doação de ${brl(d.valor)} 💙`,
+    assunto: `Hoje vence a sua contribuição de ${brl(d.valor)} 💛`,
     texto:
-      `${primeiroNome(d.nome)}, hoje é o dia da sua doação mensal para a APHAM (${brl(d.valor)}).\n\n` +
-      `Pague com Pix por este link: ${linkGestao(d)}\n\nObrigado por apadrinhar um aluno-atleta!` +
+      `${primeiroNome(d.nome)}, hoje vence a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} do seu apadrinhamento (${brl(d.valor)}).\n\n` +
+      `Para ${comoPagar(d)}: ${linkGestao(d)}\n\nObrigado por apadrinhar um aluno atleta!` +
       assinaturaEmail,
   }),
   recusado: (d) =>
-    ehPix(d)
+    ['pix', 'boleto'].includes(d.metodo)
       ? {
-          assunto: 'Sua doação para a APHAM está em aberto',
+          assunto: 'Sua contribuição para a APHAM está em aberto',
           texto:
-            `${primeiroNome(d.nome)}, a sua doação mensal de ${brl(d.valor)} (vencimento ${dataBR(d.proximaCobranca)}) ainda não foi paga.\n\n` +
-            `Se puder, pague com Pix por este link: ${linkGestao(d)}\nSe preferir mudar o valor ou pausar, também é por lá.\n\nObrigado por apoiar os nossos atletas! 💙` +
+            `${primeiroNome(d.nome)}, a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} do seu apadrinhamento (${brl(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) ainda não foi paga.\n\n` +
+            `Se puder, ${comoPagar(d)} por este link: ${linkGestao(d)}\n\nObrigado por apoiar os nossos alunos atletas! 💛` +
             assinaturaEmail,
         }
       : {
           assunto: 'Não conseguimos cobrar a sua doação para a APHAM',
           texto:
-            `${primeiroNome(d.nome)}, o cartão não aprovou a cobrança da sua doação mensal de ${brl(d.valor)}. ` +
-            'Pode ter sido limite, cartão vencido ou bloqueado. O Mercado Pago vai tentar de novo nos próximos dias.\n\n' +
-            `Se quiser, troque o cartão por aqui (leva 1 minuto): ${linkGestao(d)}\n\n` +
-            'Obrigado por apoiar os nossos atletas! 💙' +
+            `${primeiroNome(d.nome)}, o cartão não aprovou a cobrança da sua doação mensal de ${brl(d.valor)}. O Mercado Pago vai tentar de novo nos próximos dias.\n\n` +
+            `Se quiser, troque o cartão por aqui: ${linkGestao(d)}` +
             assinaturaEmail,
         },
-  recebidoMensal: (d) => ({
-    assunto: `Recebemos a sua doação de ${brl(d.valor)}. Obrigado! 💙`,
+  recebidoParcela: (d) => ({
+    assunto: `Recebemos a parcela ${d.parcelasPagas} de ${d.parcelasTotal}. Obrigado! 💛`,
     texto:
-      `${primeiroNome(d.nome)}, recebemos a sua doação deste mês. Muito obrigado por continuar apadrinhando um aluno-atleta!\n\n` +
-      `O próximo vencimento é ${dataBR(d.proximaCobranca)}. Sua doação: ${linkGestao(d)}` +
+      `${primeiroNome(d.nome)}, recebemos a parcela ${d.parcelasPagas} de ${d.parcelasTotal} do seu apadrinhamento. Muito obrigado!\n\n` +
+      `A próxima vence em ${dataBR(d.proximaCobranca)}. Seu apadrinhamento: ${linkGestao(d)}` +
+      assinaturaEmail,
+  }),
+  concluida: (d) => ({
+    assunto: 'Você completou o apadrinhamento! 💛',
+    texto:
+      `${primeiroNome(d.nome)}, recebemos a última parcela: você completou o apadrinhamento ${doAluno(d)} na campanha ${d.campanha || ''}. ` +
+      `Muito obrigado por fazer parte dessa história!\n\nSeu apadrinhamento: ${linkGestao(d)}` +
       assinaturaEmail,
   }),
   agradecimento: (d) => ({
-    assunto: 'Recebemos a sua doação. Obrigado! 💙',
+    assunto: 'Recebemos a sua doação. Obrigado! 💛',
     texto:
       `${primeiroNome(d.nome)}, recebemos a sua doação de ${brl(d.valor)}. Muito obrigado!\n\n` +
-      'Ela vira tênis, meias, uniformes e mochilas para os atletas que mais precisam aqui no Marajó.\n\n' +
-      `Quer ajudar todo mês? Apadrinhe um aluno-atleta: ${SITE()}/doe` +
+      'Ela ajuda a manter os treinos, os projetos e as ações sociais da APHAM no Marajó.\n\n' +
+      `Quer ir além? Apadrinhe um aluno atleta: ${SITE()}/doe` +
       assinaturaEmail,
   }),
   cancelada: (d) => ({
-    assunto: 'Sua doação mensal foi cancelada',
+    assunto: 'Seu apadrinhamento foi cancelado',
     texto:
-      `${primeiroNome(d.nome)}, a sua doação mensal para a APHAM foi cancelada e não haverá novas cobranças. ` +
-      'Obrigado por tudo o que você fez pelos nossos atletas. Se quiser voltar, é só acessar ' +
-      `${SITE()}/doe 💙` +
+      `${primeiroNome(d.nome)}, o seu apadrinhamento foi cancelado e não haverá novas cobranças. ` +
+      `Obrigado por tudo o que você fez pelos nossos alunos atletas. Se quiser voltar, é só acessar ${SITE()}/doe 💛` +
       assinaturaEmail,
   }),
 }

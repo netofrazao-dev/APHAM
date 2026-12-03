@@ -8,7 +8,8 @@ import { formatBRL } from '../../store/format'
 // confirmação automática assim que o pagamento cai.
 // Também serve para a doação avulsa: `pagar(formData, tipo)` e `consultar()`
 // trocam as chamadas da loja (pedido = { id, total, cliente: { email } }).
-export default function PagamentoOnline({ pedido, onAprovado, onPixGerado, pagar, consultar }) {
+// `metodos` (opcional) troca as formas aceitas no formulário (ex.: só cartão de crédito em até 10x).
+export default function PagamentoOnline({ pedido, onAprovado, onPixGerado, pagar, consultar, metodos }) {
   const [fase, setFase] = useState('form') // form | pix | analise
   const [erro, setErro] = useState('')
   const [carregado, setCarregado] = useState(false)
@@ -38,7 +39,7 @@ export default function PagamentoOnline({ pedido, onAprovado, onPixGerado, pagar
         controle = await mp.bricks().create('payment', 'mp-pagamento', {
           initialization: { amount: pedido.total, payer: { email: pedido.cliente.email } },
           customization: {
-            paymentMethods: { creditCard: 'all', debitCard: 'all', bankTransfer: ['pix'], maxInstallments: 12 },
+            paymentMethods: metodos || { creditCard: 'all', debitCard: 'all', bankTransfer: ['pix'], maxInstallments: 12 },
             visual: { style: { theme: 'default' } },
           },
           callbacks: {

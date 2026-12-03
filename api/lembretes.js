@@ -11,10 +11,11 @@ import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, emails, hojeBel
 //   - lembrete 3 dias antes da cobrança;
 //   - cartão recusado: até 3 avisos para trocar o cartão, a cada 3 dias
 //     (o primeiro sai na hora, pelo webhook).
-//  Pix todo mês (o site controla o vencimento):
-//   - lembrete 3 dias antes e no dia do vencimento, com o link do QR Code;
+//  Pix ou boleto mensal (campanha; o site controla os vencimentos de jan a nov):
+//   - lembrete 3 dias antes e no dia do vencimento, com o link do Pix/boleto;
 //   - vencido: marca "em atraso" e manda até 3 avisos, a cada 3 dias;
-//   - cadastro que nunca pagou o 1º Pix: cancelado depois de 7 dias.
+//   - adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias (o aluno
+//     volta para a lista). Vale também para cartão parcelado nunca aprovado.
 //
 //  Desliga os e-mails em Admin → Apadrinhamento. Com a variável CRON_SECRET na
 //  Vercel, só a própria Vercel consegue chamar.
@@ -73,18 +74,22 @@ async function rotinaCartao(row, ctx) {
   if (mudou) await atualizar(row, { lembretes })
 }
 
-async function rotinaPix(row, ctx) {
+// Adesão que nunca pagou a 1ª parcela: libera o aluno depois de 7 dias.
+async function abandonada(row, ctx) {
+  const d = row.data
+  const pagou = (d.pagamentos || []).some((p) => p.status === 'aprovado')
+  if (d.status !== 'pendente' || pagou) return false
+  if (diasEntre(String(d.criadoEm).slice(0, 10), ctx.hoje) >= 7) {
+    await atualizar(row, { status: 'cancelada', canceladoEm: new Date().toISOString(), canceladoPor: 'sistema', motivoCancelamento: 'A primeira parcela não foi paga.', cobrancaAberta: null })
+    ctx.resumo.abandonados++
+  }
+  return true
+}
+
+async function rotinaManual(row, ctx) {
   const d = row.data
   const venc = String(d.proximaCobranca || '').slice(0, 10)
-  const pagou = (d.pagamentos || []).some((p) => p.status === 'aprovado')
-  // Cadastro abandonado (nunca pagou o primeiro Pix).
-  if (d.status === 'pendente' && !pagou) {
-    if (diasEntre(String(d.criadoEm).slice(0, 10), ctx.hoje) >= 7) {
-      await atualizar(row, { status: 'cancelada', canceladoEm: new Date().toISOString(), canceladoPor: 'sistema', motivoCancelamento: 'O primeiro Pix não foi pago.' })
-      ctx.resumo.abandonados++
-    }
-    return
-  }
+  if (await abandonada(row, ctx)) return
   if (!venc || !['ativa', 'atrasada'].includes(d.status)) return
   const faltam = diasEntre(ctx.hoje, venc)
   const patch = {}
@@ -123,7 +128,10 @@ export default async function handler(req, res) {
   const rows = (await listarDoacoes()).filter((r) => r.data.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(r.data.status))
   await emLotes(rows, async (row) => {
     try {
-      await (row.data.metodo === 'pix' ? rotinaPix(row, ctx) : rotinaCartao(row, ctx))
+      const m = row.data.metodo
+      if (m === 'pix' || m === 'boleto') await rotinaManual(row, ctx)
+      else if (m === 'cartao_parcelado') await abandonada(row, ctx)
+      else await rotinaCartao(row, ctx)
     } catch (e) {
       ctx.resumo.erros++
       console.error('lembretes', row.id, e.status || String(e))

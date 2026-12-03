@@ -19,6 +19,7 @@ import {
   UserPlus,
   Trophy,
   HeartHandshake,
+  GraduationCap,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 
@@ -34,6 +35,7 @@ const links = [
   { to: '/admin/novidades', label: 'Novidades', icon: Newspaper },
   { to: '/admin/lives', label: 'Lives APHAM', icon: Radio },
   { to: '/admin/apadrinhamento', label: 'Apadrinhamento', icon: HeartHandshake },
+  { to: '/admin/alunos', label: 'Alunos atletas', icon: GraduationCap },
   { to: '/admin/doacoes', label: 'Painel da Lei de Incentivo', icon: HandHeart },
   { to: '/admin/mensagens', label: 'Mensagens', icon: Mail },
   { grupo: 'Loja', to: '/admin/pedidos', label: 'Pedidos', icon: ClipboardList },

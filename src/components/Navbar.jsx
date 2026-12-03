@@ -104,8 +104,8 @@ export default function Navbar() {
         {!site.lojaPausada && (
           <div className="hidden shrink-0 items-center gap-2 xl:flex">
             {/* Em telas médias só o coração (o menu já ocupa quase tudo); "Doe" aparece nas grandes.
-                Só com as doações online ligadas (Admin → Apadrinhamento). */}
-            {settings?.doacoesOnline === true && (
+                Some só com a pausa de emergência (Admin → Apadrinhamento). */}
+            {settings?.doacoesPausadas !== true && (
             <Link to="/doe" className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-amber-400 px-2.5 text-sm font-bold text-navy-950 transition-colors hover:bg-amber-300 2xl:px-4" title="Apadrinhe um aluno-atleta" aria-label="Doe: apadrinhe um aluno-atleta">
               <Heart className="h-4 w-4 fill-current" />
               <span className="hidden 2xl:inline">Doe</span>
@@ -164,7 +164,7 @@ export default function Navbar() {
                 </Link>
               )
             })}
-            {settings?.doacoesOnline === true && (
+            {settings?.doacoesPausadas !== true && (
               <Link to="/doe" onClick={() => setOpen(false)} className="mt-2 inline-flex w-full items-center justify-center gap-2 rounded-full bg-amber-400 px-5 py-3 font-bold text-navy-950">
                 <Heart className="h-4 w-4 fill-current" />
                 Apadrinhe um aluno-atleta

@@ -47,3 +47,21 @@ end
 $$;
 revoke all on function doacao_merge(text, jsonb) from public, anon, authenticated;
 grant execute on function doacao_merge(text, jsonb) to service_role;
+
+-- ============================================================================
+--  ALUNOS ATLETAS da campanha (lista pública em /doe, para o padrinho escolher).
+--  O admin cadastra em Admin → Alunos atletas. Tudo nesta tabela é PÚBLICO:
+--  use só o primeiro nome (ou apelido), idade e categoria. Foto só com
+--  autorização assinada pelos pais/responsáveis (ECA/LGPD).
+--  Quem já foi apadrinhado vem de /api/doacao (sem dados do padrinho).
+-- ============================================================================
+create table if not exists alunos_atletas (
+  id text primary key,
+  data jsonb not null,
+  created_at timestamptz not null default now()
+);
+alter table alunos_atletas enable row level security;
+drop policy if exists "ler alunos_atletas" on alunos_atletas;
+create policy "ler alunos_atletas" on alunos_atletas for select using (true);
+drop policy if exists "admin alunos_atletas" on alunos_atletas;
+create policy "admin alunos_atletas" on alunos_atletas for all using (is_admin()) with check (is_admin());

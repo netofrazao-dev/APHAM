@@ -7,7 +7,7 @@ import { inputCls } from './ui'
 // Quem somos…): lista de itens com campos, botões de subir/descer/remover e
 // envio de foto.
 
-export function EnviarFoto({ value, onChange, rotulo = 'Foto', largura = 1200, className = 'h-28 w-44' }) {
+export function EnviarFoto({ value, onChange, rotulo = 'Foto', largura = 1200, className = 'h-28 w-44', ajuste = 'cover' }) {
   const [carregando, setCarregando] = useState(false)
   const enviar = async (file) => {
     if (!file) return
@@ -22,7 +22,7 @@ export function EnviarFoto({ value, onChange, rotulo = 'Foto', largura = 1200, c
   }
   return value ? (
     <div className={`relative overflow-hidden rounded-xl border border-navy-200 bg-navy-50 ${className}`}>
-      <img src={value} alt="" className="h-full w-full object-cover" />
+      <img src={value} alt="" className={`h-full w-full ${ajuste === 'contain' ? 'bg-white object-contain p-2' : 'object-cover'}`} />
       <div className="absolute inset-x-0 bottom-0 flex justify-between gap-1 bg-navy-950/60 p-1">
         <label className="cursor-pointer rounded-md px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-white/20">
           Trocar
@@ -44,7 +44,7 @@ export function EnviarFoto({ value, onChange, rotulo = 'Foto', largura = 1200, c
 
 // campos: [{ k, rotulo, tipo: 'texto'|'area'|'foto'|'select', opcoes?, dica?, col? (classes do grid), linhas? }]
 function Campo({ c, valor, mudar }) {
-  if (c.tipo === 'foto') return <EnviarFoto value={valor} onChange={mudar} rotulo={c.rotulo} />
+  if (c.tipo === 'foto') return <EnviarFoto value={valor} onChange={mudar} rotulo={c.rotulo} largura={c.largura} ajuste={c.ajuste} />
   if (c.tipo === 'area')
     return <textarea rows={c.linhas || 3} value={valor ?? ''} onChange={(e) => mudar(e.target.value)} placeholder={c.dica} className={`${inputCls} resize-y`} />
   if (c.tipo === 'select')

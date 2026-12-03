@@ -117,6 +117,10 @@ export function normalizarOrder(o) {
     tipo: m.type,
     parcelas: m.installments,
     pix: m.qr_code ? { codigo: m.qr_code, imagem: m.qr_code_base64, link: m.ticket_url, expira: pg.date_of_expiration } : null,
+    boleto:
+      m.type === 'ticket' && (m.ticket_url || m.digitable_line)
+        ? { url: m.ticket_url || null, linha: m.digitable_line || m.barcode_content || null, expira: pg.date_of_expiration || null }
+        : null,
   }
 }
 

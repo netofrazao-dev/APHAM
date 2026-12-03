@@ -34,7 +34,8 @@ export async function contadorPadrinhos() {
 }
 export const linkGestaoDoacao = (d) => `${window.location.origin}/doe/minha-doacao?id=${encodeURIComponent(d.id)}&t=${d.token}`
 export const STATUS_DOACAO = {
-  ativa: ['Ativa', 'bg-emerald-100 text-emerald-700'],
+  ativa: ['Em dia', 'bg-emerald-100 text-emerald-700'],
+  concluida: ['Concluída 💛', 'bg-amber-100 text-amber-800'],
   atrasada: ['Em atraso', 'bg-red-100 text-red-700'],
   pendente: ['Aguardando 1º pagamento', 'bg-amber-100 text-amber-800'],
   pausada: ['Pausada', 'bg-navy-100 text-navy-600'],
@@ -44,4 +45,45 @@ export const STATUS_DOACAO = {
   em_analise: ['Em análise', 'bg-amber-100 text-amber-800'],
   recusada: ['Recusada', 'bg-red-100 text-red-700'],
   estornada: ['Estornada', 'bg-navy-100 text-navy-500'],
+}
+
+export const NOME_METODO = {
+  pix: 'Pix mensal',
+  boleto: 'Boleto mensal',
+  cartao_parcelado: 'Cartão de crédito (parcelado)',
+  cartao: 'Cartão de crédito (mensal)',
+}
+
+// Alunos atletas da campanha (tabela pública alunos_atletas). Sem Supabase: lista vazia.
+export async function carregarAlunos() {
+  try {
+    const { supabase } = await import('./supabaseClient')
+    if (!supabase) return []
+    const { data, error } = await supabase.from('alunos_atletas').select('id,data')
+    if (error) return []
+    return (data || [])
+      .map((r) => ({ id: r.id, ...r.data }))
+      .filter((a) => a.ativo !== false)
+      .sort((a, b) => (Number(a.ordem) || 999) - (Number(b.ordem) || 999) || String(a.nome).localeCompare(String(b.nome)))
+  } catch {
+    return []
+  }
+}
+
+// Dados públicos da campanha (contador, alunos já apadrinhados, ano, valor, parcelas).
+export async function dadosCampanha() {
+  try {
+    const r = await fetch('/api/doacao')
+    const j = await r.json()
+    if (!j.ok) return null
+    return {
+      configurado: j.configurado !== false,
+      padrinhos: j.padrinhos || 0,
+      meta: j.meta || 120,
+      apadrinhados: j.apadrinhados || [],
+      campanha: j.campanha || null,
+    }
+  } catch {
+    return null
+  }
 }

@@ -116,6 +116,20 @@ export default function Doacao() {
           </div>
         </Reveal>
 
+        <Reveal delay={0.08}>
+          <Link to="/doe" className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-amber-50 p-5 text-center ring-1 ring-amber-200 transition-shadow hover:shadow-lift sm:flex-row sm:text-left">
+            <span className="text-4xl">💛</span>
+            <span className="flex-1">
+              <span className="block font-display text-lg font-extrabold text-navy-900">Apadrinhe um Aluno Atleta!</span>
+              <span className="block text-sm text-ink/70">Com R$ 30,00 por mês você garante o Kit do Aluno Atleta: tênis, meias, mochila e cadernos.</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-sm font-bold text-cyan-700">
+              Conhecer a campanha
+              <ArrowUpRight className="h-4 w-4" />
+            </span>
+          </Link>
+        </Reveal>
+
         <Reveal delay={0.1}>
           <div className="mt-6 flex flex-col items-center gap-3 text-center">
             <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="btn bg-[#25d366] text-white hover:bg-[#1ebe5b]">

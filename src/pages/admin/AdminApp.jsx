@@ -19,6 +19,7 @@ import ParticiparAdmin from './ParticiparAdmin'
 import EventosAdmin from './EventosAdmin'
 import SobreAdmin from './SobreAdmin'
 import ApadrinhamentoAdmin from './ApadrinhamentoAdmin'
+import AlunosAdmin from './AlunosAdmin'
 
 export default function AdminApp() {
   const { isAdmin } = useStore()
@@ -42,6 +43,7 @@ export default function AdminApp() {
         <Route path="eventos" element={<EventosAdmin />} />
         <Route path="sobre" element={<SobreAdmin />} />
         <Route path="apadrinhamento" element={<ApadrinhamentoAdmin />} />
+        <Route path="alunos" element={<AlunosAdmin />} />
         <Route path="config" element={<SettingsAdmin />} />
         <Route path="*" element={<Dashboard />} />
       </Route>

@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { supabase, isSupabaseEnabled } from '../../lib/supabaseClient'
-import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO } from '../../lib/doacao'
+import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO, NOME_METODO } from '../../lib/doacao'
 import { dataBR } from '../../lib/doacoes'
 import { formatBRL } from '../../store/format'
 import { PageTitle, Card, inputCls } from './ui'
+import { ListaEditavel, BarraSalvar, useRascunho } from './ListaEditavel'
 
 // Admin → Apadrinhamento: padrinhos (doação mensal no cartão) e doações avulsas
 // feitas pelo site (/doe). Métricas da campanha, quem está com o cartão recusado,
@@ -50,6 +51,8 @@ export default function ApadrinhamentoAdmin() {
   const [filtro, setFiltro] = useState('todos')
   const [ocupado, setOcupado] = useState('')
   const [meta, setMeta] = useState(String(settings.metaPadrinhos || 120))
+  // Empresas que apoiam a campanha (aparecem na página /doe).
+  const empresas = useRascunho({ lista: settings.apoiadoresCampanha || [] }, ({ lista }) => updateSettings({ apoiadoresCampanha: lista.filter((e) => e.nome?.trim()) }))
 
   const carregar = useCallback(async () => {
     if (!isSupabaseEnabled) return setLista([])
@@ -72,17 +75,19 @@ export default function ApadrinhamentoAdmin() {
     () => (lista || []).filter((d) => d.tipo === 'avulsa' && (['aprovada', 'estornada'].includes(d.status) || (['aguardando', 'em_analise'].includes(d.status) && Date.now() - Date.parse(d.criadoEm) < 86400e3))),
     [lista]
   )
-  const ativos = padrinhos.filter((d) => ['ativa', 'atrasada'].includes(d.status))
+  const ativos = padrinhos.filter((d) => ['ativa', 'atrasada', 'concluida'].includes(d.status))
   const atrasados = padrinhos.filter((d) => d.status === 'atrasada')
   const mes = mesAtual()
-  const recorrente = ativos.reduce((s, d) => s + Number(d.valor || 0), 0)
+  // Previsto na campanha: R$ 30 × parcelas de cada padrinho; arrecadado: o que já caiu.
+  const recorrente = ativos.reduce((s, d) => s + Number(d.valor || 0) * (Number(d.parcelasTotal) || 1), 0)
+  const arrecadadoTotal = ativos.reduce((s, d) => s + Number(d.totalPago || 0), 0)
   const arrecadadoMes =
     padrinhos.reduce((s, d) => s + (d.pagamentos || []).filter((p) => p.status === 'aprovado' && String(p.data).startsWith(mes)).reduce((t, p) => t + p.valor, 0), 0) +
     avulsas.filter((d) => d.status === 'aprovada' && String(d.pagoEm || d.criadoEm).startsWith(mes)).reduce((s, d) => s + Number(d.valor || 0), 0)
   const metaN = Number(settings.metaPadrinhos) || 120
   const pct = Math.min(100, Math.round((ativos.length / metaN) * 100))
 
-  const visiveis = padrinhos.filter((d) => filtro === 'todos' || (filtro === 'ativos' ? ['ativa', 'atrasada'].includes(d.status) : d.status === filtro))
+  const visiveis = padrinhos.filter((d) => filtro === 'todos' || (filtro === 'ativos' ? ['ativa', 'atrasada', 'concluida'].includes(d.status) : d.status === filtro))
 
   const acao = async (nome, d, confirmar) => {
     if (confirmar && !window.confirm(confirmar)) return
@@ -100,11 +105,15 @@ export default function ApadrinhamentoAdmin() {
   const mensagemWpp = (d) => {
     const nome = String(d.nome).split(' ')[0]
     const link = linkGestaoDoacao(d)
-    if (d.metodo === 'pix') {
-      if (d.status === 'pendente') return `Oi, ${nome}! Aqui é da APHAM 💙 Vimos que você começou a apadrinhar um aluno-atleta, mas o primeiro Pix (${formatBRL(d.valor)}) ainda não foi pago. Se quiser concluir, é por este link: ${link}`
-      if (d.status === 'atrasada') return `Oi, ${nome}! Aqui é da APHAM 💙 A sua doação de ${formatBRL(d.valor)} (vencimento ${dataBR(d.proximaCobranca)}) ainda está em aberto. Se puder, pague com Pix por este link: ${link}\nObrigado por apadrinhar um aluno-atleta!`
-      return `Oi, ${nome}! Aqui é da APHAM 💙 Obrigado por apadrinhar um aluno-atleta! ${d.proximaCobranca ? `O próximo Pix (${formatBRL(d.valor)}) vence em ${dataBR(d.proximaCobranca)}. ` : ''}É só pagar por este link: ${link}`
+    const aluno = d.alunoNome ? ` ${d.alunoNome}` : ''
+    if (d.metodo === 'pix' || d.metodo === 'boleto') {
+      const como = d.metodo === 'boleto' ? 'gerar o boleto' : 'pagar com Pix'
+      if (d.status === 'pendente') return `Oi, ${nome}! Aqui é da APHAM 💛 Vimos que você começou a apadrinhar o(a) aluno(a) atleta${aluno}, mas a 1ª parcela (${formatBRL(d.valor)}) ainda não foi paga. Para concluir, é por este link: ${link}`
+      if (d.status === 'atrasada') return `Oi, ${nome}! Aqui é da APHAM 💛 A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} do apadrinhamento de${aluno} (${formatBRL(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) está em aberto. Para ${como}, use este link: ${link}\nObrigado!`
+      if (d.status === 'concluida') return `Oi, ${nome}! Aqui é da APHAM 💛 Muito obrigado por completar o apadrinhamento de${aluno}! Você fez parte dessa história.`
+      return `Oi, ${nome}! Aqui é da APHAM 💛 Obrigado por apadrinhar${aluno}! ${d.proximaCobranca ? `A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} (${formatBRL(d.valor)}) vence em ${dataBR(d.proximaCobranca)}. ` : ''}Para ${como}, use este link: ${link}`
     }
+    if (d.metodo === 'cartao_parcelado') return `Oi, ${nome}! Aqui é da APHAM 💛 Muito obrigado por apadrinhar${aluno}! Seu apadrinhamento está pago. Acompanhe por aqui: ${link}`
     return d.status === 'atrasada'
       ? `Oi, ${nome}! Aqui é da APHAM 💙 O cartão não aprovou a sua doação de ${formatBRL(d.valor)} deste mês. Se puder, troque o cartão por este link (leva 1 minuto): ${link}\nObrigado por apadrinhar um aluno-atleta!`
       : `Oi, ${nome}! Aqui é da APHAM 💙 Passando para agradecer por apadrinhar um aluno-atleta. ${d.proximaCobranca ? `Sua próxima doação de ${formatBRL(d.valor)} será no dia ${dataBR(d.proximaCobranca)}. ` : ''}Por este link você acompanha e altera a sua doação: ${link}`
@@ -119,19 +128,28 @@ export default function ApadrinhamentoAdmin() {
         </Link>
       </PageTitle>
 
-      {/* Interruptor geral das doações online no site. */}
-      <Card className={`mb-4 ${settings.doacoesOnline === true ? 'border-emerald-200 bg-emerald-50/60' : 'border-amber-200 bg-amber-50/60'}`}>
-        <label className="flex items-start gap-3">
-          <input type="checkbox" checked={settings.doacoesOnline === true} onChange={(e) => updateSettings({ doacoesOnline: e.target.checked })} className="mt-1 h-5 w-5 rounded border-navy-300 text-cyan-500" />
+      {/* Início das adesões e pausa de emergência. */}
+      <Card className={`mb-4 ${settings.doacoesPausadas ? 'border-red-200 bg-red-50/60' : 'border-cyan-200 bg-cyan-50/50'}`}>
+        <div className="flex flex-wrap items-end gap-4">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Início das adesões de padrinhos</span>
+            <input
+              type="date"
+              value={settings.campanhaInicio || ''}
+              onChange={(e) => updateSettings({ campanhaInicio: e.target.value })}
+              className={`${inputCls} w-48`}
+            />
+          </label>
+          <p className="flex-1 text-sm text-navy-600">
+            Até essa data (padrão: <strong>4 de janeiro</strong>), a página /doe mostra a lista de alunos com a <strong>contagem regressiva</strong> e a adesão fica travada. O Pix e a
+            doação única continuam liberados. No dia, abre sozinho.
+          </p>
+        </div>
+        <label className="mt-4 flex items-start gap-2 text-sm">
+          <input type="checkbox" checked={settings.doacoesPausadas === true} onChange={(e) => updateSettings({ doacoesPausadas: e.target.checked })} className="mt-0.5 h-4 w-4" />
           <span>
-            <span className="block font-display font-bold text-navy-900">
-              Doações online no site: {settings.doacoesOnline === true ? 'LIGADAS' : 'desligadas'}
-            </span>
-            <span className="block text-sm text-navy-600">
-              {settings.doacoesOnline === true
-                ? 'O botão “Doe” aparece no menu e a página /doe aceita doações (todo mês e únicas).'
-                : 'Ninguém consegue doar online ainda: a página /doe mostra só o Pix (comunicacao.apham@gmail.com) e o botão “Doe” fica escondido. Ligue quando a campanha começar (janeiro), depois de rodar o SQL e configurar o webhook.'}
-            </span>
+            <strong className="text-navy-900">Pausar todas as doações online (emergência)</strong>
+            <span className="block text-xs text-navy-500">Esconde o botão “Doe”, trava adesões e doações únicas pelo site. A chave Pix continua aparecendo.</span>
           </span>
         </label>
       </Card>
@@ -141,9 +159,9 @@ export default function ApadrinhamentoAdmin() {
       {/* Métricas */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
-          [Users, 'Padrinhos ativos', `${ativos.length}`, `meta: ${metaN}`],
-          [TrendingUp, 'Por mês (previsto)', formatBRL(recorrente), 'soma dos padrinhos ativos'],
-          [Heart, 'Arrecadado este mês', formatBRL(arrecadadoMes), 'mensais + avulsas aprovadas'],
+          [Users, 'Padrinhos', `${ativos.length}`, `meta: ${metaN}`],
+          [TrendingUp, 'Previsto na campanha', formatBRL(recorrente), `já arrecadado: ${formatBRL(arrecadadoTotal)}`],
+          [Heart, 'Arrecadado este mês', formatBRL(arrecadadoMes), 'parcelas + doações únicas'],
           [AlertTriangle, 'Em atraso', `${atrasados.length}`, atrasados.length ? 'mande um lembrete' : 'tudo em dia'],
         ].map(([Ic, rotulo, valor, sub]) => (
           <Card key={rotulo}>
@@ -176,6 +194,7 @@ export default function ApadrinhamentoAdmin() {
             ['ativos', 'Ativos'],
             ['atrasada', 'Em atraso'],
             ['pendente', 'Aguardando 1º pagamento'],
+            ['concluida', 'Concluídos'],
             ['cancelada', 'Cancelados'],
           ].map(([f, r]) => (
             <button key={f} type="button" onClick={() => setFiltro(f)} className={`rounded-full px-3 py-1 text-sm font-semibold ${filtro === f ? 'bg-navy-800 text-white' : 'bg-white text-navy-600 ring-1 ring-navy-200'}`}>
@@ -203,10 +222,11 @@ export default function ApadrinhamentoAdmin() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-navy-900">
                     {d.nome} <Badge status={d.status} />
-                    <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-500">{d.metodo === 'pix' ? 'Pix todo mês' : 'Cartão'}</span>
+                    <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-500">{NOME_METODO[d.metodo] || d.metodo}</span>
                   </p>
+                  {d.alunoNome && <p className="mt-0.5 text-sm font-semibold text-amber-700">💛 Aluno atleta: {d.alunoNome}</p>}
                   <p className="mt-0.5 text-xs text-navy-500">
-                    {formatBRL(d.valor)}/mês · desde {dataBR(d.criadoEm)} · {formatBRL(d.totalPago || 0)} doados
+                    {formatBRL(d.valor)}/mês{d.parcelasTotal ? ` · ${d.parcelasPagas || 0} de ${d.parcelasTotal} parcelas` : ''} · desde {dataBR(d.criadoEm)} · {formatBRL(d.totalPago || 0)} doados
                     {d.proximaCobranca && d.status !== 'cancelada' ? ` · ${d.metodo === 'pix' ? 'vence' : 'próxima'}: ${dataBR(d.proximaCobranca)}` : ''}
                   </p>
                   <p className="text-xs text-navy-400">
@@ -226,15 +246,15 @@ export default function ApadrinhamentoAdmin() {
                     </a>
                   )}
                   <CopiarLink d={d} />
-                  {d.metodo !== 'pix' && (
+                  {d.metodo === 'cartao' && (
                   <button type="button" onClick={() => acao('admin-sincronizar', d)} title="Conferir no Mercado Pago" aria-label="Conferir no Mercado Pago" className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-navy-200 text-navy-600 hover:bg-navy-50">
                     {ocupado === `admin-sincronizar-${d.id}` ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
                   </button>
                   )}
-                  {d.status !== 'cancelada' && (
+                  {!['cancelada', 'concluida'].includes(d.status) && d.metodo !== 'cartao_parcelado' && (
                     <button
                       type="button"
-                      onClick={() => acao('admin-cancelar', d, `Cancelar a doação mensal de ${d.nome}? O cartão não será mais cobrado.`)}
+                      onClick={() => acao('admin-cancelar', d, `Cancelar o apadrinhamento de ${d.nome}${d.alunoNome ? ` (${d.alunoNome})` : ''}? As próximas parcelas não serão cobradas e o aluno volta para a lista.`)}
                       title="Cancelar"
                       aria-label="Cancelar doação"
                       className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-red-200 text-red-600 hover:bg-red-50"
@@ -282,6 +302,27 @@ export default function ApadrinhamentoAdmin() {
         </Card>
       )}
 
+      {/* Empresas apoiadoras */}
+      <Card className="mt-8">
+        <h2 className="font-display font-bold text-navy-900">Empresas que apoiam a campanha</h2>
+        <p className="mb-4 mt-0.5 text-sm text-navy-500">Aparecem na página da campanha (/doe), com a logo e o link. Use a logo com fundo branco ou transparente.</p>
+        <ListaEditavel
+          itens={empresas.form.lista}
+          onChange={(v) => empresas.setForm({ lista: v })}
+          titulo={(e, i) => e.nome || `Empresa ${i + 1}`}
+          novo={{ nome: '', logo: '', link: '', apoio: '' }}
+          rotuloNovo="Adicionar empresa"
+          vazio="Nenhuma empresa ainda. A página mostra um convite para empresas apoiarem."
+          campos={[
+            { k: 'logo', rotulo: 'Logo', tipo: 'foto', largura: 500, ajuste: 'contain', col: 'sm:col-span-2' },
+            { k: 'nome', rotulo: 'Nome da empresa', dica: 'Ex.: Supermercado Breves', col: 'sm:col-span-4' },
+            { k: 'apoio', rotulo: 'Como apoia (opcional)', dica: 'Ex.: Apadrinhou 10 alunos atletas', col: 'sm:col-span-3' },
+            { k: 'link', rotulo: 'Site ou Instagram (opcional)', dica: 'https://… ou @empresa', col: 'sm:col-span-3' },
+          ]}
+        />
+        <BarraSalvar alterado={empresas.alterado} salvo={empresas.salvo} onSalvar={empresas.salvar} onDescartar={empresas.descartar} />
+      </Card>
+
       {/* Configurações */}
       <Card className="mt-8">
         <h2 className="font-display font-bold text-navy-900">Configurações da campanha</h2>
@@ -294,13 +335,37 @@ export default function ApadrinhamentoAdmin() {
             Salvar meta
           </button>
         </div>
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Ano da campanha</span>
+            <input type="number" min="2026" max="2100" value={settings.campanhaAno || ''} placeholder={String(new Date().getMonth() === 11 ? new Date().getFullYear() + 1 : new Date().getFullYear())} onChange={(e) => updateSettings({ campanhaAno: e.target.value ? Number(e.target.value) : '' })} className={inputCls} />
+            <span className="mt-1 block text-xs text-navy-400">Doações de janeiro a novembro deste ano.</span>
+          </label>
+          <label className="block">
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Dia do vencimento</span>
+            <input type="number" min="1" max="28" value={settings.diaVencimento || ''} placeholder="10" onChange={(e) => updateSettings({ diaVencimento: e.target.value ? Number(e.target.value) : '' })} className={inputCls} />
+            <span className="mt-1 block text-xs text-navy-400">Das parcelas por Pix e boleto.</span>
+          </label>
+          <div>
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Valor mensal</span>
+            <p className="rounded-xl bg-navy-50 px-4 py-2.5 font-semibold text-navy-800">R$ 30,00 (fixo)</p>
+            <span className="mt-1 block text-xs text-navy-400">11 parcelas = R$ 330,00 por padrinho.</span>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-navy-500">
+          Os alunos atletas da lista ficam em{' '}
+          <Link to="/admin/alunos" className="font-semibold text-cyan-700 hover:underline">
+            Alunos atletas
+          </Link>
+          .
+        </p>
         <label className="mt-5 flex items-start gap-2 text-sm font-medium text-navy-800">
           <input type="checkbox" checked={settings.lembretesDoacao !== false} onChange={(e) => updateSettings({ lembretesDoacao: e.target.checked })} className="mt-0.5 h-4 w-4 rounded border-navy-300 text-cyan-500" />
           <span>
             Lembretes automáticos por e-mail
             <span className="block text-xs font-normal text-navy-400">
-              Cartão: 3 dias antes de cada cobrança e, se for recusado, até 3 avisos para trocar o cartão. Pix todo mês: 3 dias antes, no dia do vencimento e, se atrasar, até 3
-              avisos com o link do QR Code. Para os e-mails chegarem aos padrinhos, o domínio do site precisa estar verificado no Resend.
+              Pix e boleto mensais: 3 dias antes, no dia do vencimento e, se atrasar, até 3 avisos com o link para pagar. Adesão que não paga a 1ª parcela em 7 dias é cancelada e o aluno
+              volta para a lista. Para os e-mails chegarem aos padrinhos, o domínio do site precisa estar verificado no Resend.
             </span>
           </span>
         </label>
