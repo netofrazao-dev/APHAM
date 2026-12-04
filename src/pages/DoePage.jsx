@@ -140,7 +140,7 @@ export default function DoePage() {
               💛 Apadrinhe um <span className="text-amber-300">Aluno Atleta!</span>
             </h1>
             <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">
-              Com apenas {formatBRL(valor)} por mês, você muda a trajetória de uma criança ou de um jovem do Marajó.
+              Doando de R$ 1,00 até R$ 1,65 por dia, você muda a trajetória de uma criança ou de um jovem do Marajó.
             </p>
             {aberta && online && dados && (
               <p className="mt-6 inline-flex rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15">
