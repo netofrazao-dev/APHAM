@@ -45,6 +45,7 @@ import {
   emails,
   linkGestao,
 } from './_lib/doacao.js'
+import { reciboDoPagamento } from './_lib/recibo.js'
 
 // ============================================================================
 //  /api/doacao — doações online da APHAM pelo Mercado Pago.
@@ -64,7 +65,8 @@ import {
 //    pagarParcela  gera o Pix ou boleto da próxima parcela (alias: pagarPix)
 //    cancelar      encerra as próximas parcelas (Pix/boleto)
 //    trocarCartao  (assinatura mensal no cartão, modo antigo)
-//    admin-cancelar / admin-sincronizar      só o admin logado
+//    recibo        recibo em PDF (base64) de um pagamento aprovado (pagamentoId)
+//    admin-cancelar / admin-sincronizar / admin-recibo      só o admin logado
 //
 //  Regras: valores sempre definidos aqui (R$ 30 fixos, parcelas até novembro);
 //  a mesma `chave` (uma por tentativa, gerada no navegador) nunca cobra duas
@@ -101,7 +103,10 @@ function validarDoador(b, nomeCompleto = false) {
   if (nome.length < 2) falha(400, 'Informe o seu nome.')
   if (nomeCompleto && !nome.includes(' ')) falha(400, 'Informe o seu nome completo (nome e sobrenome).')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) falha(400, 'Informe um e-mail válido (é para onde vai o recibo).')
-  return { nome, email, telefone }
+  // CPF é opcional: quando vem, sai no recibo da doação.
+  const cpf = dig(b.cpf)
+  if (cpf && !cpfValido(cpf)) falha(400, 'O CPF informado não é válido. Confira ou deixe em branco.')
+  return { nome, email, telefone, ...(cpf ? { documento: cpf } : {}) }
 }
 
 // Boleto registrado: CPF (ou o CNPJ da empresa parceira) e endereço de quem paga.
@@ -432,6 +437,8 @@ async function gestao(acao, b) {
     return { pagamento: mp.status }
   }
 
+  if (acao === 'recibo') return await recibo(row, b.pagamentoId)
+
   if (acao === 'minha') {
     if (d.tipo === 'mensal' && d.metodo === 'cartao' && d.mpId && mpOk()) {
       try {
@@ -492,10 +499,18 @@ async function gestao(acao, b) {
   falha(400, 'Ação inválida.')
 }
 
+// Recibo em PDF (base64) de um pagamento aprovado.
+async function recibo(row, pagamentoId) {
+  const r = await reciboDoPagamento(row, pagamentoId ? txt(pagamentoId, 80) : null)
+  if (!r) falha(404, 'Ainda não há pagamento aprovado para emitir o recibo.')
+  return { recibo: { arquivo: r.arquivo, numero: r.numero, pdf: r.base64 } }
+}
+
 async function admin(req, acao, b) {
   if (!(await usuarioAdmin(req))) falha(401, 'Entre no painel como administrador.')
   let row = await lerDoacao(txt(b.id, 80))
   if (!row) falha(404, 'Doação não encontrada.')
+  if (acao === 'admin-recibo') return await recibo(row, b.pagamentoId)
   const d = row.data
   if (d.tipo !== 'mensal') falha(400, 'Só vale para doação mensal.')
   if (acao === 'admin-cancelar') {
@@ -531,8 +546,8 @@ export default async function handler(req, res) {
     let r
     if (acao === 'avulsa') r = await doacaoAvulsa(req, b)
     else if (acao === 'mensal') r = await adesao(req, b)
-    else if (['status', 'minha', 'pagarParcela', 'pagarPix', 'trocarCartao', 'alterarValor', 'cancelar'].includes(acao)) r = await gestao(acao, b)
-    else if (acao === 'admin-cancelar' || acao === 'admin-sincronizar') r = await admin(req, acao, b)
+    else if (['status', 'minha', 'recibo', 'pagarParcela', 'pagarPix', 'trocarCartao', 'alterarValor', 'cancelar'].includes(acao)) r = await gestao(acao, b)
+    else if (['admin-cancelar', 'admin-sincronizar', 'admin-recibo'].includes(acao)) r = await admin(req, acao, b)
     else falha(400, 'Ação inválida.')
     return res.status(200).json({ ok: true, ...r })
   } catch (e) {

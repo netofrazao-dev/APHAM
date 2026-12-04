@@ -101,3 +101,26 @@ export const dataLonga = (iso) => {
   return `${d} de ${['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'][m - 1]} de ${a}`
 }
 
+
+// Baixa o recibo em PDF que o servidor devolve em base64 ({ arquivo, pdf }).
+export function baixarRecibo(recibo) {
+  const bin = atob(recibo.pdf)
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = recibo.arquivo || 'recibo-apham.pdf'
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 4000)
+}
+// Máscara de CPF (000.000.000-00).
+export const cpfMascara = (v) =>
+  String(v || '')
+    .replace(/\D/g, '')
+    .slice(0, 11)
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d)/, '$1.$2')
+    .replace(/(\d{3})(\d{1,2})$/, '$1-$2')

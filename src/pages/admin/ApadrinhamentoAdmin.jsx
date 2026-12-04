@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift, Handshake } from 'lucide-react'
+import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift, Handshake, Download, FileText } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { supabase, isSupabaseEnabled } from '../../lib/supabaseClient'
-import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO, NOME_METODO } from '../../lib/doacao'
+import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO, NOME_METODO, baixarRecibo } from '../../lib/doacao'
 import { dataBR } from '../../lib/doacoes'
 import { formatBRL } from '../../store/format'
 import { PageTitle, Card, inputCls } from './ui'
@@ -110,6 +110,19 @@ export default function ApadrinhamentoAdmin() {
       setOcupado('')
     }
   }
+
+  const recibo = async (d, pagamentoId) => {
+    setOcupado(`recibo-${d.id}-${pagamentoId || ''}`)
+    try {
+      const r = await acaoDoacaoAdmin('admin-recibo', { id: d.id, pagamentoId })
+      baixarRecibo(r.recibo)
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setOcupado('')
+    }
+  }
+  const [responsavel, setResponsavel] = useState(settings.reciboResponsavel || '')
 
   const mensagemWpp = (d) => {
     const nome = String(d.nome).split(' ')[0]
@@ -321,11 +334,24 @@ export default function ApadrinhamentoAdmin() {
               </div>
               {(d.pagamentos || []).length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {d.pagamentos.slice(0, 6).map((p) => (
-                    <span key={p.id} title={p.detalhe || ''} className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${p.status === 'aprovado' ? 'bg-emerald-50 text-emerald-700' : p.status === 'recusado' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}>
-                      {dataBR(p.data)} · {p.status === 'aprovado' ? '✓' : p.status === 'recusado' ? '✗' : '…'} {formatBRL(p.valor)}
-                    </span>
-                  ))}
+                  {d.pagamentos.slice(0, 12).map((p) =>
+                    p.status === 'aprovado' ? (
+                      <button
+                        key={p.id}
+                        type="button"
+                        onClick={() => recibo(d, p.id)}
+                        title="Baixar o recibo deste pagamento"
+                        className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                      >
+                        {ocupado === `recibo-${d.id}-${p.id}` ? <Loader2 className="h-3 w-3 animate-spin" /> : <FileText className="h-3 w-3" />}
+                        {dataBR(p.data)} · ✓ {formatBRL(p.valor)}
+                      </button>
+                    ) : (
+                      <span key={p.id} title={p.detalhe || ''} className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ${p.status === 'recusado' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}>
+                        {dataBR(p.data)} · {p.status === 'recusado' ? '✗' : '…'} {formatBRL(p.valor)}
+                      </span>
+                    )
+                  )}
                 </div>
               )}
             </Card>
@@ -351,6 +377,11 @@ export default function ApadrinhamentoAdmin() {
                 <span className="text-navy-500">{dataBR(d.pagoEm || d.criadoEm)}</span>
                 <span className="font-semibold text-navy-900">{formatBRL(d.valor)}</span>
                 <Badge status={d.status} />
+                {d.status === 'aprovada' && (
+                  <button type="button" onClick={() => recibo(d)} title="Baixar o recibo" aria-label="Baixar o recibo" className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-navy-200 text-navy-600 hover:bg-navy-50">
+                    {ocupado === `recibo-${d.id}-` ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                  </button>
+                )}
               </li>
             ))}
           </ul>
@@ -424,6 +455,18 @@ export default function ApadrinhamentoAdmin() {
           </Link>
           .
         </p>
+        <div className="mt-5 flex flex-wrap items-end gap-3">
+          <label className="block min-w-[16rem] flex-1">
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Responsável pelos recibos (nome e cargo)</span>
+            <input value={responsavel} onChange={(e) => setResponsavel(e.target.value)} placeholder="Ex.: Maria da Silva – Presidente" maxLength={80} className={inputCls} />
+            <span className="mt-1 block text-xs text-navy-400">
+              Aparece na linha de assinatura do recibo em PDF que vai para cada doador a cada pagamento aprovado. Em branco, sai “Diretoria da APHAM”.
+            </span>
+          </label>
+          <button type="button" onClick={() => updateSettings({ reciboResponsavel: responsavel.trim() })} className="mb-6 rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900">
+            Salvar
+          </button>
+        </div>
         <label className="mt-5 flex items-start gap-2 text-sm font-medium text-navy-800">
           <input type="checkbox" checked={settings.lembretesDoacao !== false} onChange={(e) => updateSettings({ lembretesDoacao: e.target.checked })} className="mt-0.5 h-4 w-4 rounded border-navy-300 text-cyan-500" />
           <span>

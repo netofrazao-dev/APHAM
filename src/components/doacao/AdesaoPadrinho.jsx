@@ -19,7 +19,7 @@ import AvatarAluno from './AvatarAluno'
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 const novaChave = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`)
-const cpfMascara = (v) =>
+const cpfMascaraLocal = (v) =>
   String(v || '')
     .replace(/\D/g, '')
     .slice(0, 11)
@@ -60,7 +60,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
   const mesInicio = MESES[Math.max(0, 11 - parcelas)]
   const [etapa, setEtapa] = useState('dados') // dados | pagamento | pronto
   const [metodo, setMetodo] = useState('pix')
-  const [form, setForm] = useState({ nome: '', email: '', telefone: '', empresa: '', cnpj: '' })
+  const [form, setForm] = useState({ nome: '', email: '', telefone: '', empresa: '', cnpj: '', cpf: '' })
   const [pag, setPag] = useState({ cpf: '', cep: '', rua: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '' })
   const [erro, setErro] = useState('')
   const [enviando, setEnviando] = useState(false)
@@ -73,7 +73,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
   const extras = () => ({
     chave: chaveRef.current,
     site: robo.current?.value || '',
-    ...(parceiro ? { perfil: 'parceiro', valor: valorParceiro } : { alunoId: aluno.id }),
+    ...(parceiro ? { perfil: 'parceiro', valor: valorParceiro } : { alunoId: aluno.id, cpf: metodo === 'boleto' ? pag.cpf : form.cpf }),
   })
 
   const METODOS = [
@@ -102,6 +102,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
     if (!form.nome.trim().includes(' ')) return setErro(parceiro ? 'Informe o nome completo do responsável (nome e sobrenome).' : 'Informe o seu nome completo (nome e sobrenome).')
     if (form.telefone.replace(/\D/g, '').length < 10) return setErro('Informe o WhatsApp com DDD.')
     if (!parceiro && metodo === 'boleto' && pag.cpf.replace(/\D/g, '').length !== 11) return setErro('Para o boleto, informe o CPF.')
+    if (!parceiro && metodo !== 'boleto' && form.cpf && form.cpf.replace(/\D/g, '').length !== 11) return setErro('Confira o CPF (ou deixe em branco).')
     chaveRef.current = novaChave()
     if (metodo === 'cartao_parcelado') return setEtapa('pagamento')
     setEnviando(true)
@@ -223,6 +224,11 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
                 <Campo rotulo="WhatsApp">
                   <input required inputMode="tel" value={form.telefone} onChange={set('telefone')} autoComplete="tel" placeholder="(91) 9…" className={inputCls} />
                 </Campo>
+                {!parceiro && metodo !== 'boleto' && (
+                  <Campo rotulo="CPF (opcional, sai no recibo)" className="sm:col-span-2">
+                    <input inputMode="numeric" value={form.cpf} onChange={(e) => setForm((f) => ({ ...f, cpf: cpfMascaraLocal(e.target.value) }))} placeholder="000.000.000-00" className={inputCls} />
+                  </Campo>
+                )}
               </div>
 
               <div>
@@ -267,7 +273,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
                   <div className="grid grid-cols-6 gap-3">
                     {!parceiro && (
                       <Campo rotulo="CPF" className="col-span-6 sm:col-span-3">
-                        <input inputMode="numeric" value={pag.cpf} onChange={(e) => setP('cpf', cpfMascara(e.target.value))} placeholder="000.000.000-00" className={inputCls} />
+                        <input inputMode="numeric" value={pag.cpf} onChange={(e) => setP('cpf', cpfMascaraLocal(e.target.value))} placeholder="000.000.000-00" className={inputCls} />
                       </Campo>
                     )}
                     <Campo rotulo={buscandoCep ? 'CEP (buscando…)' : 'CEP'} className={`col-span-6 ${parceiro ? '' : 'sm:col-span-3'}`}>

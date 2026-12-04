@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { sb } from './supabase.js'
+import { reciboDoPagamento } from './recibo.js'
 
 // ============================================================================
 //  Doações online da APHAM (tabela doacoes_online, supabase/apadrinhamento.sql)
@@ -216,6 +217,7 @@ export function publicoDoacao(row) {
     podePagar: podePagarParcela(d),
     boletoAberto: aberta?.metodo === 'boleto' && aberta.boleto ? aberta.boleto : null,
     pagamento: d.pagamento ? { status: d.pagamento.status, metodo: d.pagamento.metodo } : null,
+    recibo: d.tipo === 'avulsa' ? d.status === 'aprovada' : (d.pagamentos || []).some((p) => p.status === 'aprovado'),
     pagamentos: (d.pagamentos || []).slice(0, 12).map(({ id, status, valor, data, parcela }) => ({ id, status, valor, data, parcela })),
   }
 }
@@ -289,7 +291,7 @@ async function aplicarOrderAvulsa(row, mp) {
     ...(status === 'aprovada' ? { pagoEm: row.data.pagoEm || new Date().toISOString() } : {}),
   })
   if (status === 'aprovada' && antes?.status !== 'aprovada') {
-    await enviarEmail({ para: atual.data.email, ...emails.agradecimento(atual.data) })
+    await enviarComRecibo(atual, null, emails.agradecimento(atual.data))
     await avisarApham(`Doação recebida: ${brl(atual.data.valor)} — ${atual.data.nome}`, `${atual.data.nome} doou ${brl(atual.data.valor)} (${mp.metodo}).\nE-mail: ${atual.data.email}`)
   }
   return atual
@@ -335,7 +337,7 @@ async function aplicarOrderParcela(row, mp) {
     const primeiro = !(antes?.pagamentos || []).some((p) => p.status === 'aprovado')
     const dd = atual.data
     const email = primeiro ? emails.boasVindas(dd) : concluida ? emails.concluida(dd) : emails.recebidoParcela(dd)
-    await enviarEmail({ para: dd.email, ...email })
+    await enviarComRecibo(atual, mp.id, email)
     if (primeiro) await avisarApham(ehParceiro(dd) ? `Novo parceiro: ${dd.empresa} — ${brl(dd.valor)}/mês` : `Novo padrinho: ${dd.nome} → ${dd.alunoNome || 'aluno atleta'}`, resumoPadrinho(dd))
   }
   return atual
@@ -354,15 +356,21 @@ export const resumoPadrinho = (d) =>
 // Para mandar e-mail aos doadores, o domínio do remetente (NOTIFY_FROM) precisa
 // estar verificado no Resend. Sem isso, o envio falha (fica no log) e o admin usa
 // os botões de WhatsApp do painel.
-export async function enviarEmail({ para, assunto, texto }) {
+export async function enviarEmail({ para, assunto, texto, anexos }) {
   const key = process.env.RESEND_API_KEY
   if (!key || !para) return false
   try {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.NOTIFY_FROM || 'APHAM <onboarding@resend.dev>', to: para, subject: assunto, text: texto }),
-      signal: AbortSignal.timeout(8000),
+      body: JSON.stringify({
+        from: process.env.NOTIFY_FROM || 'APHAM <onboarding@resend.dev>',
+        to: para,
+        subject: assunto,
+        text: texto,
+        ...(anexos?.length ? { attachments: anexos.map((a) => ({ filename: a.arquivo, content: a.base64 })) } : {}),
+      }),
+      signal: AbortSignal.timeout(anexos?.length ? 15000 : 8000),
     })
     if (!r.ok) console.error('email', r.status, (await r.text()).slice(0, 200))
     return r.ok
@@ -372,6 +380,19 @@ export async function enviarEmail({ para, assunto, texto }) {
   }
 }
 export const avisarApham = (assunto, texto) => enviarEmail({ para: process.env.NOTIFY_EMAIL, assunto, texto })
+
+// E-mail ao doador com o recibo em PDF do pagamento anexado. Se o PDF falhar,
+// o e-mail sai mesmo assim (o recibo continua disponível pelo link de gestão).
+export async function enviarComRecibo(row, pagamentoId, email) {
+  let recibo = null
+  try {
+    recibo = await reciboDoPagamento(row, pagamentoId)
+  } catch (e) {
+    console.error('recibo', row.id, String(e))
+  }
+  const texto = recibo ? email.texto.replace(assinaturaEmail, `\n\n📎 O recibo desta doação (PDF, nº ${recibo.numero}) vai em anexo.${assinaturaEmail}`) : email.texto
+  return enviarEmail({ para: row.data.email, assunto: email.assunto, texto, anexos: recibo ? [recibo] : [] })
+}
 
 const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || 'Olá'
 const assinaturaEmail = '\n\n"Nós Acreditamos... Com Fé, Esperança & Amor!"\nAPHAM — Associação de Praticantes de Handebol do Marajó\nBreves — Marajó — PA · www.handebolmarajo.org'

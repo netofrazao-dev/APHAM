@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Loader2, CreditCard, XCircle, Heart, CheckCircle2, AlertTriangle, QrCode, FileText, MessageCircle } from 'lucide-react'
+import { Loader2, CreditCard, XCircle, Heart, CheckCircle2, AlertTriangle, QrCode, FileText, MessageCircle, Download } from 'lucide-react'
 import PageShell from '../components/PageShell'
 import CartaoMensal from '../components/CartaoMensal'
 import PixQr from '../components/PixQr'
 import BoletoBox from '../components/doacao/BoletoBox'
-import { acaoDoacao, STATUS_DOACAO, NOME_METODO } from '../lib/doacao'
+import { acaoDoacao, STATUS_DOACAO, NOME_METODO, baixarRecibo } from '../lib/doacao'
 import { dataBR } from '../lib/doacoes'
 import { formatBRL } from '../store/format'
 import { site } from '../data/content'
@@ -24,6 +24,18 @@ export default function MinhaDoacaoPage() {
   const [motivo, setMotivo] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [aviso, setAviso] = useState('')
+  const [baixando, setBaixando] = useState('')
+  const recibo = async (pagamentoId) => {
+    setBaixando(pagamentoId || 'unico')
+    try {
+      const r = await acaoDoacao('recibo', { id, token, pagamentoId })
+      baixarRecibo(r.recibo)
+    } catch (e) {
+      alert(e.message)
+    } finally {
+      setBaixando('')
+    }
+  }
 
   const recarregar = () =>
     acaoDoacao('minha', { id, token })
@@ -161,6 +173,12 @@ export default function MinhaDoacaoPage() {
                     {d.metodo === 'boleto' ? 'Gerar o boleto' : 'Pagar com Pix'} da parcela {d.parcelasPagas + 1} · {formatBRL(d.valor)}
                   </button>
                 )}
+                {!mensal && d.recibo && (
+                  <button type="button" onClick={() => recibo()} disabled={baixando === 'unico'} className="btn-primary mt-5 w-full disabled:opacity-60">
+                    {baixando === 'unico' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    Baixar o recibo (PDF)
+                  </button>
+                )}
                 {aviso && (
                   <p className="mt-4 flex items-center gap-2 rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
                     <CheckCircle2 className="h-4 w-4" />
@@ -263,6 +281,7 @@ export default function MinhaDoacaoPage() {
               {d.pagamentos?.length > 0 && (
                 <div className="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-navy-100">
                   <h2 className="font-display text-lg font-bold text-navy-900">Pagamentos</h2>
+                  <p className="mt-0.5 text-xs text-navy-500">Cada pagamento aprovado tem o seu recibo em PDF (também enviado por e-mail).</p>
                   <ul className="mt-3 divide-y divide-navy-100 text-sm">
                     {d.pagamentos.map((p) => (
                       <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
@@ -271,8 +290,22 @@ export default function MinhaDoacaoPage() {
                           {p.parcela ? <span className="text-navy-400"> · parcela {p.parcela}</span> : null}
                         </span>
                         <span className="font-semibold text-navy-900">{formatBRL(p.valor)}</span>
-                        <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${p.status === 'aprovado' ? 'bg-emerald-100 text-emerald-700' : p.status === 'recusado' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`}>
-                          {p.status === 'aprovado' ? 'Pago' : p.status === 'recusado' ? 'Recusado' : 'Pendente'}
+                        <span className="flex items-center gap-2">
+                          <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${p.status === 'aprovado' ? 'bg-emerald-100 text-emerald-700' : p.status === 'recusado' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'}`}>
+                            {p.status === 'aprovado' ? 'Pago' : p.status === 'recusado' ? 'Recusado' : 'Pendente'}
+                          </span>
+                          {p.status === 'aprovado' && (
+                            <button
+                              type="button"
+                              onClick={() => recibo(p.id)}
+                              disabled={baixando === p.id}
+                              className="inline-flex items-center gap-1 rounded-lg border border-navy-200 px-2 py-1 text-xs font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-60"
+                              aria-label={`Baixar recibo do pagamento de ${dataBR(p.data)}`}
+                            >
+                              {baixando === p.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Download className="h-3.5 w-3.5" />}
+                              Recibo
+                            </button>
+                          )}
                         </span>
                       </li>
                     ))}

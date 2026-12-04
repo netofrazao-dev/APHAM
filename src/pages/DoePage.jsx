@@ -9,7 +9,7 @@ import PagamentoOnline from '../components/store/PagamentoOnline'
 import ContagemRegressiva from '../components/doacao/ContagemRegressiva'
 import PixDireto from '../components/doacao/PixDireto'
 import { MP_PUBLIC_KEY } from '../lib/mercadopago'
-import { acaoDoacao, dadosCampanha, inicioPadrao, dataLonga } from '../lib/doacao'
+import { acaoDoacao, dadosCampanha, inicioPadrao, dataLonga, cpfMascara } from '../lib/doacao'
 import { doacao as contaApham } from '../data/content'
 import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
@@ -26,7 +26,7 @@ const novaChave = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()
 function DoacaoUnica() {
   const [valor, setValor] = useState(50)
   const [outro, setOutro] = useState('')
-  const [form, setForm] = useState({ nome: '', email: '' })
+  const [form, setForm] = useState({ nome: '', email: '', cpf: '' })
   const [etapa, setEtapa] = useState('dados')
   const [erro, setErro] = useState('')
   const ref = useRef(null)
@@ -64,6 +64,7 @@ function DoacaoUnica() {
       onSubmit={(e) => {
         e.preventDefault()
         if (valorFinal < 10) return setErro('O valor mínimo é R$ 10,00.')
+        if (form.cpf && form.cpf.replace(/\D/g, '').length !== 11) return setErro('Confira o CPF (ou deixe em branco).')
         setErro('')
         chave.current = novaChave()
         setEtapa('pagamento')
@@ -100,7 +101,16 @@ function DoacaoUnica() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <input required value={form.nome} onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))} placeholder="Seu nome" autoComplete="name" className="rounded-xl border border-navy-200 bg-paper px-4 py-2.5 outline-none focus:border-cyan-500" />
         <input required type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="Seu e-mail" autoComplete="email" className="rounded-xl border border-navy-200 bg-paper px-4 py-2.5 outline-none focus:border-cyan-500" />
+        <input
+          inputMode="numeric"
+          value={form.cpf}
+          onChange={(e) => setForm((f) => ({ ...f, cpf: cpfMascara(e.target.value) }))}
+          placeholder="CPF (opcional, sai no recibo)"
+          aria-label="CPF (opcional, sai no recibo)"
+          className="rounded-xl border border-navy-200 bg-paper px-4 py-2.5 outline-none focus:border-cyan-500 sm:col-span-2"
+        />
       </div>
+      <p className="-mt-1 text-xs text-navy-500">Você recebe o recibo da doação em PDF no seu e-mail.</p>
       {erro && <p className="text-sm font-semibold text-red-600">{erro}</p>}
       <button type="submit" className="btn-primary w-full">
         Doar {formatBRL(valorFinal)} (Pix ou cartão)
