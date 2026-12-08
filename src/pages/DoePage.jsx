@@ -142,14 +142,14 @@ export default function DoePage() {
     <div className="min-h-screen bg-paper">
       <Navbar />
 
-      {/* 💛 Apadrinhe um Aluno Atleta! */}
+      {/* Seja um colaborador da APHAM! 💛 */}
       <header className="relative overflow-hidden bg-navy-950 pb-16 pt-28 lg:pb-24 lg:pt-36">
         <img src="/midia/eventos/campeoes-trofeu.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-30" />
         <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-950/85 to-navy-950/40" />
         <div className="section-pad container-x relative">
           <Reveal>
             <h1 className="max-w-3xl font-display text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
-              💛 Apadrinhe um <span className="text-amber-300">Aluno Atleta!</span>
+              Seja um colaborador <span className="text-amber-300">da APHAM!</span>💛
             </h1>
             <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">
               Doando de R$ 1,00 até R$ 1,65 por dia, você muda a trajetória de uma criança ou de um jovem do Marajó.
