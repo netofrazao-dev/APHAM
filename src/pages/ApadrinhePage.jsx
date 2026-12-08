@@ -67,6 +67,10 @@ export default function ApadrinhePage() {
   const apadrinhados = new Set(dados?.apadrinhados || [])
   const lista = (alunos || []).map((a) => ({ ...a, apadrinhado: apadrinhados.has(a.id) })).sort((a, b) => Number(a.apadrinhado) - Number(b.apadrinhado))
   const livres = lista.filter((a) => !a.apadrinhado).length
+  // Meta da campanha (Apadrinhamento no painel), igual à barra de /parceiros.
+  const padrinhos = dados?.padrinhos || 0
+  const meta = dados?.meta || 120
+  const pct = Math.min(100, Math.round((padrinhos / meta) * 100))
   const irParaAlunos = () => document.getElementById('alunos')?.scrollIntoView({ behavior: 'smooth' })
 
   return (
@@ -85,10 +89,18 @@ export default function ApadrinhePage() {
             <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">
               Doando R$ 1,00 por dia, você vira padrinho de um de nossos Alunos Atletas em 2027.
             </p>
-            {aberta && online && dados && (
-              <p className="mt-6 inline-flex rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15">
-                💛 {dados.padrinhos} {dados.padrinhos === 1 ? 'aluno atleta já tem padrinho' : 'alunos atletas já têm padrinho'}
-              </p>
+            {dados && (
+              <div className="mt-7 max-w-md">
+                <div className="flex justify-between text-sm font-semibold text-white">
+                  <span>
+                    {padrinhos} de {meta} alunos atletas com padrinho
+                  </span>
+                  <span>{pct}%</span>
+                </div>
+                <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/15">
+                  <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500" style={{ width: `${Math.max(pct, 2)}%` }} />
+                </div>
+              </div>
             )}
             {!aberta && (
               <div className="mt-8">
