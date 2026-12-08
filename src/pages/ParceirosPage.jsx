@@ -74,7 +74,7 @@ export default function ParceirosPage() {
             <h1 className="max-w-3xl font-display text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
               🤝 Parceiros do <span className="text-cyan-300">Projeto</span>
             </h1>
-            <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">Sua empresa ajudando a formar atletas e cidadãos no Marajó</p>
+            <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">Sua empresa, doando apenas R$ 1,65 por dia, ajuda a formar atletas e cidadãos no Marajó</p>
             {dados && (
               <div className="mt-7 max-w-md">
                 <div className="flex justify-between text-sm font-semibold text-white">
