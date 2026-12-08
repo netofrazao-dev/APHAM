@@ -236,10 +236,10 @@ export default function VenderPage() {
 
               <fieldset className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <legend className="mb-3 font-display text-lg font-bold text-navy-900">Para receber os repasses</legend>
-                <Campo label="Chave PIX *">
+                <Campo label="Chave Pix *">
                   <input required value={f.pixChave} onChange={set('pixChave')} className={campo} placeholder="CPF, e-mail, telefone ou chave aleatória" />
                 </Campo>
-                <Campo label="Nome do titular do PIX *">
+                <Campo label="Nome do titular do Pix *">
                   <input required value={f.pixTitular} onChange={set('pixTitular')} className={campo} />
                 </Campo>
               </fieldset>
@@ -258,7 +258,7 @@ export default function VenderPage() {
                 <input type="checkbox" checked={f.aceite} onChange={set('aceite')} className="mt-0.5 h-4 w-4 rounded border-navy-300 text-cyan-500" />
                 <span>
                   Concordo que os produtos aparecem na loja com o meu preço + {comissao}% para a APHAM, que o cliente paga a APHAM e que a APHAM me repassa o
-                  meu valor pela chave PIX informada. Concordo também com as regras da parceria acima: só produtos à pronta entrega, com preço e estoque
+                  meu valor pela chave Pix informada. Concordo também com as regras da parceria acima: só produtos à pronta entrega, com preço e estoque
                   sempre atualizados por mim.
                 </span>
               </label>

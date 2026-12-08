@@ -179,8 +179,8 @@ export default function ParceirosPage() {
             </Reveal>
             <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
-                [FileText, 'Boleto bancário ou PIX', 'mensal', QrCode],
-                [Zap, 'PIX Automático', 'débito mensal', null, true],
+                [FileText, 'Boleto bancário ou Pix', 'mensal', QrCode],
+                [Zap, 'Pix Automático', 'débito mensal', null, true],
                 [CreditCard, 'Cartão de crédito', `valor total em até 10x sem juros`],
               ].map(([Ic, t, d, Ic2, breve]) => (
                 <div key={t} className="flex items-start gap-3 rounded-2xl border border-navy-100 bg-paper p-4">

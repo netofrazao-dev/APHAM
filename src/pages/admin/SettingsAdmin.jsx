@@ -348,11 +348,11 @@ export default function SettingsAdmin() {
         </Card>
 
         <Card>
-          <h2 className="mb-4 font-display font-bold text-navy-900">Pagamento via PIX</h2>
+          <h2 className="mb-4 font-display font-bold text-navy-900">Pagamento via Pix</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Chave PIX" hint="Em branco: usa a chave Pix das doações (comunicacao.apham@gmail.com, Mercado Pago)."><input value={form.pixChave} onChange={(e) => set('pixChave', e.target.value)} className={inputCls} /></Field>
+            <Field label="Chave Pix" hint="Em branco: usa a chave Pix das doações (comunicacao.apham@gmail.com, Mercado Pago)."><input value={form.pixChave} onChange={(e) => set('pixChave', e.target.value)} className={inputCls} /></Field>
             <Field label="Nome do recebedor" hint="Máx. 25 caracteres, sem acento"><input value={form.pixNome} onChange={(e) => set('pixNome', e.target.value)} className={inputCls} /></Field>
-            <Field label="Cidade (PIX)" hint="Como no cadastro da chave"><input value={form.pixCidade || ''} onChange={(e) => set('pixCidade', e.target.value)} className={inputCls} /></Field>
+            <Field label="Cidade (Pix)" hint="Como no cadastro da chave"><input value={form.pixCidade || ''} onChange={(e) => set('pixCidade', e.target.value)} className={inputCls} /></Field>
           </div>
         </Card>
 

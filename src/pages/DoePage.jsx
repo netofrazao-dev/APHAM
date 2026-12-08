@@ -149,7 +149,7 @@ export default function DoePage() {
         <div className="section-pad container-x relative">
           <Reveal>
             <h1 className="max-w-3xl font-display text-4xl font-extrabold leading-tight tracking-tight text-white sm:text-5xl lg:text-6xl">
-              Seja um colaborador <span className="text-amber-300">da APHAM!</span>💛
+              Seja um colaborador <span className="text-amber-300">da APHAM!</span> 💛
             </h1>
             <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">
               Doando de R$ 1,00 até R$ 1,65 por dia, você muda a trajetória de uma criança ou de um jovem do Marajó.

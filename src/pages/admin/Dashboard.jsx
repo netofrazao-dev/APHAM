@@ -42,7 +42,7 @@ export default function Dashboard() {
     },
     {
       n: orders.filter((o) => o.status === 'recebido' && o.pagamento !== 'online').length,
-      texto: (n) => `${n === 1 ? 'pedido novo' : 'pedidos novos'} para confirmar o pagamento (PIX/WhatsApp)`,
+      texto: (n) => `${n === 1 ? 'pedido novo' : 'pedidos novos'} para confirmar o pagamento (Pix/WhatsApp)`,
       to: '/admin/pedidos',
     },
     { n: esgotados.length, texto: (n) => `${n === 1 ? 'produto esgotado' : 'produtos esgotados'}: ${nomes(esgotados)}`, to: '/admin/produtos' },

@@ -112,7 +112,7 @@ export default function OrdersAdmin() {
                         </p>
                       )}
                       {o.cliente?.cpf && <p><span className="text-navy-400">CPF:</span> {o.cliente.cpf}</p>}
-                      <p><span className="text-navy-400">Pagamento:</span> {o.pagamento === 'online' ? `Mercado Pago — ${PAGAMENTO_ONLINE[o.pagamentoOnline?.status] || 'aguardando'}` : o.pagamento === 'pix' ? 'PIX' : 'A combinar'}</p>
+                      <p><span className="text-navy-400">Pagamento:</span> {o.pagamento === 'online' ? `Mercado Pago — ${PAGAMENTO_ONLINE[o.pagamentoOnline?.status] || 'aguardando'}` : o.pagamento === 'pix' ? 'Pix' : 'A combinar'}</p>
                       {o.obs && <p className="mt-1"><span className="text-navy-400">Obs:</span> {o.obs}</p>}
                     </div>
                   </div>

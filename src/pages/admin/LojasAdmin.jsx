@@ -36,7 +36,7 @@ function Repasse({ loja, saldo, onFeito }) {
       <Field label="Valor pago (R$)">
         <input type="number" step="0.01" min="0.01" required value={valor} onChange={(e) => setValor(e.target.value)} className={inputCls} />
       </Field>
-      <Field label="Data do PIX">
+      <Field label="Data do Pix">
         <input type="date" value={dataPagamento} onChange={(e) => setDataPagamento(e.target.value)} className={inputCls} />
       </Field>
       <Field label="Observação">
@@ -106,7 +106,7 @@ function LojaCard({ loja }) {
             )}
             <span className="inline-flex items-center gap-1">
               <KeyRound className="h-3.5 w-3.5" />
-              PIX: {loja.pixChave || '—'} {loja.pixTitular && `(${loja.pixTitular})`}
+              Pix: {loja.pixChave || '—'} {loja.pixTitular && `(${loja.pixTitular})`}
             </span>
             <span className="inline-flex items-center gap-1">
               <Package className="h-3.5 w-3.5" />

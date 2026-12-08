@@ -87,7 +87,7 @@ export default function ApadrinhePage() {
               💛 Apadrinhe um <span className="text-amber-300">Aluno Atleta!</span>
             </h1>
             <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">
-              Doando R$ 1,00 por dia, você vira padrinho de um de nossos Alunos Atletas em 2027.
+              Doando R$ 1,00 por dia, você se torna padrinho ou madrinha de um dos nossos alunos atletas em 2027.
             </p>
             {dados && (
               <div className="mt-7 max-w-md">
@@ -274,8 +274,8 @@ export default function ApadrinhePage() {
             <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {[
                 [FileText, 'Boleto bancário', 'mensal'],
-                [QrCode, 'PIX', 'mensal'],
-                [Zap, 'PIX Automático', 'débito mensal automático, sem precisar lembrar', true],
+                [QrCode, 'Pix', 'mensal'],
+                [Zap, 'Pix Automático', 'débito mensal automático, sem precisar lembrar', true],
                 [CreditCard, 'Cartão de crédito', 'valor total parcelado em até 10x sem juros'],
               ].map(([Ic, t, d, breve]) => (
                 <div key={t} className="flex items-start gap-3 rounded-2xl border border-navy-100 bg-paper p-4">

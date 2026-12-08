@@ -137,10 +137,10 @@ function MinhaLoja() {
           <input value={f.instagram || ''} onChange={set('instagram')} className={inputCls} placeholder="@sualoja" />
         </Field>
         <div />
-        <Field label="Chave PIX para os repasses">
+        <Field label="Chave Pix para os repasses">
           <input value={f.pixChave || ''} onChange={set('pixChave')} className={inputCls} />
         </Field>
-        <Field label="Titular do PIX">
+        <Field label="Titular do Pix">
           <input value={f.pixTitular || ''} onChange={set('pixTitular')} className={inputCls} />
         </Field>
       </Card>
@@ -204,7 +204,7 @@ function Resumo({ irPara }) {
       <Card className="mt-5 text-sm leading-relaxed text-navy-700">
         <p>
           Os clientes pagam a APHAM. Quando o pagamento de um pedido é confirmado, o seu valor entra em <strong>A receber</strong>, e a APHAM faz o
-          repasse pela sua chave PIX. Seus produtos aparecem na loja com o seu preço + {comissao}% da APHAM.
+          repasse pela sua chave Pix. Seus produtos aparecem na loja com o seu preço + {comissao}% da APHAM.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" onClick={() => irPara('produtos')} className={btnPrimary}>

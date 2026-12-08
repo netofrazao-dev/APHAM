@@ -77,10 +77,10 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
   })
 
   const METODOS = [
-    ['pix', QrCode, 'PIX mensal', `${parcelas} × ${formatBRL(valor)}, todo mês`],
+    ['pix', QrCode, 'Pix mensal', `${parcelas} × ${formatBRL(valor)}, todo mês`],
     ['boleto', FileText, 'Boleto bancário mensal', `${parcelas} × ${formatBRL(valor)}, todo mês`],
     ['cartao_parcelado', CreditCard, 'Cartão de crédito', `${formatBRL(total)} em até 10x sem juros`],
-    ['pix_automatico', Zap, 'PIX Automático', 'Em breve'],
+    ['pix_automatico', Zap, 'Pix Automático', 'Em breve'],
   ]
 
   const mudarCep = async (v) => {
