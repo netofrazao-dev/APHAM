@@ -49,6 +49,8 @@ function DoacaoUnica() {
         </button>
         <PagamentoOnline
           pedido={pedido}
+          // Doação única: cartão só à vista (o servidor cobra em 1x).
+          metodos={{ creditCard: 'all', debitCard: 'all', bankTransfer: ['pix'], maxInstallments: 1 }}
           pagar={async (formData, tipoCartao) => {
             const r = await acaoDoacao('avulsa', { ...form, valor: valorFinal, formData, tipoCartao, chave: chave.current })
             ref.current = { id: r.id, token: r.token }
