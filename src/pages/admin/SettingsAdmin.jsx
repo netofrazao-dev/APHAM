@@ -236,6 +236,14 @@ export default function SettingsAdmin() {
             <Field label="Frete grátis acima de (R$)" hint="Deixe vazio para não oferecer">
               <input type="number" min="0" step="0.01" value={form.entregaGratisAcima ?? ''} onChange={(e) => set('entregaGratisAcima', e.target.value === '' ? null : Number(e.target.value))} className={inputCls} />
             </Field>
+            <div className="sm:col-span-2">
+              <Field
+                label="Desconto no Pix (%)"
+                hint="Ex.: 17. O preço cadastrado vale para o cartão (que paga a taxa do parcelamento em até 10x) e no Pix o cliente paga esse % a menos. Não vale para produtos das lojas parceiras. 0 = sem desconto."
+              >
+                <input type="number" min="0" max="50" step="0.5" value={form.descontoPix ?? 0} onChange={(e) => set('descontoPix', e.target.value === '' ? 0 : Math.min(50, Math.max(0, Number(e.target.value))))} className={inputCls} />
+              </Field>
+            </div>
           </div>
           <label className="mt-4 flex items-center gap-2 text-sm font-medium text-navy-800">
             <input type="checkbox" checked={form.lojaAtiva !== false} onChange={(e) => set('lojaAtiva', e.target.checked)} className="h-4 w-4 rounded border-navy-300 text-cyan-500" />

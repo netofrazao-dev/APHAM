@@ -4,7 +4,8 @@ import { ChevronLeft, ChevronRight, Minus, Plus, ShoppingCart, Check, Heart, Sto
 import { useStore } from '../store/StoreContext'
 import { useToast } from '../components/Toast'
 import { formatBRL } from '../store/format'
-import { precoVitrine, precoCheioVitrine, itemCarrinho, urlLoja, chaveVariacao, tipoExtra } from '../store/lojas'
+import { pagamentoOnlineAtivo } from '../lib/mercadopago'
+import { precoVitrine, precoCheioVitrine, precoPixVitrine, itemCarrinho, urlLoja, chaveVariacao, tipoExtra } from '../store/lojas'
 import ZoomTela from '../components/store/ZoomTela'
 import CalculadoraFrete from '../components/store/CalculadoraFrete'
 import { ehBreves } from '../store/entrega'
@@ -16,7 +17,7 @@ import ProductCard from '../components/store/ProductCard'
 export default function Product() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { produtosVitrine: produtos, addToCart, addRecente, toggleFavorito, isFavorito, comissao, lojasPorId, enderecoEntrega: destino } = useStore()
+  const { produtosVitrine: produtos, addToCart, addRecente, toggleFavorito, isFavorito, comissao, descontoPix, lojasPorId, enderecoEntrega: destino } = useStore()
   const toast = useToast()
   const produto = produtos.find((p) => p.id === id)
 
@@ -195,6 +196,12 @@ export default function Product() {
               )}
               <span className="font-display text-3xl font-extrabold text-navy-900">{formatBRL(precoVitrine(produto, comissao))}</span>
             </div>
+            {precoPixVitrine(produto, comissao, descontoPix) != null && (
+              <p className="mt-1 text-sm text-navy-600">
+                <strong className="text-emerald-700">{formatBRL(precoPixVitrine(produto, comissao, descontoPix))} no Pix</strong> ({descontoPix}% off)
+                {pagamentoOnlineAtivo && ' ou no cartão em até 10x sem juros'}
+              </p>
+            )}
 
             {loja && (
               <Link to={urlLoja(loja)} className="mt-4 flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 p-3 transition-colors hover:bg-violet-100">

@@ -3,11 +3,12 @@ import { ShoppingCart, Plus, Heart } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { useToast } from '../Toast'
 import { formatBRL } from '../../store/format'
-import { precoVitrine, precoCheioVitrine, itemCarrinho } from '../../store/lojas'
+import { precoVitrine, precoCheioVitrine, precoPixVitrine, itemCarrinho } from '../../store/lojas'
 import ProductImage from './ProductImage'
 
 export default function ProductCard({ produto }) {
-  const { addToCart, toggleFavorito, isFavorito, comissao } = useStore()
+  const { addToCart, toggleFavorito, isFavorito, comissao, descontoPix } = useStore()
+  const noPix = precoPixVitrine(produto, comissao, descontoPix)
   const toast = useToast()
   const navigate = useNavigate()
   const temPromo = produto.precoPromo != null && produto.precoPromo !== ''
@@ -68,6 +69,9 @@ export default function ProductCard({ produto }) {
             <span className="font-display text-lg font-extrabold text-navy-900">
               {formatBRL(precoVitrine(produto, comissao))}
             </span>
+            {noPix != null && (
+              <span className="block text-xs font-semibold text-emerald-700">ou {formatBRL(noPix)} no Pix</span>
+            )}
           </div>
           <button
             type="button"

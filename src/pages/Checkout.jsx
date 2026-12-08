@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { MessageCircle, Check, ShoppingBag, Tag, X, CreditCard, Loader2, ArrowLeft, ShieldCheck } from 'lucide-react'
+import { MessageCircle, Check, ShoppingBag, Tag, X, CreditCard, Loader2, ArrowLeft, ShieldCheck, QrCode } from 'lucide-react'
 import { useStore, novoId } from '../store/StoreContext'
 import { site } from '../data/content'
 import { useToast } from '../components/Toast'
@@ -13,7 +13,7 @@ import PixBox from '../components/store/PixBox'
 import PagamentoOnline from '../components/store/PagamentoOnline'
 import { pagamentoOnlineAtivo, pagamentoOnlineDisponivel, criarPedidoOnline } from '../lib/mercadopago'
 import { pixDaLoja } from '../store/pix'
-import { variacoesTexto } from '../store/lojas'
+import { variacoesTexto, descontoPixPedido } from '../store/lojas'
 import { ENTREGAS, precisaEndereco, enderecoVazio, enderecoTexto, rotuloEntrega, formatarCep, buscarCep, ehBreves } from '../store/entrega'
 import { useFrete, prazoTexto } from '../store/frete'
 
@@ -36,6 +36,7 @@ export default function Checkout() {
     enderecoEntrega,
     salvarEnderecoEntrega,
     isAdmin,
+    descontoPix: pctPix,
   } = useStore()
   const comPagamentoOnline = pagamentoOnlineDisponivel(isAdmin)
   const toast = useToast()
@@ -48,6 +49,7 @@ export default function Checkout() {
     entrega: enderecoEntrega?.cidade ? (ehBreves(enderecoEntrega) ? 'entrega' : 'envio') : 'retirada',
     end: { ...enderecoVazio(), ...(enderecoEntrega || {}) },
     pagamento: comPagamentoOnline ? 'online' : 'pix',
+    forma: 'pix', // com desconto no Pix: 'pix' (mais barato) ou 'cartao' (preço cheio, até 10x)
     obs: '',
   })
   const pix = pixDaLoja(settings)
@@ -99,7 +101,11 @@ export default function Checkout() {
     return taxa
   }, [opcaoFrete, form.entrega, settings.entregaTaxa, settings.entregaGratisAcima, subtotal])
   const dadosFrete = opcaoFrete ? { freteServico: opcaoFrete.nome, freteServicoId: opcaoFrete.id, fretePrazo: opcaoFrete.prazo } : {}
-  const total = Math.max(0, subtotal - desconto) + frete
+  // Desconto do Pix (Configurações → Loja): o preço da vitrine é o do cartão.
+  const descontoPixPossivel = descontoPixPedido(cart, subtotal, desconto, pctPix)
+  const comPix = form.pagamento === 'pix' || form.forma === 'pix'
+  const descontoPix = comPix ? descontoPixPossivel : 0
+  const total = Math.max(0, subtotal - desconto - descontoPix) + frete
 
   const aplicar = () => {
     const r = aplicarCupom(cupomInput, subtotal)
@@ -126,6 +132,7 @@ export default function Checkout() {
       '',
       `Subtotal: ${formatBRL(order.subtotal)}`,
       order.desconto ? `Desconto (${order.cupomCodigo}): -${formatBRL(order.desconto)}` : '',
+      order.descontoPix ? `Desconto do Pix (${order.descontoPixPct}%): -${formatBRL(order.descontoPix)}` : '',
       `${order.entrega === 'envio' ? 'Frete' : 'Entrega'}: ${order.freteACalcular ? 'a calcular' : order.frete ? formatBRL(order.frete) : order.entrega === 'entrega' ? 'grátis' : 'Retirada'}`,
       `*Total: ${formatBRL(order.total)}*`,
       '',
@@ -158,6 +165,7 @@ export default function Checkout() {
         freteServico: opcaoFrete?.id || '',
         obs: form.obs,
         cupom: cupom?.codigo || '',
+        forma: descontoPixPossivel > 0 ? form.forma : '',
         totalEsperado: total,
       })
       registrarPedidoLocal(p)
@@ -194,6 +202,7 @@ export default function Checkout() {
       subtotal,
       desconto,
       cupomCodigo: cupom?.codigo || '',
+      ...(descontoPix > 0 ? { forma: 'pix', descontoPix, descontoPixPct: pctPix } : {}),
       frete,
       total,
       entrega: form.entrega,
@@ -313,8 +322,24 @@ export default function Checkout() {
               </p>
               <p className="font-display text-xl font-extrabold text-navy-900">{formatBRL(online.total)}</p>
             </div>
+            {online.descontoPix > 0 && (
+              <p className="mt-2 text-sm text-emerald-700">
+                Com {online.descontoPixPct}% de desconto no Pix (−{formatBRL(online.descontoPix)}). Para pagar no cartão, volte e escolha cartão.
+              </p>
+            )}
             <div className="mt-6">
-              <PagamentoOnline pedido={online} onAprovado={pagamentoAprovado} onPixGerado={clearCart} />
+              <PagamentoOnline
+                pedido={online}
+                onAprovado={pagamentoAprovado}
+                onPixGerado={clearCart}
+                metodos={
+                  online.forma === 'pix'
+                    ? { bankTransfer: ['pix'] }
+                    : descontoPixPedido(online.itens, online.subtotal, online.desconto, pctPix) > 0
+                      ? { creditCard: 'all', debitCard: 'all', maxInstallments: 10 } // quem quer Pix volta e escolhe o Pix com desconto
+                      : undefined
+                }
+              />
             </div>
             <p className="mt-4 inline-flex items-center gap-1.5 text-xs text-navy-500">
               <ShieldCheck className="h-4 w-4 text-emerald-600" />
@@ -502,6 +527,30 @@ export default function Checkout() {
                   </label>
                 )}
               </div>
+              {form.pagamento === 'online' && descontoPixPossivel > 0 && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {[
+                    { id: 'pix', Icone: QrCode, titulo: `Pix · ${pctPix}% off`, valor: Math.max(0, subtotal - desconto - descontoPixPossivel) + frete, nota: 'Aprovação na hora' },
+                    { id: 'cartao', Icone: CreditCard, titulo: 'Cartão', valor: Math.max(0, subtotal - desconto) + frete, nota: 'Crédito em até 10x sem juros ou débito' },
+                  ].map(({ id, Icone, titulo, valor, nota }) => (
+                    <label
+                      key={id}
+                      className={`cursor-pointer rounded-xl border px-4 py-3 text-sm ${form.forma === id ? (id === 'pix' ? 'border-emerald-500 bg-emerald-50' : 'border-cyan-500 bg-cyan-50') : 'border-navy-200'}`}
+                    >
+                      <input type="radio" name="forma" value={id} checked={form.forma === id} onChange={onChange} className="sr-only" />
+                      <span className={`inline-flex items-center gap-2 font-semibold ${id === 'pix' ? 'text-emerald-800' : 'text-navy-800'}`}>
+                        <Icone className="h-4 w-4" />
+                        {titulo}
+                      </span>
+                      <span className="mt-1 block font-display text-lg font-extrabold text-navy-900">
+                        {formatBRL(valor)}
+                        {freteACalcular && <span className="ml-1 text-xs font-normal text-navy-500">+ frete</span>}
+                      </span>
+                      <span className="block text-xs text-navy-500">{nota}</span>
+                    </label>
+                  ))}
+                </div>
+              )}
               {form.pagamento === 'pix' && (
                 <p className="mt-3 text-xs text-navy-500">
                   Ao finalizar, aparecem o QR Code e o Pix copia e cola. Depois de pagar, envie o comprovante pelo WhatsApp e a APHAM confirma o pedido.
@@ -548,6 +597,7 @@ export default function Checkout() {
               <div className="mt-4 space-y-2 border-t border-navy-100 pt-4 text-sm">
                 <div className="flex justify-between text-navy-600"><span>Subtotal</span><span>{formatBRL(subtotal)}</span></div>
                 {desconto > 0 && <div className="flex justify-between text-cyan-700"><span>Desconto</span><span>-{formatBRL(desconto)}</span></div>}
+                {descontoPix > 0 && <div className="flex justify-between text-emerald-700"><span>Desconto do Pix ({pctPix}%)</span><span>-{formatBRL(descontoPix)}</span></div>}
                 <div className="flex justify-between text-navy-600">
                   <span>{envio ? 'Frete' : 'Entrega'}</span>
                   <span>
@@ -582,7 +632,11 @@ export default function Checkout() {
               </button>
               <p className="mt-3 text-center text-xs text-navy-500">
                 {form.pagamento === 'online'
-                  ? 'Pague com Pix ou cartão pelo Mercado Pago. A confirmação é automática.'
+                  ? descontoPixPossivel > 0
+                    ? form.forma === 'pix'
+                      ? 'Na próxima tela aparece o Pix (QR Code e copia e cola). A confirmação é automática.'
+                      : 'Na próxima tela você paga no cartão pelo Mercado Pago. A confirmação é automática.'
+                    : 'Pague com Pix ou cartão pelo Mercado Pago. A confirmação é automática.'
                   : 'O pedido é registrado e, na próxima tela, aparece o Pix para pagar.'}
               </p>
             </div>

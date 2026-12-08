@@ -21,6 +21,21 @@ export const precoVitrine = (p, pct) => comComissao(precoFinal(p), p, pct)
 // Preço "de" (sem promoção), para o riscado.
 export const precoCheioVitrine = (p, pct) => comComissao(Number(p.preco), p, pct)
 
+// Desconto do Pix (% em Configurações → Loja): o preço da vitrine é o do cartão
+// e no Pix sai mais barato. Só nos produtos da APHAM (nas lojas parceiras a
+// comissão não cobre). Com cupom, vale sobre o que sobra. Igual a api/_lib/pedido.js.
+export const descontoPixPct = (settings) => {
+  const v = Number(settings?.descontoPix)
+  return Number.isFinite(v) && v > 0 ? Math.min(v, 50) : 0
+}
+export function descontoPixPedido(itens, subtotal, desconto, pct) {
+  if (!pct || !(subtotal > 0)) return 0
+  const proprios = itens.filter((i) => !i.lojaId).reduce((s, i) => s + i.preco * i.qtd, 0)
+  return arred(((proprios * Math.max(0, subtotal - desconto)) / subtotal) * (pct / 100))
+}
+// "R$ X no Pix" na vitrine (null = sem desconto para este produto).
+export const precoPixVitrine = (p, pct, pctPix) => (pctPix && !p.lojaId ? arred(precoVitrine(p, pct) * (1 - pctPix / 100)) : null)
+
 export function slugLoja(nome) {
   return (nome || 'loja')
     .normalize('NFD')

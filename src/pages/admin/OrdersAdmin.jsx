@@ -74,6 +74,7 @@ export default function OrdersAdmin() {
                       <div className="mt-3 space-y-0.5 border-t border-navy-100 pt-2 text-sm text-navy-600">
                         <div className="flex justify-between"><span>Subtotal</span><span>{formatBRL(o.subtotal ?? o.total)}</span></div>
                         {o.desconto > 0 && <div className="flex justify-between text-cyan-700"><span>Desconto {o.cupomCodigo ? `(${o.cupomCodigo})` : ''}</span><span>-{formatBRL(o.desconto)}</span></div>}
+                        {o.descontoPix > 0 && <div className="flex justify-between text-emerald-700"><span>Desconto do Pix ({o.descontoPixPct}%)</span><span>-{formatBRL(o.descontoPix)}</span></div>}
                         {o.frete > 0 && <div className="flex justify-between"><span>{o.entrega === 'envio' ? 'Frete' : 'Entrega'}</span><span>{formatBRL(o.frete)}</span></div>}
                         <div className="flex justify-between font-bold text-navy-900"><span>Total</span><span>{formatBRL(o.total)}</span></div>
                       </div>

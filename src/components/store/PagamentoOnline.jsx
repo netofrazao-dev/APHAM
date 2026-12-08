@@ -39,7 +39,7 @@ export default function PagamentoOnline({ pedido, onAprovado, onPixGerado, pagar
         controle = await mp.bricks().create('payment', 'mp-pagamento', {
           initialization: { amount: pedido.total, payer: { email: pedido.cliente.email } },
           customization: {
-            paymentMethods: metodos || { creditCard: 'all', debitCard: 'all', bankTransfer: ['pix'], maxInstallments: 12 },
+            paymentMethods: metodos || { creditCard: 'all', debitCard: 'all', bankTransfer: ['pix'], maxInstallments: 10 },
             visual: { style: { theme: 'default' } },
           },
           callbacks: {

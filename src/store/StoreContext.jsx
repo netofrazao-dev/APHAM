@@ -13,7 +13,7 @@ import { isSupabaseEnabled, supabase } from '../lib/supabaseClient'
 import * as sb from './sync'
 import { tituloYoutube } from '../lib/youtube'
 import { limparNovidade, limparSettings } from './limpeza'
-import { comissaoPct, slugLoja } from './lojas'
+import { comissaoPct, descontoPixPct, slugLoja } from './lojas'
 import { resumoPublico, hojeISO } from '../lib/doacoes'
 import { dividirNovidades, qtdNews, comFotosDaLoja } from '../lib/novidades'
 
@@ -866,6 +866,7 @@ export function StoreProvider({ children }) {
     supabaseAtivo: isSupabaseEnabled,
     // Lojas parceiras
     comissao: pct,
+    descontoPix: descontoPixPct(settings),
     lojas,
     lojasAprovadas,
     lojasPorId,

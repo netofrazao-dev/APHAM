@@ -19,6 +19,10 @@ export default async function handler(req, res) {
     if (row.status === 'cancelado') return res.status(400).json({ ok: false, erro: 'Este pedido foi cancelado.' })
 
     const pix = formData.payment_method_id === 'pix'
+    // Pedido com o desconto do Pix: o valor só vale pagando com Pix.
+    if (p.forma === 'pix' && !pix) {
+      return res.status(400).json({ ok: false, erro: 'Este pedido tem o desconto do Pix. Pague com Pix ou volte e escolha cartão.' })
+    }
     const [nome, ...sobrenome] = p.cliente.nome.split(' ')
     const identificacao = formData.payer?.identification
     const order = await criarOrder({

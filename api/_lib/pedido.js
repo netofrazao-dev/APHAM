@@ -21,6 +21,19 @@ export const precoDeVenda = (p, settings) => {
   const base = arred(precoFinal(p))
   return p.lojaId ? arred(base * (1 + comissaoPct(settings) / 100)) : base
 }
+// Desconto do Pix (% em Configurações → Loja): o preço da vitrine é o do cartão
+// (que paga a taxa do parcelamento) e no Pix sai mais barato. Só vale para os
+// produtos da APHAM: nas lojas parceiras a comissão não cobre o desconto. Com
+// cupom, o desconto é sobre o que sobra depois dele. Igual a src/store/lojas.js.
+export const descontoPixPct = (s) => {
+  const v = Number(s?.descontoPix)
+  return Number.isFinite(v) && v > 0 ? Math.min(v, 50) : 0
+}
+export function descontoPixPedido(itens, subtotal, desconto, pct) {
+  if (!pct || !(subtotal > 0)) return 0
+  const proprios = itens.filter((i) => !i.lojaId).reduce((s, i) => s + i.preco * i.qtd, 0)
+  return arred(((proprios * Math.max(0, subtotal - desconto)) / subtotal) * (pct / 100))
+}
 const texto = (v, max) => String(v ?? '').trim().slice(0, max)
 // Igual a src/store/entrega.js → rotuloEntrega.
 function rotuloEntrega(o) {
@@ -165,7 +178,11 @@ export async function montarPedido(entrada) {
       envio = { freteServico: op.nome, freteServicoId: op.id, fretePrazo: op.prazo }
     }
   }
-  const total = arred(Math.max(0, subtotal - desconto) + frete)
+  // Cliente escolheu Pix com desconto → o pedido fica "forma: pix" e só aceita Pix.
+  const pctPix = descontoPixPct(settings)
+  const descontoPix = entrada.forma === 'pix' ? descontoPixPedido(itens, subtotal, desconto, pctPix) : 0
+  const forma = descontoPix > 0 ? 'pix' : ''
+  const total = arred(Math.max(0, subtotal - desconto - descontoPix) + frete)
   if (total < 1) return { erro: 'Valor do pedido muito baixo para pagamento online.' }
 
   const pedido = {
@@ -177,6 +194,8 @@ export async function montarPedido(entrada) {
     subtotal,
     desconto,
     cupomCodigo,
+    ...(forma ? { forma } : {}),
+    ...(descontoPix > 0 ? { descontoPix, descontoPixPct: pctPix } : {}),
     frete,
     total,
     entrega,
@@ -285,6 +304,8 @@ async function avisarAprovado(p) {
         '',
         ...linhas,
         '',
+        p.desconto > 0 ? `Cupom ${p.cupomCodigo}: -${brl(p.desconto)}` : '',
+        p.descontoPix > 0 ? `Desconto do Pix (${p.descontoPixPct}%): -${brl(p.descontoPix)}` : '',
         `Total: ${brl(p.total)}`,
         `Cliente: ${p.cliente.nome} · ${p.cliente.telefone} · ${p.cliente.email}`,
         `Entrega: ${rotuloEntrega(p)}${p.endereco ? ` — ${p.endereco}` : ''}`,
