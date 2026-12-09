@@ -6,6 +6,7 @@ import Footer from '../components/Footer'
 import BackToTop from '../components/BackToTop'
 import Reveal from '../components/Reveal'
 import AdesaoPadrinho, { MINIMO_PARCEIRO } from '../components/doacao/AdesaoPadrinho'
+import AvisoTeste from '../components/doacao/AvisoTeste'
 import ContagemRegressiva from '../components/doacao/ContagemRegressiva'
 import { MP_PUBLIC_KEY } from '../lib/mercadopago'
 import { dadosCampanha, inicioPadrao, dataLonga } from '../lib/doacao'
@@ -39,7 +40,7 @@ function Titulo({ children, claro = false }) {
 }
 
 export default function ParceirosPage() {
-  const { settings } = useStore()
+  const { settings, isAdmin } = useStore()
   const pausadas = settings?.doacoesPausadas === true
   const [dados, setDados] = useState(null)
   const [aberto, setAberto] = useState(false)
@@ -54,7 +55,9 @@ export default function ParceirosPage() {
   const alvo = Date.parse(`${inicio}T00:00:00-03:00`)
   const [liberada, setLiberada] = useState(() => Date.now() >= alvo)
   useEffect(() => setLiberada(Date.now() >= alvo), [alvo])
-  const adesaoLiberada = online && liberada
+  // Modo de teste: antes da data, o admin logado já consegue aderir (o servidor confere).
+  const teste = online && !liberada && isAdmin
+  const adesaoLiberada = online && (liberada || teste)
   const parceiros = dados?.parceiros || 0
   const meta = dados?.metaParceiros || 30
   const pct = Math.min(100, Math.round((parceiros / meta) * 100))
@@ -102,6 +105,8 @@ export default function ParceirosPage() {
           </Reveal>
         </div>
       </header>
+
+      {teste && <AvisoTeste inicio={inicio} />}
 
       <main>
         <section className="section-pad py-14 lg:py-20">
@@ -263,6 +268,7 @@ export default function ParceirosPage() {
         <AdesaoPadrinho
           perfil="parceiro"
           campanha={dados?.campanha}
+          teste={teste}
           onFechar={() => {
             setAberto(false)
             dadosCampanha().then(setDados)

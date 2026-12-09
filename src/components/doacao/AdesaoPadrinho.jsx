@@ -4,7 +4,7 @@ import { X, QrCode, FileText, CreditCard, Zap, CheckCircle2, ArrowLeft, Loader2,
 import PixQr from '../PixQr'
 import BoletoBox from './BoletoBox'
 import PagamentoOnline from '../store/PagamentoOnline'
-import { acaoDoacao } from '../../lib/doacao'
+import { acaoDoacao, acaoDoacaoAdmin } from '../../lib/doacao'
 import { buscarCep, formatarCep } from '../../store/entrega'
 import { formatBRL } from '../../store/format'
 import AvatarAluno from './AvatarAluno'
@@ -48,7 +48,9 @@ function Campo({ rotulo, children, className = '' }) {
   )
 }
 
-export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, onFechar, onConcluido }) {
+export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, teste = false, onFechar, onConcluido }) {
+  // Modo de teste (admin antes da data): a adesão vai com o login do painel.
+  const aderir = (dados) => (teste ? acaoDoacaoAdmin('mensal', dados) : acaoDoacao('mensal', dados))
   const parceiro = perfil === 'parceiro'
   const [valorEscolhido, setValorEscolhido] = useState(SUGESTOES_PARCEIRO[0])
   const [outroValor, setOutroValor] = useState('')
@@ -107,7 +109,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
     if (metodo === 'cartao_parcelado') return setEtapa('pagamento')
     setEnviando(true)
     try {
-      const r = await acaoDoacao('mensal', { ...form, ...extras(), metodo, ...(metodo === 'boleto' ? { pagador: pag } : {}) })
+      const r = await aderir({ ...form, ...extras(), metodo, ...(metodo === 'boleto' ? { pagador: pag } : {}) })
       setRes(r)
       if (r.pagamento === 'aprovado') {
         setEtapa('pronto')
@@ -122,7 +124,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
 
   const pedidoCartao = useMemo(() => ({ id: 'adesao', total, cliente: { email: form.email } }), [total, form.email])
   const pagarCartao = async (formData) => {
-    const r = await acaoDoacao('mensal', { ...form, ...extras(), metodo: 'cartao_parcelado', formData })
+    const r = await aderir({ ...form, ...extras(), metodo: 'cartao_parcelado', formData })
     setRes(r)
     return r
   }
@@ -163,6 +165,11 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, o
         </div>
 
         <div className="p-5 sm:p-6">
+          {teste && (
+            <p className="mb-4 rounded-xl bg-amber-100 px-3 py-2 text-xs font-semibold text-amber-900">
+              Modo de teste (admin): o pagamento é real. Depois, cancele esta adesão no painel.
+            </p>
+          )}
           {etapa === 'dados' && (
             <form onSubmit={continuar} className="space-y-5">
               <input ref={robo} type="text" name="site" tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />

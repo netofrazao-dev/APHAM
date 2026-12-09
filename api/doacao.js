@@ -41,6 +41,7 @@ import {
   aplicarOrder,
   resumoPadrinho,
   enviarEmail,
+  enviarComRecibo,
   avisarApham,
   emails,
   linkGestao,
@@ -145,18 +146,22 @@ async function settings() {
 // adesões de padrinhos só abrem na data de início da campanha (padrão: 4 de
 // janeiro). Quem já doa continua podendo ver, pagar as parcelas e cancelar.
 const dataBRCurta = (iso) => iso.split('-').reverse().join('/')
-async function exigirLiberado({ adesao = false } = {}) {
+// Antes da data, o admin logado (painel) pode aderir para testar: a adesão fica
+// marcada como teste e não entra nos contadores públicos.
+async function exigirLiberado({ adesao = false, req = null } = {}) {
   const s = await settings()
   if (s.doacoesPausadas === true) falha(503, 'As doações online estão pausadas no momento. Você pode doar pelo Pix comunicacao.apham@gmail.com.')
   if (adesao) {
     const c = campanha(s)
+    if (!c.aberta && req && (await usuarioAdmin(req))) return { ...s, testeAdmin: true }
     if (!c.aberta) falha(403, `As adesões começam em ${dataBRCurta(c.inicio)}. Enquanto isso, você pode doar pelo Pix comunicacao.apham@gmail.com.`)
   }
   return s
 }
 
 async function dadosPublicos() {
-  const rows = (await sb('doacoes_online?select=tipo:data->>tipo,perfil:data->>perfil,status:data->>status,alunoId:data->>alunoId,criadoEm:data->>criadoEm')) || []
+  const todas = (await sb('doacoes_online?select=tipo:data->>tipo,perfil:data->>perfil,status:data->>status,alunoId:data->>alunoId,criadoEm:data->>criadoEm,teste:data->>teste')) || []
+  const rows = todas.filter((r) => r.teste !== 'true') // adesões de teste do admin não contam
   const s = await settings()
   const c = campanha(s)
   return {
@@ -272,7 +277,8 @@ async function doacaoAvulsa(req, b) {
 
 async function adesao(req, b) {
   if (!mpOk()) falha(503, 'Pagamento online ainda não configurado.')
-  const s = await exigirLiberado({ adesao: true })
+  const s = await exigirLiberado({ adesao: true, req })
+  const teste = s.testeAdmin === true
   const parceiro = b.perfil === 'parceiro'
   const metodos = parceiro ? METODOS_MENSAL.filter((m) => m !== 'cartao') : METODOS_MENSAL
   const metodo = metodos.includes(b.metodo) ? b.metodo : 'pix'
@@ -319,6 +325,7 @@ async function adesao(req, b) {
     pagamentos: [],
     totalPago: 0,
     ipHash,
+    ...(teste ? { teste: true } : {}),
     criadoEm: new Date().toISOString(),
   })
   const base = { id: row.id, token: row.data.token, alunoNome: row.data.alunoNome || null, empresa: row.data.empresa || null, parcelas: row.data.parcelasTotal, valor: row.data.valor }
@@ -499,6 +506,45 @@ async function gestao(acao, b) {
   falha(400, 'Ação inválida.')
 }
 
+// E-mails de exemplo (painel → Apadrinhamento): um de cada tipo, com dados de
+// exemplo e o recibo em PDF, para o admin conferir sem pagar nada.
+async function emailsTeste(req, b) {
+  if (!(await usuarioAdmin(req))) falha(401, 'Entre no painel como administrador.')
+  const para = txt(b.para, 160)
+  if (!/^\S+@\S+\.\S+$/.test(para)) falha(400, 'Informe um e-mail válido.')
+  if (!process.env.RESEND_API_KEY) falha(503, 'Falta a variável RESEND_API_KEY na Vercel.')
+  const agora = new Date().toISOString()
+  const base = { email: para, token: 'exemplo', campanha: 2027, parcelasTotal: 11, proximaCobranca: '2027-02-10', criadoEm: agora }
+  const pag = (id, valor, metodo, parcela) => [{ id, status: 'aprovado', valor, data: agora, metodo, parcela }]
+  const pad = { ...base, id: 'pad-exemplo', tipo: 'mensal', perfil: 'padrinho', nome: 'Maria Oliveira', alunoNome: 'Ana Clara', valor: 30, metodo: 'pix', parcelasPagas: 1, status: 'ativa', pagamentos: pag('EXEMPLO-1', 30, 'pix', 1) }
+  const pad2 = { ...pad, parcelasPagas: 2, pagamentos: pag('EXEMPLO-2', 30, 'pix', 2) }
+  const pad11 = { ...pad, parcelasPagas: 11, status: 'concluida', pagamentos: pag('EXEMPLO-11', 30, 'pix', 11) }
+  const par = { ...base, id: 'par-exemplo', tipo: 'mensal', perfil: 'parceiro', nome: 'Carlos Almeida', empresa: 'Comercial Exemplo Ltda', documento: '11222333000181', cnpj: '11222333000181', valor: 50, metodo: 'boleto', parcelasPagas: 1, status: 'ativa', pagamentos: pag('EXEMPLO-P1', 50, 'boleto', 1) }
+  const avu = { ...base, id: 'doa-exemplo', tipo: 'avulsa', nome: 'Maria Oliveira', valor: 10, status: 'aprovada', pagamento: { id: 'EXEMPLO-A', valor: 10, metodo: 'pix', atualizadoEm: agora }, pagoEm: agora }
+  const lista = [
+    ['Doação única: agradecimento', avu, emails.agradecimento, true],
+    ['Padrinho: boas-vindas', pad, emails.boasVindas, true],
+    ['Padrinho: lembrete do vencimento', pad, emails.lembrete],
+    ['Padrinho: vence hoje', pad, emails.venceHoje],
+    ['Padrinho: parcela em aberto', pad, emails.recusado],
+    ['Padrinho: parcela recebida', pad2, emails.recebidoParcela, true],
+    ['Padrinho: apadrinhamento completo', pad11, emails.concluida, true],
+    ['Padrinho: cancelamento', pad, emails.cancelada],
+    ['Parceiro: boas-vindas', par, emails.boasVindas, true],
+  ]
+  const aviso = '⚠️ E-MAIL DE EXEMPLO, enviado pelo painel da APHAM para conferência. Nomes, valores, links e recibo são fictícios.\n\n'
+  const falhas = []
+  for (const [titulo, d, modelo, comRecibo] of lista) {
+    const m = modelo(d)
+    const email = { assunto: `[EXEMPLO] ${m.assunto}`, texto: aviso + m.texto }
+    const ok = comRecibo ? await enviarComRecibo({ id: d.id, data: d }, null, email) : await enviarEmail({ para, assunto: email.assunto, texto: email.texto })
+    if (!ok) falhas.push(titulo)
+    await new Promise((res) => setTimeout(res, 650)) // o Resend aceita ~2 envios por segundo
+  }
+  if (falhas.length === lista.length) falha(502, 'Nenhum e-mail saiu. Confira no Resend (Logs) e as variáveis RESEND_API_KEY e NOTIFY_FROM na Vercel.')
+  return { enviados: lista.length - falhas.length, total: lista.length, falhas }
+}
+
 // Recibo em PDF (base64) de um pagamento aprovado.
 async function recibo(row, pagamentoId) {
   const r = await reciboDoPagamento(row, pagamentoId ? txt(pagamentoId, 80) : null)
@@ -548,6 +594,7 @@ export default async function handler(req, res) {
     else if (acao === 'mensal') r = await adesao(req, b)
     else if (['status', 'minha', 'recibo', 'pagarParcela', 'pagarPix', 'trocarCartao', 'alterarValor', 'cancelar'].includes(acao)) r = await gestao(acao, b)
     else if (['admin-cancelar', 'admin-sincronizar', 'admin-recibo'].includes(acao)) r = await admin(req, acao, b)
+    else if (acao === 'admin-emails-teste') r = await emailsTeste(req, b)
     else falha(400, 'Ação inválida.')
     return res.status(200).json({ ok: true, ...r })
   } catch (e) {

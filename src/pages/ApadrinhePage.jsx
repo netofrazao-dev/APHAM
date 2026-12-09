@@ -6,6 +6,7 @@ import Footer from '../components/Footer'
 import BackToTop from '../components/BackToTop'
 import Reveal from '../components/Reveal'
 import AdesaoPadrinho from '../components/doacao/AdesaoPadrinho'
+import AvisoTeste from '../components/doacao/AvisoTeste'
 import AvatarAluno from '../components/doacao/AvatarAluno'
 import ContagemRegressiva from '../components/doacao/ContagemRegressiva'
 import PixDireto from '../components/doacao/PixDireto'
@@ -40,7 +41,7 @@ function Titulo({ children, claro = false }) {
 }
 
 export default function ApadrinhePage() {
-  const { settings } = useStore()
+  const { settings, isAdmin } = useStore()
   const pausadas = settings?.doacoesPausadas === true
   const [dados, setDados] = useState(null)
   const [alunos, setAlunos] = useState(null)
@@ -61,7 +62,9 @@ export default function ApadrinhePage() {
   const alvo = Date.parse(`${inicio}T00:00:00-03:00`)
   const [aberta, setAberta] = useState(() => Date.now() >= alvo)
   useEffect(() => setAberta(Date.now() >= alvo), [alvo])
-  const adesaoLiberada = online && aberta
+  // Modo de teste: antes da data, o admin logado já consegue aderir (o servidor confere).
+  const teste = online && !aberta && isAdmin
+  const adesaoLiberada = online && (aberta || teste)
   const valor = dados?.campanha?.valor || 30
   const total = valor * 11
   const apadrinhados = new Set(dados?.apadrinhados || [])
@@ -116,6 +119,8 @@ export default function ApadrinhePage() {
           </Reveal>
         </div>
       </header>
+
+      {teste && <AvisoTeste inicio={inicio} />}
 
       <main>
         {/* Por que apadrinhar? */}
@@ -338,6 +343,7 @@ export default function ApadrinhePage() {
         <AdesaoPadrinho
           aluno={escolhido}
           campanha={dados?.campanha}
+          teste={teste}
           onFechar={() => {
             setEscolhido(null)
             recarregar()

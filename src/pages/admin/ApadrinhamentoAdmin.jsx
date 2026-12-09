@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift, Handshake, Download, FileText } from 'lucide-react'
+import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift, Handshake, Download, FileText, Mail, FlaskConical } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { supabase, isSupabaseEnabled } from '../../lib/supabaseClient'
 import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO, NOME_METODO, baixarRecibo } from '../../lib/doacao'
@@ -53,6 +53,24 @@ export default function ApadrinhamentoAdmin() {
   const [meta, setMeta] = useState(String(settings.metaPadrinhos || 120))
   const [metaPar, setMetaPar] = useState(String(settings.metaParceiros || 30))
   const [aba, setAba] = useState('padrinhos') // padrinhos | parceiros
+  // E-mails de exemplo: um de cada tipo, para conferir sem pagar.
+  const [paraTeste, setParaTeste] = useState('')
+  const [testeEmail, setTesteEmail] = useState(null) // { enviando } | { ok, texto }
+  useEffect(() => {
+    supabase?.auth.getSession().then(({ data }) => setParaTeste((v) => v || data?.session?.user?.email || ''))
+  }, [])
+  const enviarExemplos = async () => {
+    setTesteEmail({ enviando: true })
+    try {
+      const r = await acaoDoacaoAdmin('admin-emails-teste', { para: paraTeste })
+      setTesteEmail({
+        ok: true,
+        texto: `${r.enviados} de ${r.total} e-mails enviados para ${paraTeste}.${r.falhas?.length ? ` Não saíram: ${r.falhas.join(', ')}.` : ''} Confira a caixa de entrada (e o spam).`,
+      })
+    } catch (e) {
+      setTesteEmail({ ok: false, texto: e.message })
+    }
+  }
   // Logos das empresas Parceiras do Projeto (aparecem no rodapé do site).
   const empresas = useRascunho({ lista: settings.apoiadoresCampanha || [] }, ({ lista }) => updateSettings({ apoiadoresCampanha: lista.filter((e) => e.nome?.trim()) }))
 
@@ -70,8 +88,10 @@ export default function ApadrinhamentoAdmin() {
     carregar()
   }, [carregar])
 
-  // Tentativas recusadas no cadastro (cartão não aceito) não contam.
-  const mensais = useMemo(() => (lista || []).filter((d) => d.tipo === 'mensal' && d.status !== 'recusada'), [lista])
+  // Tentativas recusadas no cadastro (cartão não aceito) não contam. As adesões
+  // de teste do admin (antes da data) aparecem na lista, mas não nas métricas.
+  const mensaisTodos = useMemo(() => (lista || []).filter((d) => d.tipo === 'mensal' && d.status !== 'recusada'), [lista])
+  const mensais = mensaisTodos.filter((d) => !d.teste)
   const padrinhos = mensais.filter((d) => d.perfil !== 'parceiro')
   const parceiros = mensais.filter((d) => d.perfil === 'parceiro')
   const ATIVOS = ['ativa', 'atrasada', 'concluida']
@@ -95,7 +115,7 @@ export default function ApadrinhamentoAdmin() {
   const metaN = Number(settings.metaPadrinhos) || 120
   const pct = Math.min(100, Math.round((ativos.length / metaN) * 100))
 
-  const daAba = aba === 'parceiros' ? parceiros : padrinhos
+  const daAba = mensaisTodos.filter((d) => (aba === 'parceiros') === (d.perfil === 'parceiro'))
   const visiveis = daAba.filter((d) => filtro === 'todos' || (filtro === 'ativos' ? ['ativa', 'atrasada', 'concluida'].includes(d.status) : d.status === filtro))
 
   const acao = async (nome, d, confirmar) => {
@@ -182,6 +202,35 @@ export default function ApadrinhamentoAdmin() {
             <span className="block text-xs text-navy-500">Esconde o botão “Doe”, trava adesões e doações únicas pelo site. A chave Pix continua aparecendo.</span>
           </span>
         </label>
+      </Card>
+
+      {/* Testes: e-mails de exemplo e adesão antes da data. */}
+      <Card className="mb-4">
+        <h2 className="flex items-center gap-2 font-display font-bold text-navy-900">
+          <Mail className="h-5 w-5 text-cyan-600" />
+          Testar os e-mails e as adesões
+        </h2>
+        <p className="mt-1 text-sm text-navy-600">
+          Manda um exemplo de cada e-mail que o doador recebe (agradecimento, boas-vindas, lembretes, parcela recebida, cancelamento e parceiro), com o recibo em PDF,
+          para o e-mail abaixo. Nada é cobrado.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <input type="email" value={paraTeste} onChange={(e) => setParaTeste(e.target.value)} placeholder="seu@email.com" className={`${inputCls} w-72 max-w-full`} />
+          <button type="button" onClick={enviarExemplos} disabled={testeEmail?.enviando || !paraTeste} className="btn-primary disabled:opacity-60">
+            {testeEmail?.enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+            {testeEmail?.enviando ? 'Enviando (uns 10 s)…' : 'Enviar e-mails de exemplo'}
+          </button>
+        </div>
+        {testeEmail?.texto && <p className={`mt-2 text-sm font-semibold ${testeEmail.ok ? 'text-emerald-700' : 'text-red-600'}`}>{testeEmail.texto}</p>}
+        <p className="mt-4 flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <FlaskConical className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            <strong>Adesão de teste antes da data:</strong> logado neste painel, abra{' '}
+            <Link to="/apadrinhe" className="font-semibold underline">/apadrinhe</Link> ou{' '}
+            <Link to="/parceiros" className="font-semibold underline">/parceiros</Link>: só você consegue aderir. O pagamento é real; a adesão aparece aqui com a etiqueta
+            TESTE (fora das métricas e do contador do site). Depois, cancele-a e, se quiser, devolva o valor no Mercado Pago.
+          </span>
+        </p>
       </Card>
 
       {erro && <Card className="mb-4 border-amber-200 bg-amber-50 text-sm font-semibold text-amber-800">{erro}</Card>}
@@ -277,6 +326,7 @@ export default function ApadrinhamentoAdmin() {
                 <div className="min-w-0 flex-1">
                   <p className="flex flex-wrap items-center gap-2 font-semibold text-navy-900">
                     {d.perfil === 'parceiro' ? `🏢 ${d.empresa}` : d.nome} <Badge status={d.status} />
+                    {d.teste && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase text-amber-800">teste</span>}
                     <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-500">{NOME_METODO[d.metodo] || d.metodo}</span>
                   </p>
                   {d.alunoNome && <p className="mt-0.5 text-sm font-semibold text-amber-700">💛 Aluno atleta: {d.alunoNome}</p>}

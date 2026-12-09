@@ -397,7 +397,7 @@ export async function enviarComRecibo(row, pagamentoId, email) {
 const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || 'Olá'
 const assinaturaEmail = '\n\n"Nós Acreditamos... Com Fé, Esperança & Amor!"\nAPHAM — Associação de Praticantes de Handebol do Marajó\nBreves — Marajó — PA · www.handebolmarajo.org'
 const doAluno = (d) => (d.alunoNome ? `do(a) aluno(a) atleta ${d.alunoNome}` : 'de um aluno atleta')
-const comoPagar = (d) => (d.metodo === 'boleto' ? 'gere o boleto' : 'pague com Pix')
+const comoPagar = (d) => (d.metodo === 'boleto' ? 'gerar o boleto' : 'pagar com Pix')
 // "do seu apadrinhamento" (padrinho) ou "da sua parceria" (empresa parceira).
 const doSeu = (d) => (ehParceiro(d) ? 'da sua parceria' : 'do seu apadrinhamento')
 const Seu = (d) => (ehParceiro(d) ? 'Sua parceria' : 'Seu apadrinhamento')
@@ -448,7 +448,7 @@ export const emails = {
           assunto: 'Sua contribuição para a APHAM está em aberto',
           texto:
             `${primeiroNome(d.nome)}, a parcela ${Number(d.parcelasPagas) + 1} de ${d.parcelasTotal} ${doSeu(d)} (${brl(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) ainda não foi paga.\n\n` +
-            `Se puder, ${comoPagar(d)} por este link: ${linkGestao(d)}\n\nObrigado por apoiar os nossos alunos atletas! 💛` +
+            `Se puder, use este link para ${comoPagar(d)}: ${linkGestao(d)}\n\nObrigado por apoiar os nossos alunos atletas! 💛` +
             assinaturaEmail,
         }
       : {
