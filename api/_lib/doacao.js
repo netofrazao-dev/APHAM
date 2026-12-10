@@ -341,6 +341,11 @@ export const resumoPadrinho = (d) =>
 // Para mandar e-mail aos doadores, o domínio do remetente (NOTIFY_FROM) precisa
 // estar verificado no Resend. Sem isso, o envio falha (fica no log) e o admin usa
 // os botões de WhatsApp do painel.
+// Último erro do Resend (o painel mostra o motivo no botão "e-mails de exemplo").
+let ultimoErro = null
+export const ultimoErroEmail = () => ultimoErro
+export const remetenteEmail = () => process.env.NOTIFY_FROM || 'APHAM <onboarding@resend.dev>'
+
 export async function enviarEmail({ para, assunto, texto, anexos }) {
   const key = process.env.RESEND_API_KEY
   if (!key || !para) return false
@@ -349,7 +354,7 @@ export async function enviarEmail({ para, assunto, texto, anexos }) {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        from: process.env.NOTIFY_FROM || 'APHAM <onboarding@resend.dev>',
+        from: remetenteEmail(),
         to: para,
         subject: assunto,
         text: texto,
@@ -357,9 +362,18 @@ export async function enviarEmail({ para, assunto, texto, anexos }) {
       }),
       signal: AbortSignal.timeout(anexos?.length ? 15000 : 8000),
     })
-    if (!r.ok) console.error('email', r.status, (await r.text()).slice(0, 200))
+    if (!r.ok) {
+      const corpo = (await r.text()).slice(0, 300)
+      let msg = corpo
+      try {
+        msg = JSON.parse(corpo).message || corpo
+      } catch {}
+      ultimoErro = { status: r.status, msg: String(msg).slice(0, 200) }
+      console.error('email', r.status, corpo)
+    }
     return r.ok
   } catch (e) {
+    ultimoErro = { status: 0, msg: String(e.message || e).slice(0, 200) }
     console.error('email', String(e))
     return false
   }

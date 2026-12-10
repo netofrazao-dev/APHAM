@@ -27,7 +27,7 @@ const KIT = [
   ['👟', '1 tênis', 'adequado à prática esportiva'],
   ['🧦', '2 pares de meias', 'soquete'],
   ['🎒', '1 mochila', 'personalizada do Projeto'],
-  ['📚', '2 cadernos', 'de 12 matérias'],
+  ['📓📒', '2 cadernos', 'de 12 matérias'], // dois cadernos (o 📚 mostrava 3 livros)
 ]
 const PASSOS = [
   ['Clique', 'em “Apadrinhar um kit”, aqui no site da APHAM.'],
@@ -179,7 +179,14 @@ export default function ApadrinhePage() {
               {KIT.map(([e, t, d], i) => (
                 <Reveal key={t} delay={0.05 * i}>
                   <div className="h-full rounded-2xl bg-white p-6 text-center shadow-soft ring-1 ring-navy-100">
-                    <div className="text-5xl">{e}</div>
+                    <div className="flex justify-center whitespace-nowrap text-5xl">
+                      {/* Mais de um emoji (os 2 cadernos): lado a lado, um pouco sobrepostos. */}
+                      {Array.from(e).map((c, j) => (
+                        <span key={j} className={j ? '-ml-4' : ''}>
+                          {c}
+                        </span>
+                      ))}
+                    </div>
                     <p className="mt-3 font-display text-lg font-bold text-navy-900">{t}</p>
                     <p className="mt-1 text-sm text-ink/60">{d}</p>
                   </div>

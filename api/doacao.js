@@ -40,6 +40,8 @@ import {
   resumoPadrinho,
   enviarEmail,
   enviarComRecibo,
+  ultimoErroEmail,
+  remetenteEmail,
   avisarApham,
   emails,
   linkGestao,
@@ -527,8 +529,24 @@ async function emailsTeste(req, b) {
     if (!ok) falhas.push(titulo)
     await new Promise((res) => setTimeout(res, 650)) // o Resend aceita ~2 envios por segundo
   }
-  if (falhas.length === lista.length) falha(502, 'Nenhum e-mail saiu. Confira no Resend (Logs) e as variáveis RESEND_API_KEY e NOTIFY_FROM na Vercel.')
+  if (falhas.length === lista.length) falha(502, `Nenhum e-mail saiu. ${motivoEmail()}`)
   return { enviados: lista.length - falhas.length, total: lista.length, falhas }
+}
+
+// Por que o Resend recusou: explicação em português + remetente em uso + resposta original.
+function motivoEmail() {
+  const e = ultimoErroEmail() || { status: 0, msg: 'sem resposta' }
+  const de = remetenteEmail()
+  const m = e.msg.toLowerCase()
+  let dica
+  if (/onboarding@resend\.dev/i.test(de) || /testing emails|own email/.test(m))
+    dica = 'O remetente ainda é o de teste do Resend, que só entrega para o dono da conta. Na Vercel, a variável NOTIFY_FROM deve ser APHAM <doacoes@handebolmarajo.org>; depois de salvar, faça Redeploy.'
+  else if (e.status === 401 || (e.status === 403 && /api key|unauthori/.test(m))) dica = 'A chave RESEND_API_KEY da Vercel não vale mais (foi apagada ou trocada no Resend). Crie outra no Resend, troque na Vercel e faça Redeploy.'
+  else if (/not verified|domain/.test(m)) dica = 'O domínio do remetente não está verificado no Resend (Domains). Ele precisa estar "Verified".'
+  else if (e.status === 422 || /from/.test(m)) dica = 'O NOTIFY_FROM da Vercel está em formato inválido. Use exatamente: APHAM <doacoes@handebolmarajo.org>'
+  else if (e.status === 429) dica = 'O Resend recusou por excesso de envios. Espere 1 minuto e tente de novo.'
+  else dica = 'Confira os Logs no Resend.'
+  return `${dica} Remetente usado: ${de}. Resposta do Resend: ${e.status || '—'} ${e.msg}`
 }
 
 // Recibo em PDF (base64) de um pagamento aprovado.
