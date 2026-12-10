@@ -11,7 +11,7 @@ import { formatBRL } from '../store/format'
 import { site } from '../data/content'
 
 // /doe/minha-doacao?id=...&t=... — o padrinho acompanha o apadrinhamento
-// (aluno, parcelas pagas, próximo vencimento) e paga a parcela do mês por Pix
+// (parcelas pagas, próximo vencimento) e paga a parcela do mês por Pix
 // ou boleto, sem senha. O link chega por e-mail.
 export default function MinhaDoacaoPage() {
   const [params] = useSearchParams()
@@ -93,7 +93,7 @@ export default function MinhaDoacaoPage() {
 
   return (
     <PageShell
-      eyebrow={parceiro ? 'Parceiros do Projeto' : 'Apadrinhe um Aluno Atleta'}
+      eyebrow={parceiro ? 'Parceiros do Projeto' : 'Apadrinhe o Kit do Aluno Atleta'}
       titulo={parceiro ? 'Minha parceria' : mensal ? 'Meu apadrinhamento' : 'Minha doação'}
       descricao="Acompanhe a sua contribuição para a APHAM."
     >
@@ -121,7 +121,7 @@ export default function MinhaDoacaoPage() {
                     <p className="text-sm text-navy-600">Olá, {String(d.nome).split(' ')[0]}! 💛</p>
                     {mensal ? (
                       <p className="mt-1 font-display text-2xl font-extrabold text-navy-900">
-                        {parceiro ? `🤝 ${d.empresa || 'Parceria'}` : d.alunoNome ? `Padrinho(a) de ${d.alunoNome}` : 'Apadrinhamento'}
+                        {parceiro ? `🤝 ${d.empresa || 'Parceria'}` : '🎒 Kit do Aluno Atleta'}
                       </p>
                     ) : (
                       <p className="mt-1 font-display text-3xl font-extrabold text-navy-900">{formatBRL(d.valor)}</p>
@@ -260,7 +260,7 @@ export default function MinhaDoacaoPage() {
                   <p className="mt-2 text-sm text-ink/70">
                     {parceiro
                       ? 'As próximas parcelas não serão cobradas.'
-                      : `As próximas parcelas não serão cobradas e ${d.alunoNome || 'o aluno'} volta para a lista, à espera de um novo padrinho.`}
+                      : 'As próximas parcelas não serão cobradas.'}
                   </p>
                   <label className="mt-4 block text-sm font-semibold text-navy-800">
                     Quer contar o motivo? <span className="font-normal text-navy-400">(opcional)</span>
@@ -325,7 +325,7 @@ export default function MinhaDoacaoPage() {
                   <Heart className="mx-auto h-8 w-8 text-amber-300" />
                   <p className="mt-3 font-semibold">{parceiro ? 'Quer voltar a ser parceiro?' : 'Quer voltar a apadrinhar?'}</p>
                   <Link to={parceiro ? '/parceiros' : '/apadrinhe'} className="btn-accent mt-4">
-                    {parceiro ? 'Ver o programa Parceiros do Projeto' : 'Ver os alunos atletas'}
+                    {parceiro ? 'Ver o programa Parceiros do Projeto' : 'Ver a campanha'}
                   </Link>
                 </div>
               )}

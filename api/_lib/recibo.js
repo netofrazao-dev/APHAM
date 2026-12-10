@@ -118,7 +118,7 @@ export function dadosRecibo(row, pagamentoId) {
   const referencia =
     d.tipo === 'avulsa'
       ? 'Doação única'
-      : `${parceiro ? 'Parceiros do Projeto' : 'Apadrinhe um Aluno Atleta'}${d.campanha ? ` ${d.campanha}` : ''} – ${
+      : `${parceiro ? 'Parceiros do Projeto' : 'Apadrinhe o Kit do Aluno Atleta'}${d.campanha ? ` ${d.campanha}` : ''} – ${
           typeof pag.parcela === 'string' ? `parcelas ${pag.parcela} (valor total)` : pag.parcela ? `parcela ${pag.parcela} de ${d.parcelasTotal}` : 'contribuição mensal'
         }`
   const finalidade =
@@ -126,7 +126,7 @@ export function dadosRecibo(row, pagamentoId) {
       ? 'às atividades esportivas, educacionais e sociais da APHAM'
       : parceiro
         ? 'ao programa “Parceiros do Projeto” (merenda dos alunos atletas e materiais esportivos)'
-        : `à campanha “Apadrinhe um Aluno Atleta” (Kit do Aluno Atleta${d.alunoNome ? ` de ${d.alunoNome}` : ''})`
+        : 'à campanha “Apadrinhe o Kit do Aluno Atleta”'
   const ano = new Date(pag.data || Date.now()).getFullYear()
   const numero = `${ano}-${crypto.createHash('sha256').update(`${row.id}:${pag.id}`).digest('hex').slice(0, 8).toUpperCase()}`
   return {

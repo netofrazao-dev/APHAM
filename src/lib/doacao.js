@@ -1,5 +1,5 @@
 
-// ----- Doações online (Apadrinhe um aluno-atleta / doação avulsa) -----
+// ----- Doações online (Apadrinhe o Kit do Aluno Atleta / parceiros / doação avulsa) -----
 // Fala com /api/doacao. O admin manda o login do Supabase nas ações dele.
 async function chamarDoacao(corpo, token) {
   let r
@@ -27,7 +27,7 @@ export async function contadorPadrinhos() {
   try {
     const r = await fetch('/api/doacao')
     const j = await r.json()
-    return j.ok ? { padrinhos: j.padrinhos || 0, meta: j.meta || 120, configurado: j.configurado !== false } : null
+    return j.ok ? { padrinhos: j.padrinhos || 0, meta: j.meta || 150, configurado: j.configurado !== false } : null
   } catch {
     return null
   }
@@ -54,23 +54,7 @@ export const NOME_METODO = {
   cartao: 'Cartão de crédito (mensal)',
 }
 
-// Alunos atletas da campanha (tabela pública alunos_atletas). Sem Supabase: lista vazia.
-export async function carregarAlunos() {
-  try {
-    const { supabase } = await import('./supabaseClient')
-    if (!supabase) return []
-    const { data, error } = await supabase.from('alunos_atletas').select('id,data')
-    if (error) return []
-    return (data || [])
-      .map((r) => ({ id: r.id, ...r.data }))
-      .filter((a) => a.ativo !== false)
-      .sort((a, b) => (Number(a.ordem) || 999) - (Number(b.ordem) || 999) || String(a.nome).localeCompare(String(b.nome)))
-  } catch {
-    return []
-  }
-}
-
-// Dados públicos da campanha (contador, alunos já apadrinhados, ano, valor, parcelas).
+// Dados públicos da campanha (contadores, metas, ano, valor, parcelas).
 export async function dadosCampanha() {
   try {
     const r = await fetch('/api/doacao')
@@ -79,8 +63,7 @@ export async function dadosCampanha() {
     return {
       configurado: j.configurado !== false,
       padrinhos: j.padrinhos || 0,
-      meta: j.meta || 120,
-      apadrinhados: j.apadrinhados || [],
+      meta: j.meta || 150,
       parceiros: j.parceiros || 0,
       metaParceiros: j.metaParceiros || 30,
       campanha: j.campanha || null,

@@ -14,8 +14,8 @@ import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, emails, hojeBel
 //  Pix ou boleto mensal (campanha; o site controla os vencimentos de jan a nov):
 //   - lembrete 3 dias antes e no dia do vencimento, com o link do Pix/boleto;
 //   - vencido: marca "em atraso" e manda até 3 avisos, a cada 3 dias;
-//   - adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias (o aluno
-//     volta para a lista). Vale também para cartão parcelado nunca aprovado.
+//   - adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias.
+//     Vale também para cartão parcelado nunca aprovado.
 //
 //  Desliga os e-mails em Admin → Apadrinhamento. Com a variável CRON_SECRET na
 //  Vercel, só a própria Vercel consegue chamar.
@@ -74,7 +74,7 @@ async function rotinaCartao(row, ctx) {
   if (mudou) await atualizar(row, { lembretes })
 }
 
-// Adesão que nunca pagou a 1ª parcela: libera o aluno depois de 7 dias.
+// Adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias.
 async function abandonada(row, ctx) {
   const d = row.data
   const pagou = (d.pagamentos || []).some((p) => p.status === 'aprovado')

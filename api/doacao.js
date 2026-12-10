@@ -31,12 +31,10 @@ import {
   hashIp,
   tentativasRecentes,
   lerDoacao,
-  lerAluno,
   criarDoacao,
   atualizar,
   publicoDoacao,
   podePagarParcela,
-  seguraAluno,
   patchAssinatura,
   aplicarOrder,
   resumoPadrinho,
@@ -51,15 +49,14 @@ import { reciboDoPagamento } from './_lib/recibo.js'
 // ============================================================================
 //  /api/doacao — doações online da APHAM pelo Mercado Pago.
 //
-//  GET → dados públicos da campanha: { padrinhos, meta, apadrinhados: [ids dos
-//        alunos já apadrinhados], campanha: { ano, valor, parcelas } } (sem
-//        nenhum dado pessoal).
+//  GET → dados públicos da campanha: { padrinhos, meta, campanha: { ano, valor,
+//        parcelas } } (sem nenhum dado pessoal).
 //  POST { acao, ... }:
-//    mensal        adesão à campanha "Apadrinhe um Aluno Atleta": aluno escolhido
+//    mensal        adesão à campanha "Apadrinhe o Kit do Aluno Atleta" (um kit)
 //                  + metodo "pix" | "boleto" (já devolve o 1º Pix/boleto) |
 //                  "cartao_parcelado" (total em até 10x, dados do Payment Brick).
 //                  Com perfil "parceiro": empresa Parceira do Projeto (empresa,
-//                  CNPJ e valor mensal escolhido; sem aluno).
+//                  CNPJ e valor mensal escolhido).
 //    avulsa        doação única (Pix ou cartão), qualquer valor
 //    status        situação do Pix/boleto/pagamento em aberto
 //    minha         o doador vê a própria doação (id + token do link)
@@ -79,7 +76,7 @@ import { reciboDoPagamento } from './_lib/recibo.js'
 const txt = (v, max = 120) => String(v ?? '').trim().slice(0, max)
 const dig = (v) => String(v ?? '').replace(/\D/g, '')
 const reais = (v) => Number(v).toFixed(2)
-const RAZAO_MENSAL = 'Apadrinhe um Aluno Atleta — APHAM'
+const RAZAO_MENSAL = 'Apadrinhe o Kit do Aluno Atleta — APHAM'
 const RAZAO_PARCEIRO = 'Parceiros do Projeto — APHAM'
 const razao = (d) => (ehParceiro(d) ? RAZAO_PARCEIRO : RAZAO_MENSAL)
 const programa = (d) => (ehParceiro(d) ? 'parceria' : 'apadrinhamento')
@@ -160,7 +157,7 @@ async function exigirLiberado({ adesao = false, req = null } = {}) {
 }
 
 async function dadosPublicos() {
-  const todas = (await sb('doacoes_online?select=tipo:data->>tipo,perfil:data->>perfil,status:data->>status,alunoId:data->>alunoId,criadoEm:data->>criadoEm,teste:data->>teste')) || []
+  const todas = (await sb('doacoes_online?select=tipo:data->>tipo,perfil:data->>perfil,status:data->>status,teste:data->>teste')) || []
   const rows = todas.filter((r) => r.teste !== 'true') // adesões de teste do admin não contam
   const s = await settings()
   const c = campanha(s)
@@ -168,20 +165,10 @@ async function dadosPublicos() {
     padrinhos: rows.filter((r) => r.tipo === 'mensal' && r.perfil !== 'parceiro' && PADRINHO_ATIVO.includes(r.status)).length,
     parceiros: rows.filter((r) => r.tipo === 'mensal' && r.perfil === 'parceiro' && PADRINHO_ATIVO.includes(r.status)).length,
     metaParceiros: Number(s.metaParceiros) || 30,
-    apadrinhados: [...new Set(rows.filter((r) => seguraAluno(r)).map((r) => r.alunoId))],
-    meta: Number(s.metaPadrinhos) || 120,
+    meta: Number(s.metaPadrinhos) || 150,
     pausadas: s.doacoesPausadas === true,
     campanha: { ano: c.ano, valor: c.valor, dia: c.dia, parcelas: vencimentosRestantes(c).length, inicio: c.inicio, aberta: c.aberta },
   }
-}
-
-// O aluno escolhido existe, está na lista e ninguém o apadrinhou ainda?
-async function conferirAluno(alunoId, proprioId) {
-  const aluno = await lerAluno(txt(alunoId, 80))
-  if (!aluno || aluno.ativo === false) falha(400, 'Escolha um aluno atleta da lista.')
-  const rows = (await sb(`doacoes_online?select=id,data&data->>alunoId=eq.${encodeURIComponent(aluno.id)}`)) || []
-  if (rows.some((r) => r.id !== proprioId && seguraAluno(r.data))) falha(409, `${aluno.nome} acabou de ganhar um padrinho! Escolha outro aluno atleta da lista.`)
-  return aluno
 }
 
 // Erro do Mercado Pago → mensagem para o doador (o detalhe técnico vai para o log).
@@ -290,7 +277,7 @@ async function adesao(req, b) {
   if (!vencimentos.length) falha(400, `As adesões da campanha ${c.ano} estão encerradas. Obrigado pelo interesse!`)
   const id = novoId(parceiro ? 'parceiro' : 'mensal', b.chave)
 
-  // Padrinho: aluno escolhido e valor fixo. Parceiro: empresa, CNPJ e valor da empresa.
+  // Padrinho: um kit, valor fixo. Parceiro: empresa, CNPJ e valor da empresa.
   let quem
   if (parceiro) {
     const empresa = txt(b.empresa, 120).replace(/\s+/g, ' ')
@@ -301,8 +288,7 @@ async function adesao(req, b) {
     if (!(valor >= LIMITES.parceiro.min && valor <= LIMITES.parceiro.max)) falha(400, `O valor mensal deve ser de pelo menos ${brl(LIMITES.parceiro.min)}.`)
     quem = { perfil: 'parceiro', empresa, cnpj, valor }
   } else {
-    const aluno = await conferirAluno(b.alunoId, id)
-    quem = { perfil: 'padrinho', alunoId: aluno.id, alunoNome: aluno.nome, valor: c.valor }
+    quem = { perfil: 'padrinho', valor: c.valor }
   }
   const pagador = metodo === 'boleto' ? validarPagador(b, quem.cnpj) : undefined
   if (metodo === 'cartao_parcelado' && !b.formData?.token) falha(400, 'Preencha os dados do cartão.')
@@ -328,7 +314,7 @@ async function adesao(req, b) {
     ...(teste ? { teste: true } : {}),
     criadoEm: new Date().toISOString(),
   })
-  const base = { id: row.id, token: row.data.token, alunoNome: row.data.alunoNome || null, empresa: row.data.empresa || null, parcelas: row.data.parcelasTotal, valor: row.data.valor }
+  const base = { id: row.id, token: row.data.token, empresa: row.data.empresa || null, parcelas: row.data.parcelasTotal, valor: row.data.valor }
 
   // ---- Pix ou boleto mensal: já devolve a 1ª parcela.
   if (metodo === 'pix' || metodo === 'boleto') {
@@ -391,7 +377,7 @@ async function adesao(req, b) {
   ;({ row } = await atualizar(row, patchAssinatura(row, a)))
   const d = row.data
   await enviarEmail({ para: d.email, ...emails.boasVindas(d) })
-  await avisarApham(`Novo padrinho: ${d.nome} → ${d.alunoNome}`, resumoPadrinho(d))
+  await avisarApham(`Novo padrinho: ${d.nome}`, resumoPadrinho(d))
   return { ...base, status: d.status, link: linkGestao(d) }
 }
 
@@ -498,8 +484,8 @@ async function gestao(acao, b) {
         `${d.empresa} (responsável: ${d.nome}) cancelou a parceria (${d.parcelasPagas || 0} de ${d.parcelasTotal || '?'} parcelas pagas).${b.motivo ? `\nMotivo: ${txt(b.motivo, 300)}` : ''}\nWhatsApp: ${d.telefone}`
       )
     else await avisarApham(
-      `Padrinho cancelou: ${d.nome} (${d.alunoNome || 'aluno'})`,
-      `${d.nome} cancelou o apadrinhamento de ${d.alunoNome || 'um aluno atleta'} (${d.parcelasPagas || 0} de ${d.parcelasTotal || '?'} parcelas pagas).${b.motivo ? `\nMotivo: ${txt(b.motivo, 300)}` : ''}\nWhatsApp: ${d.telefone}\nO aluno volta para a lista.`
+      `Padrinho cancelou: ${d.nome}`,
+      `${d.nome} cancelou o apadrinhamento do Kit do Aluno Atleta (${d.parcelasPagas || 0} de ${d.parcelasTotal || '?'} parcelas pagas).${b.motivo ? `\nMotivo: ${txt(b.motivo, 300)}` : ''}\nWhatsApp: ${d.telefone}`
     )
     return { doacao: publicoDoacao(row) }
   }
@@ -516,7 +502,7 @@ async function emailsTeste(req, b) {
   const agora = new Date().toISOString()
   const base = { email: para, token: 'exemplo', campanha: 2027, parcelasTotal: 11, proximaCobranca: '2027-02-10', criadoEm: agora }
   const pag = (id, valor, metodo, parcela) => [{ id, status: 'aprovado', valor, data: agora, metodo, parcela }]
-  const pad = { ...base, id: 'pad-exemplo', tipo: 'mensal', perfil: 'padrinho', nome: 'Maria Oliveira', alunoNome: 'Ana Clara', valor: 30, metodo: 'pix', parcelasPagas: 1, status: 'ativa', pagamentos: pag('EXEMPLO-1', 30, 'pix', 1) }
+  const pad = { ...base, id: 'pad-exemplo', tipo: 'mensal', perfil: 'padrinho', nome: 'Maria Oliveira', valor: 30, metodo: 'pix', parcelasPagas: 1, status: 'ativa', pagamentos: pag('EXEMPLO-1', 30, 'pix', 1) }
   const pad2 = { ...pad, parcelasPagas: 2, pagamentos: pag('EXEMPLO-2', 30, 'pix', 2) }
   const pad11 = { ...pad, parcelasPagas: 11, status: 'concluida', pagamentos: pag('EXEMPLO-11', 30, 'pix', 11) }
   const par = { ...base, id: 'par-exemplo', tipo: 'mensal', perfil: 'parceiro', nome: 'Carlos Almeida', empresa: 'Comercial Exemplo Ltda', documento: '11222333000181', cnpj: '11222333000181', valor: 50, metodo: 'boleto', parcelasPagas: 1, status: 'ativa', pagamentos: pag('EXEMPLO-P1', 50, 'boleto', 1) }
@@ -575,12 +561,12 @@ export default async function handler(req, res) {
     try {
       res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=120')
       const p = await dadosPublicos()
-      return res.status(200).json({ ok: true, configurado: mpOk() && !p.pausadas, padrinhos: p.padrinhos, apadrinhados: p.apadrinhados, meta: p.meta, parceiros: p.parceiros, metaParceiros: p.metaParceiros, campanha: p.campanha })
+      return res.status(200).json({ ok: true, configurado: mpOk() && !p.pausadas, padrinhos: p.padrinhos, meta: p.meta, parceiros: p.parceiros, metaParceiros: p.metaParceiros, campanha: p.campanha })
     } catch (e) {
       // Tabelas ainda não criadas (supabase/apadrinhamento.sql): a página mostra só o Pix direto.
       console.error('doacao publico', String(e))
       res.setHeader('Cache-Control', 'no-store')
-      return res.status(200).json({ ok: true, configurado: false, padrinhos: 0, apadrinhados: [], meta: 120, parceiros: 0, metaParceiros: 30 })
+      return res.status(200).json({ ok: true, configurado: false, padrinhos: 0, meta: 150, parceiros: 0, metaParceiros: 30 })
     }
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false, erro: 'Método não permitido' })

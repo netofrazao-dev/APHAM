@@ -15,9 +15,9 @@ import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
 
 // /doe — porta de entrada das doações (botão "Apoie o nosso projeto"):
-// campanha "Apadrinhe um Aluno Atleta!" com a contagem até o início das adesões e
+// campanha "Apadrinhe o Kit do Aluno Atleta!" com a contagem até o início das adesões e
 // dois caminhos: Padrinho ou Madrinha (pessoa física → /apadrinhe, com a lista de
-// alunos e toda a explicação) e Parceiros do Projeto (empresas → /parceiros).
+// meta e toda a explicação) e Parceiros do Projeto (empresas → /parceiros).
 // Abaixo, a doação única de qualquer valor e a chave Pix (sempre liberadas).
 
 const novaChave = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`)
@@ -156,7 +156,7 @@ export default function DoePage() {
             </p>
             {aberta && online && dados && (
               <p className="mt-6 inline-flex rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15">
-                💛 {dados.padrinhos} {dados.padrinhos === 1 ? 'aluno atleta já tem padrinho' : 'alunos atletas já têm padrinho'}
+                💛 {dados.padrinhos} {dados.padrinhos === 1 ? 'kit já tem padrinho' : 'kits já têm padrinho'}
               </p>
             )}
             {!aberta && (
@@ -185,7 +185,7 @@ export default function DoePage() {
               <span className="text-xs font-bold uppercase tracking-wide text-amber-700">Para você · pessoa física</span>
               <span className="mt-2 font-display text-2xl font-extrabold text-navy-900">💛 Padrinho ou Madrinha</span>
               <span className="mt-2 flex-1 text-ink/75">
-                Escolha um aluno atleta e garanta o Kit do Aluno Atleta dele (tênis, meias, mochila e cadernos) com <strong className="text-navy-900">{formatBRL(valor)} por mês</strong>.
+                Apadrinhe o Kit do Aluno Atleta (tênis, meias, mochila e cadernos) com <strong className="text-navy-900">{formatBRL(valor)} por mês</strong>.
               </span>
               <span className="mt-4 inline-flex items-center gap-1.5 font-semibold text-amber-700">
                 <Heart className="h-4 w-4" />

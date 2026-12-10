@@ -32,7 +32,7 @@ async function mp(caminho, { method = 'GET', body, idempotencia } = {}) {
 export const criarOrder = (body, chave) => mp('/v1/orders', { method: 'POST', body, idempotencia: chave || crypto.randomUUID() })
 export const lerOrder = (id) => mp(`/v1/orders/${encodeURIComponent(id)}`)
 
-// Assinaturas (doação mensal "Apadrinhe um aluno-atleta"): API de preapproval,
+// Assinaturas (doação mensal da campanha de apadrinhamento): API de preapproval,
 // sem plano, com o cartão tokenizado no site (Card Payment Brick).
 export const criarAssinatura = (body, chave) => mp('/preapproval', { method: 'POST', body, idempotencia: chave || crypto.randomUUID() })
 export const lerAssinatura = (id) => mp(`/preapproval/${encodeURIComponent(id)}`)

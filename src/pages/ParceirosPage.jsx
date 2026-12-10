@@ -18,7 +18,7 @@ import { useStore } from '../store/StoreContext'
 // apoiam o Projeto com doações recorrentes para a merenda e os materiais
 // esportivos. Valor mensal definido pela empresa (mínimo R$ 50), 11 doações de
 // janeiro a novembro, meta de 30 empresas. As logos aparecem no rodapé do site.
-// Diferente do padrinho (/doe): pessoa física, R$ 30 fixos, Kit de um aluno.
+// Diferente do padrinho (/apadrinhe): pessoa física, R$ 30 fixos, um Kit do Aluno Atleta.
 
 const AJUDA = [
   ['🍎', 'Alimentação (merenda)', 'Lanche para os alunos atletas que participam das atividades do Projeto no contraturno escolar.'],
@@ -120,7 +120,7 @@ export default function ParceirosPage() {
               <Heart className="mr-1.5 inline h-4 w-4 text-amber-500" />
               É pessoa física? Você pode{' '}
               <Link to="/apadrinhe" className="font-semibold text-cyan-700 hover:underline">
-                apadrinhar um aluno atleta
+                apadrinhar o Kit do Aluno Atleta
               </Link>{' '}
               com {formatBRL(dados?.campanha?.valor || 30)} por mês.
             </p>

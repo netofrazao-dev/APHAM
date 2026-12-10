@@ -120,7 +120,7 @@ export default function Doacao() {
           <Link to="/apadrinhe" className="mt-6 flex flex-col items-center gap-3 rounded-3xl bg-amber-50 p-5 text-center ring-1 ring-amber-200 transition-shadow hover:shadow-lift sm:flex-row sm:text-left">
             <span className="text-4xl">💛</span>
             <span className="flex-1">
-              <span className="block font-display text-lg font-extrabold text-navy-900">Apadrinhe um Aluno Atleta!</span>
+              <span className="block font-display text-lg font-extrabold text-navy-900">Apadrinhe o Kit do Aluno Atleta!</span>
               <span className="block text-sm text-ink/70">Com R$ 30,00 por mês você garante o Kit do Aluno Atleta: tênis, meias, mochila e cadernos.</span>
             </span>
             <span className="inline-flex items-center gap-1 text-sm font-bold text-cyan-700">

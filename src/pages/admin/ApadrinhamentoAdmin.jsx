@@ -50,7 +50,7 @@ export default function ApadrinhamentoAdmin() {
   const [erro, setErro] = useState('')
   const [filtro, setFiltro] = useState('todos')
   const [ocupado, setOcupado] = useState('')
-  const [meta, setMeta] = useState(String(settings.metaPadrinhos || 120))
+  const [meta, setMeta] = useState(String(settings.metaPadrinhos || 150))
   const [metaPar, setMetaPar] = useState(String(settings.metaParceiros || 30))
   const [aba, setAba] = useState('padrinhos') // padrinhos | parceiros
   // E-mails de exemplo: um de cada tipo, para conferir sem pagar.
@@ -112,7 +112,7 @@ export default function ApadrinhamentoAdmin() {
   const arrecadadoMes =
     mensais.reduce((s, d) => s + (d.pagamentos || []).filter((p) => p.status === 'aprovado' && String(p.data).startsWith(mes)).reduce((t, p) => t + p.valor, 0), 0) +
     avulsas.filter((d) => d.status === 'aprovada' && String(d.pagoEm || d.criadoEm).startsWith(mes)).reduce((s, d) => s + Number(d.valor || 0), 0)
-  const metaN = Number(settings.metaPadrinhos) || 120
+  const metaN = Number(settings.metaPadrinhos) || 150
   const pct = Math.min(100, Math.round((ativos.length / metaN) * 100))
 
   const daAba = mensaisTodos.filter((d) => (aba === 'parceiros') === (d.perfil === 'parceiro'))
@@ -155,18 +155,17 @@ export default function ApadrinhamentoAdmin() {
       if (d.status === 'concluida') return `Oi, ${nome}! Aqui é da APHAM 🤝 Muito obrigado à ${d.empresa} por completar a parceria deste ano! Vocês fizeram parte dessa história.`
       return `Oi, ${nome}! Aqui é da APHAM 🤝 Obrigado pela parceria da ${d.empresa}! ${d.proximaCobranca ? `A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} (${formatBRL(d.valor)}) vence em ${dataBR(d.proximaCobranca)}. ` : ''}Para ${como}, use este link: ${link}`
     }
-    const aluno = d.alunoNome ? ` ${d.alunoNome}` : ''
     if (d.metodo === 'pix' || d.metodo === 'boleto') {
       const como = d.metodo === 'boleto' ? 'gerar o boleto' : 'pagar com Pix'
-      if (d.status === 'pendente') return `Oi, ${nome}! Aqui é da APHAM 💛 Vimos que você começou a apadrinhar o(a) aluno(a) atleta${aluno}, mas a 1ª parcela (${formatBRL(d.valor)}) ainda não foi paga. Para concluir, é por este link: ${link}`
-      if (d.status === 'atrasada') return `Oi, ${nome}! Aqui é da APHAM 💛 A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} do apadrinhamento de${aluno} (${formatBRL(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) está em aberto. Para ${como}, use este link: ${link}\nObrigado!`
-      if (d.status === 'concluida') return `Oi, ${nome}! Aqui é da APHAM 💛 Muito obrigado por completar o apadrinhamento de${aluno}! Você fez parte dessa história.`
-      return `Oi, ${nome}! Aqui é da APHAM 💛 Obrigado por apadrinhar${aluno}! ${d.proximaCobranca ? `A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} (${formatBRL(d.valor)}) vence em ${dataBR(d.proximaCobranca)}. ` : ''}Para ${como}, use este link: ${link}`
+      if (d.status === 'pendente') return `Oi, ${nome}! Aqui é da APHAM 💛 Vimos que você começou a apadrinhar o Kit do Aluno Atleta, mas a 1ª parcela (${formatBRL(d.valor)}) ainda não foi paga. Para concluir, é por este link: ${link}`
+      if (d.status === 'atrasada') return `Oi, ${nome}! Aqui é da APHAM 💛 A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} do apadrinhamento do Kit do Aluno Atleta (${formatBRL(d.valor)}, vencimento ${dataBR(d.proximaCobranca)}) está em aberto. Para ${como}, use este link: ${link}\nObrigado!`
+      if (d.status === 'concluida') return `Oi, ${nome}! Aqui é da APHAM 💛 Muito obrigado por completar o apadrinhamento do Kit do Aluno Atleta! Você fez parte dessa história.`
+      return `Oi, ${nome}! Aqui é da APHAM 💛 Obrigado por apadrinhar o Kit do Aluno Atleta! ${d.proximaCobranca ? `A parcela ${(d.parcelasPagas || 0) + 1} de ${d.parcelasTotal} (${formatBRL(d.valor)}) vence em ${dataBR(d.proximaCobranca)}. ` : ''}Para ${como}, use este link: ${link}`
     }
-    if (d.metodo === 'cartao_parcelado') return `Oi, ${nome}! Aqui é da APHAM 💛 Muito obrigado por apadrinhar${aluno}! Seu apadrinhamento está pago. Acompanhe por aqui: ${link}`
+    if (d.metodo === 'cartao_parcelado') return `Oi, ${nome}! Aqui é da APHAM 💛 Muito obrigado por apadrinhar o Kit do Aluno Atleta! Seu apadrinhamento está pago. Acompanhe por aqui: ${link}`
     return d.status === 'atrasada'
-      ? `Oi, ${nome}! Aqui é da APHAM 💙 O cartão não aprovou a sua doação de ${formatBRL(d.valor)} deste mês. Se puder, troque o cartão por este link (leva 1 minuto): ${link}\nObrigado por apadrinhar um aluno-atleta!`
-      : `Oi, ${nome}! Aqui é da APHAM 💙 Passando para agradecer por apadrinhar um aluno-atleta. ${d.proximaCobranca ? `Sua próxima doação de ${formatBRL(d.valor)} será no dia ${dataBR(d.proximaCobranca)}. ` : ''}Por este link você acompanha e altera a sua doação: ${link}`
+      ? `Oi, ${nome}! Aqui é da APHAM 💙 O cartão não aprovou a sua doação de ${formatBRL(d.valor)} deste mês. Se puder, troque o cartão por este link (leva 1 minuto): ${link}\nObrigado por apadrinhar o Kit do Aluno Atleta!`
+      : `Oi, ${nome}! Aqui é da APHAM 💙 Passando para agradecer por apadrinhar o Kit do Aluno Atleta. ${d.proximaCobranca ? `Sua próxima doação de ${formatBRL(d.valor)} será no dia ${dataBR(d.proximaCobranca)}. ` : ''}Por este link você acompanha e altera a sua doação: ${link}`
   }
 
   return (
@@ -329,7 +328,6 @@ export default function ApadrinhamentoAdmin() {
                     {d.teste && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase text-amber-800">teste</span>}
                     <span className="rounded-full bg-navy-50 px-2 py-0.5 text-[11px] font-semibold text-navy-500">{NOME_METODO[d.metodo] || d.metodo}</span>
                   </p>
-                  {d.alunoNome && <p className="mt-0.5 text-sm font-semibold text-amber-700">💛 Aluno atleta: {d.alunoNome}</p>}
                   {d.perfil === 'parceiro' && (
                     <p className="mt-0.5 text-sm font-semibold text-cyan-700">
                       Responsável: {d.nome} · CNPJ {String(d.cnpj || '').replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/, '$1.$2.$3/$4-$5')}
@@ -370,7 +368,7 @@ export default function ApadrinhamentoAdmin() {
                           d,
                           d.perfil === 'parceiro'
                             ? `Cancelar a parceria da ${d.empresa}? As próximas parcelas não serão cobradas.`
-                            : `Cancelar o apadrinhamento de ${d.nome}${d.alunoNome ? ` (${d.alunoNome})` : ''}? As próximas parcelas não serão cobradas e o aluno volta para a lista.`
+                            : `Cancelar o apadrinhamento de ${d.nome}? As próximas parcelas não serão cobradas.`
                         )
                       }
                       title="Cancelar"
@@ -466,7 +464,7 @@ export default function ApadrinhamentoAdmin() {
         <h2 className="font-display font-bold text-navy-900">Configurações da campanha</h2>
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="block">
-            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Meta de padrinhos</span>
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Meta de kits (padrinhos)</span>
             <input type="number" min="1" value={meta} onChange={(e) => setMeta(e.target.value)} className={`${inputCls} w-32`} />
           </label>
           <label className="block">
@@ -475,7 +473,7 @@ export default function ApadrinhamentoAdmin() {
           </label>
           <button
             type="button"
-            onClick={() => updateSettings({ metaPadrinhos: Math.max(1, Number(meta) || 120), metaParceiros: Math.max(1, Number(metaPar) || 30) })}
+            onClick={() => updateSettings({ metaPadrinhos: Math.max(1, Number(meta) || 150), metaParceiros: Math.max(1, Number(metaPar) || 30) })}
             className="rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900"
           >
             Salvar metas
@@ -498,13 +496,6 @@ export default function ApadrinhamentoAdmin() {
             <span className="mt-1 block text-xs text-navy-400">11 parcelas = R$ 330,00 por padrinho. Parceiros escolhem o valor (mínimo R$ 50,00).</span>
           </div>
         </div>
-        <p className="mt-3 text-xs text-navy-500">
-          Os alunos atletas da lista ficam em{' '}
-          <Link to="/admin/alunos" className="font-semibold text-cyan-700 hover:underline">
-            Alunos atletas
-          </Link>
-          .
-        </p>
         <div className="mt-5 flex flex-wrap items-end gap-3">
           <label className="block min-w-[16rem] flex-1">
             <span className="mb-1.5 block text-sm font-semibold text-navy-800">Responsável pelos recibos (nome e cargo)</span>
@@ -522,8 +513,7 @@ export default function ApadrinhamentoAdmin() {
           <span>
             Lembretes automáticos por e-mail
             <span className="block text-xs font-normal text-navy-400">
-              Pix e boleto mensais: 3 dias antes, no dia do vencimento e, se atrasar, até 3 avisos com o link para pagar. Adesão que não paga a 1ª parcela em 7 dias é cancelada e o aluno
-              volta para a lista. Para os e-mails chegarem aos padrinhos, o domínio do site precisa estar verificado no Resend.
+              Pix e boleto mensais: 3 dias antes, no dia do vencimento e, se atrasar, até 3 avisos com o link para pagar. Adesão que não paga a 1ª parcela em 7 dias é cancelada. Para os e-mails chegarem aos padrinhos, o domínio do site precisa estar verificado no Resend.
             </span>
           </span>
         </label>

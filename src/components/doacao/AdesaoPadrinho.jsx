@@ -7,12 +7,11 @@ import PagamentoOnline from '../store/PagamentoOnline'
 import { acaoDoacao, acaoDoacaoAdmin } from '../../lib/doacao'
 import { buscarCep, formatarCep } from '../../store/entrega'
 import { formatBRL } from '../../store/format'
-import AvatarAluno from './AvatarAluno'
 
-// Adesão à campanha "Apadrinhe um Aluno Atleta" (janela sobre a página /doe) ou
+// Adesão à campanha "Apadrinhe o Kit do Aluno Atleta" (janela sobre a página /doe) ou
 // ao programa "Parceiros do Projeto" (perfil="parceiro", página /parceiros):
 // dados → forma de contribuição → pagamento → pronto.
-// Padrinho: aluno escolhido, R$ 30 fixos. Parceiro: empresa, CNPJ e valor mensal
+// Padrinho: um kit, R$ 30 fixos. Parceiro: empresa, CNPJ e valor mensal
 // escolhido pela empresa (mínimo R$ 50).
 // Pix e boleto: 1ª parcela agora e as outras todo mês (com lembrete).
 // Cartão: o total em até 10x. Pix Automático: em breve.
@@ -48,7 +47,7 @@ function Campo({ rotulo, children, className = '' }) {
   )
 }
 
-export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, teste = false, onFechar, onConcluido }) {
+export default function AdesaoPadrinho({ perfil = 'padrinho', campanha, teste = false, onFechar, onConcluido }) {
   // Modo de teste (admin antes da data): a adesão vai com o login do painel.
   const aderir = (dados) => (teste ? acaoDoacaoAdmin('mensal', dados) : acaoDoacao('mensal', dados))
   const parceiro = perfil === 'parceiro'
@@ -75,7 +74,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, t
   const extras = () => ({
     chave: chaveRef.current,
     site: robo.current?.value || '',
-    ...(parceiro ? { perfil: 'parceiro', valor: valorParceiro } : { alunoId: aluno.id, cpf: metodo === 'boleto' ? pag.cpf : form.cpf }),
+    ...(parceiro ? { perfil: 'parceiro', valor: valorParceiro } : { cpf: metodo === 'boleto' ? pag.cpf : form.cpf }),
   })
 
   const METODOS = [
@@ -132,10 +131,9 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, t
     setEtapa('pronto')
     onConcluido?.()
   }
-  const primeiroNome = parceiro ? '' : String(aluno.nome || '').split(' ')[0]
 
   return (
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-navy-950/70 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={parceiro ? 'Seja Parceiro do Projeto' : `Apadrinhar ${aluno.nome}`}>
+    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-navy-950/70 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={parceiro ? 'Seja Parceiro do Projeto' : 'Apadrinhar o Kit do Aluno Atleta'}>
       <div className="my-4 w-full max-w-xl rounded-3xl bg-paper shadow-lift">
         <div className="flex items-center gap-3 border-b border-navy-100 p-5">
           {parceiro ? (
@@ -151,11 +149,11 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, t
             </>
           ) : (
             <>
-              <AvatarAluno aluno={aluno} className="h-14 w-14 text-lg" />
+              <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-3xl">🎒</span>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">Apadrinhar</p>
-                <p className="truncate font-display text-xl font-extrabold text-navy-900">{aluno.nome}</p>
-                <p className="text-xs text-navy-500">{[aluno.idade && `${aluno.idade} anos`, aluno.categoria].filter(Boolean).join(' · ')}</p>
+                <p className="truncate font-display text-xl font-extrabold text-navy-900">Kit do Aluno Atleta</p>
+                <p className="text-xs text-navy-500">Tênis, meias, mochila e cadernos</p>
               </div>
             </>
           )}
@@ -208,7 +206,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, t
                   {formatBRL(valor)} por mês · {parcelas} {parcelas === 1 ? 'parcela' : 'parcelas'} ({mesInicio === 'janeiro' ? 'janeiro a novembro' : `${mesInicio} a novembro`})
                 </p>
                 <p className="mt-0.5 text-white/70">
-                  {parceiro ? `Total: ${formatBRL(total)} para a merenda e os materiais esportivos do Projeto.` : `Total: ${formatBRL(total)} para o Kit do Aluno Atleta de ${primeiroNome}.`}
+                  {parceiro ? `Total: ${formatBRL(total)} para a merenda e os materiais esportivos do Projeto.` : `Total: ${formatBRL(total)} para o Kit do Aluno Atleta.`}
                 </p>
               </div>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -365,8 +363,8 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', aluno, campanha, t
                     ? 'A adesão da empresa foi registrada. Assim que o boleto compensar, vocês recebem a confirmação por e-mail.'
                     : `Agora a ${form.empresa.trim()} é Parceira do Projeto. Enviamos um e-mail para ${form.email} com o link para acompanhar a parceria${metodo === 'cartao_parcelado' ? '' : ' e pagar as próximas parcelas'}.`
                   : metodo === 'boleto'
-                  ? `Sua adesão foi registrada e ${primeiroNome} fica reservado(a) para você. Assim que o boleto compensar, você recebe a confirmação por e-mail.`
-                  : `Agora você é padrinho(a) de ${primeiroNome}. Enviamos um e-mail para ${form.email} com o link para acompanhar o apadrinhamento${metodo === 'cartao_parcelado' ? '' : ' e pagar as próximas parcelas'}.`}
+                  ? 'Sua adesão foi registrada. Assim que o boleto compensar, você recebe a confirmação por e-mail.'
+                  : `Agora você é padrinho(a) de um Kit do Aluno Atleta. Enviamos um e-mail para ${form.email} com o link para acompanhar o apadrinhamento${metodo === 'cartao_parcelado' ? '' : ' e pagar as próximas parcelas'}.`}
               </p>
               {res?.id && res?.token && (
                 <Link to={`/doe/minha-doacao?id=${encodeURIComponent(res.id)}&t=${res.token}`} className="btn-primary mt-5">
