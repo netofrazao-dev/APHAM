@@ -30,13 +30,13 @@ const chave = (s) =>
     .toLowerCase()
 const novoId = () => `man-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
 
-export default function RegistrarDoacao({ inicial, existentes = [], onSalvo, onFechar }) {
+export default function RegistrarDoacao({ inicial, existentes = [], destinoPadrao, onSalvo, onFechar }) {
   const hoje = hojeBelem()
   const [f, setF] = useState(() => ({
     dia: inicial?.dia || hoje,
     valor: valorTexto(inicial?.valor),
     nome: inicial?.nome || '',
-    destino: inicial?.destino || 'unica',
+    destino: inicial?.destino || (DESTINOS_MANUAIS.includes(destinoPadrao) ? destinoPadrao : 'unica'),
     forma: inicial?.forma || 'pix',
     obs: inicial?.obs || '',
   }))

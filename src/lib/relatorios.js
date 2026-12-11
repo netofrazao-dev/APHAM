@@ -16,7 +16,7 @@
 export const SERIES_DOACAO = [
   { id: 'padrinho', nome: 'Padrinhos (kits)', cor: '#257de0' },
   { id: 'parceiro', nome: 'Parceiros (empresas)', cor: '#f47230' },
-  { id: 'unica', nome: 'Doações avulsas', cor: '#00b894' },
+  { id: 'unica', nome: 'Doações livres', cor: '#00b894' },
   { id: 'lei', nome: 'Lei de Incentivo', cor: '#f2a600' },
 ]
 // Destino de cada doação (o mesmo que sai no recibo), para o contador.
@@ -26,6 +26,17 @@ export const DESTINOS = {
   unica: 'Doação livre para a APHAM',
   lei: 'Lei de Incentivo ao Esporte',
 }
+// Filtro de destino dos relatórios: todos juntos ou cada um separado.
+export const FILTROS_DESTINO = [
+  { id: 'todos', nome: 'Todos juntos', fontes: null },
+  { id: 'padrinho', nome: 'Padrinhos', fontes: ['padrinho'] },
+  { id: 'parceiro', nome: 'Parceiros', fontes: ['parceiro'] },
+  { id: 'unica', nome: 'Doações livres', fontes: ['unica'] },
+  { id: 'lei', nome: 'Lei de Incentivo', fontes: ['lei'] },
+]
+export const filtroDestino = (id) => FILTROS_DESTINO.find((f) => f.id === id) || FILTROS_DESTINO[0]
+const passa = (fontes, fonte) => !fontes || fontes.includes(fonte)
+
 // Doações lançadas à mão: por onde o dinheiro chegou.
 export const FORMAS_MANUAIS = {
   pix: 'Pix na chave da APHAM',
@@ -275,8 +286,10 @@ export function movimentosAdesao(online = []) {
 
 const ATIVOS = ['ativa', 'atrasada', 'concluida']
 
-export function relatorioDoacoes({ online = [], lei = [], periodo: p, settings = {}, hoje = hojeBelem() }) {
-  const todos = eventosDoacao({ online, lei })
+export function relatorioDoacoes({ online = [], lei = [], periodo: p, settings = {}, hoje = hojeBelem(), destino = 'todos' }) {
+  const { fontes } = filtroDestino(destino)
+  const series = SERIES_DOACAO.filter((s) => passa(fontes, s.id))
+  const todos = eventosDoacao({ online, lei }).filter((e) => passa(fontes, e.fonte))
   const ant = deslocar(p, -1)
   const comp = comparavel(p, ant, hoje)
   const ev = todos.filter((e) => dentro(e.dia, p))
@@ -290,7 +303,7 @@ export function relatorioDoacoes({ online = [], lei = [], periodo: p, settings =
   const evolucao = {
     rotulos: div.map((d) => d.rotulo),
     titulos: div.map((d) => d.titulo),
-    series: SERIES_DOACAO.map((s) => ({ ...s, valores: div.map((d) => soma(ev.filter((e) => e.fonte === s.id && d.de(e.dia)))) })),
+    series: series.map((s) => ({ ...s, valores: div.map((d) => soma(ev.filter((e) => e.fonte === s.id && d.de(e.dia)))) })),
   }
   const hist = historico(p)
   const crescimento = {
@@ -299,7 +312,7 @@ export function relatorioDoacoes({ online = [], lei = [], periodo: p, settings =
     destaque: hist.map((h) => h.destaque),
     valores: hist.map((h) => soma(todos.filter((e) => h.de(e.dia)))),
   }
-  const mov = movimentosAdesao(online)
+  const mov = movimentosAdesao(online).filter((m) => passa(fontes, m.perfil))
   const adesoes = {
     rotulos: hist.map((h) => h.rotulo),
     titulos: hist.map((h) => h.titulo),
@@ -338,7 +351,9 @@ export function relatorioDoacoes({ online = [], lei = [], periodo: p, settings =
     novos,
     novosAnt,
     saidas,
-    porFonte: SERIES_DOACAO.map((s) => ({ ...s, valor: soma(ev.filter((e) => e.fonte === s.id)), qtd: ev.filter((e) => e.fonte === s.id).length })),
+    destino: filtroDestino(destino).id,
+    maior: ev.reduce((m, e) => (!m || e.valor > m.valor ? e : m), null),
+    porFonte: series.map((s) => ({ ...s, valor: soma(ev.filter((e) => e.fonte === s.id)), qtd: ev.filter((e) => e.fonte === s.id).length })),
     porForma: ranking(
       ev.filter((e) => e.forma),
       (e) => e.forma
@@ -354,6 +369,8 @@ export function relatorioDoacoes({ online = [], lei = [], periodo: p, settings =
       meta: Number(settings.metaPadrinhos) || 150,
       metaParceiros: Number(settings.metaParceiros) || 30,
       emAtraso: mensais.filter((d) => d.status === 'atrasada').length,
+      emAtrasoPadrinhos: mensais.filter((d) => d.status === 'atrasada' && d.perfil !== 'parceiro').length,
+      emAtrasoParceiros: mensais.filter((d) => d.status === 'atrasada' && d.perfil === 'parceiro').length,
     },
     tabela,
     eventos: ev.sort((a, b) => a.dia.localeCompare(b.dia)),
@@ -512,7 +529,7 @@ export const dataBRdia = (dia) => (dia ? `${dia.slice(8, 10)}/${dia.slice(5, 7)}
 export function csvDoacoes(r) {
   const nomeFonte = Object.fromEntries(SERIES_DOACAO.map((s) => [s.id, s.nome]))
   return csv([
-    [`Relatório de doações — ${r.periodo.rotulo}`],
+    [`Relatório de doações — ${r.destino && r.destino !== 'todos' ? `${filtroDestino(r.destino).nome} — ` : ''}${r.periodo.rotulo}`],
     [],
     ['Data', 'Origem', 'Destino', 'Doador(a)', 'Forma', 'Referência', 'Valor (R$)'],
     ...r.eventos.map((e) => [dataBRdia(e.dia), nomeFonte[e.fonte], e.destino, e.nome, e.forma || '—', e.ref, e.valor]),
@@ -548,9 +565,12 @@ export function csvLoja(r) {
 //  contábil. Uma linha por valor recebido: Data, Valor, Nome, Destino.
 //  Sem título nem linha de total no arquivo, para a importação não tropeçar.
 // ============================================================================
-export function extratoContador({ online = [], lei = [], pedidos = [], periodo: p, incluirLoja = false }) {
+export function extratoContador({ online = [], lei = [], pedidos = [], periodo: p, incluirLoja = false, destino = 'todos' }) {
+  const { fontes } = filtroDestino(destino)
+  // Vendas da loja só entram no relatório com todos os destinos juntos.
+  if (fontes) incluirLoja = false
   const linhas = eventosDoacao({ online, lei })
-    .filter((e) => dentro(e.dia, p))
+    .filter((e) => dentro(e.dia, p) && passa(fontes, e.fonte))
     .map((e) => ({ dia: e.dia, valor: e.valor, nome: e.nome, destino: e.destino, tipo: 'doacao', fonte: e.fonte, manual: !!e.manual }))
   if (incluirLoja) {
     for (const o of pedidos) {

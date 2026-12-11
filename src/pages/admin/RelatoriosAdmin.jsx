@@ -5,6 +5,7 @@ import { useStore } from '../../store/StoreContext'
 import { isSupabaseEnabled, supabase } from '../../lib/supabaseClient'
 import {
   DESTINOS,
+  FILTROS_DESTINO,
   FORMAS_MANUAIS,
   SERIES_DOACAO,
   SERIES_LOJA,
@@ -15,6 +16,7 @@ import {
   dataBRdia,
   deslocar,
   extratoContador,
+  filtroDestino,
   formaPedido,
   hojeBelem,
   periodo,
@@ -64,6 +66,7 @@ function usePeriodoNaUrl() {
   const [params, setParams] = useSearchParams()
   const hoje = hojeBelem()
   const aba = ['loja', 'contador'].includes(params.get('aba')) ? params.get('aba') : 'doacoes'
+  const destino = filtroDestino(params.get('destino')).id
   const tipo = TIPOS_PERIODO.some((t) => t.id === params.get('tipo')) ? params.get('tipo') : 'mes'
   const ano = Number(params.get('ano'))
   const idx = Number(params.get('i'))
@@ -71,13 +74,15 @@ function usePeriodoNaUrl() {
   let p = ano >= ANO_MINIMO && ano <= Number(hoje.slice(0, 4)) && idx >= 0 && idx < qtd ? periodo(tipo, ano, idx) : periodoDoDia(tipo, hoje)
   if (p.inicio > hoje) p = periodoDoDia(tipo, hoje)
   const ir = (mudar) => {
-    const novo = { aba, tipo: p.tipo, ano: p.ano, i: p.idx, ...mudar }
-    setParams({ aba: novo.aba, tipo: novo.tipo, ano: String(novo.ano), i: String(novo.i) }, { replace: true })
+    const novo = { aba, tipo: p.tipo, ano: p.ano, i: p.idx, destino, ...mudar }
+    setParams({ aba: novo.aba, tipo: novo.tipo, ano: String(novo.ano), i: String(novo.i), ...(novo.destino !== 'todos' ? { destino: novo.destino } : {}) }, { replace: true })
   }
   return {
     aba,
     p,
     hoje,
+    destino,
+    setDestino: (d) => ir({ destino: d }),
     setAba: (a) => ir({ aba: a }),
     // Ao trocar o tipo, fica no período que contém o último dia já visto.
     setTipo: (t) => {
@@ -94,7 +99,8 @@ function usePeriodoNaUrl() {
 
 export default function RelatoriosAdmin() {
   const { orders, doacoes, produtos, categorias, lojas, settings } = useStore()
-  const { aba, p, hoje, setAba, setTipo, andar } = usePeriodoNaUrl()
+  const { aba, p, hoje, destino, setDestino, setAba, setTipo, andar } = usePeriodoNaUrl()
+  const nomeDestino = destino === 'todos' ? '' : filtroDestino(destino).nome
   const [online, setOnline] = useState(null)
   const [erro, setErro] = useState('')
   const [lancando, setLancando] = useState(null) // null | {} (nova) | doação lançada (editar)
@@ -142,8 +148,8 @@ export default function RelatoriosAdmin() {
     }
   }, [])
 
-  const rDoacoes = useMemo(() => (online ? relatorioDoacoes({ online, lei: doacoes, periodo: p, settings, hoje }) : null), [online, doacoes, p.tipo, p.ano, p.idx, settings, hoje]) // eslint-disable-line react-hooks/exhaustive-deps
-  const rContador = useMemo(() => (online ? extratoContador({ online, lei: doacoes, pedidos: orders, periodo: p, incluirLoja }) : null), [online, doacoes, orders, p.tipo, p.ano, p.idx, incluirLoja]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rDoacoes = useMemo(() => (online ? relatorioDoacoes({ online, lei: doacoes, periodo: p, settings, hoje, destino }) : null), [online, doacoes, p.tipo, p.ano, p.idx, settings, hoje, destino]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rContador = useMemo(() => (online ? extratoContador({ online, lei: doacoes, pedidos: orders, periodo: p, incluirLoja, destino }) : null), [online, doacoes, orders, p.tipo, p.ano, p.idx, incluirLoja, destino]) // eslint-disable-line react-hooks/exhaustive-deps
   const rLoja = useMemo(() => relatorioLoja({ pedidos: orders, produtos, categorias, lojas, periodo: p, hoje }), [orders, produtos, categorias, lojas, p.tipo, p.ano, p.idx, hoje]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const temProximo = deslocar(p, 1).inicio <= hoje
@@ -151,7 +157,7 @@ export default function RelatoriosAdmin() {
   const emAndamento = hoje >= p.inicio && hoje <= p.fim
 
   const planilha = () => {
-    const sufixo = `${p.tipo}-${p.ano}${p.tipo === 'ano' ? '' : `-${p.idx + 1}`}`
+    const sufixo = `${p.tipo}-${p.ano}${p.tipo === 'ano' ? '' : `-${p.idx + 1}`}${aba !== 'loja' && destino !== 'todos' ? `-${destino === 'unica' ? 'livres' : destino === 'lei' ? 'lei-de-incentivo' : `${destino}s`}` : ''}`
     if (aba === 'loja') baixar(`relatorio-loja-${sufixo}.csv`, csvLoja(rLoja))
     else if (aba === 'contador') rContador && baixar(`contador-recebimentos-${sufixo}.csv`, csvContador(rContador.linhas))
     else if (rDoacoes) baixar(`relatorio-doacoes-${sufixo}.csv`, csvDoacoes(rDoacoes))
@@ -163,7 +169,8 @@ export default function RelatoriosAdmin() {
       <div className="mb-6 hidden border-b border-navy-200 pb-4 print:block">
         <p className="text-xs font-semibold uppercase tracking-widest text-navy-500">APHAM · Associação Paraense de Handebol do Marajó</p>
         <h1 className="mt-1 font-display text-2xl font-extrabold text-navy-900">
-          {aba === 'loja' ? 'Relatório da loja' : aba === 'contador' ? 'Recebimentos para a contabilidade' : 'Relatório de doações'} — {p.rotulo}
+          {aba === 'loja' ? 'Relatório da loja' : aba === 'contador' ? 'Recebimentos para a contabilidade' : 'Relatório de doações'} — {aba !== 'loja' && nomeDestino ? `${nomeDestino} — ` : ''}
+          {p.rotulo}
         </h1>
         <p className="mt-1 text-xs text-navy-500">
           Gerado em {dataBRdia(hoje)}
@@ -241,6 +248,23 @@ export default function RelatoriosAdmin() {
             </button>
           </div>
 
+          {aba !== 'loja' && (
+            <div className="inline-flex flex-wrap items-center rounded-xl border border-navy-200 bg-white p-1" role="group" aria-label="Destino das doações">
+              <span className="px-2 text-xs font-semibold text-navy-400">Destino</span>
+              {FILTROS_DESTINO.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  aria-pressed={destino === f.id}
+                  onClick={() => setDestino(f.id)}
+                  className={`rounded-lg px-2.5 py-1.5 text-sm font-semibold transition-colors ${destino === f.id ? 'bg-navy-800 text-white' : 'text-navy-600 hover:bg-navy-50'}`}
+                >
+                  {f.nome}
+                </button>
+              ))}
+            </div>
+          )}
+
         </div>
       </div>
 
@@ -256,13 +280,13 @@ export default function RelatoriosAdmin() {
           ✓ {aviso}
         </p>
       )}
-      {lancando && <RegistrarDoacao inicial={lancando.id ? lancando : null} existentes={manuais} onSalvo={lancada} onFechar={() => setLancando(null)} />}
+      {lancando && <RegistrarDoacao inicial={lancando.id ? lancando : null} existentes={manuais} destinoPadrao={destino} onSalvo={lancada} onFechar={() => setLancando(null)} />}
 
       {aba === 'contador' ? (
         erro ? (
           <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Não consegui carregar as doações online: {erro}</p>
         ) : rContador ? (
-          <RelatorioContador r={rContador} p={p} incluirLoja={incluirLoja} setIncluirLoja={mudarIncluirLoja} baixar={planilha} />
+          <RelatorioContador r={rContador} p={p} destino={destino} incluirLoja={incluirLoja} setIncluirLoja={mudarIncluirLoja} baixar={planilha} />
         ) : (
           <p className="flex items-center gap-2 py-16 text-sm text-navy-500">
             <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
@@ -342,15 +366,105 @@ function ListaCompleta({ titulo, total, children }) {
 function RelatorioDoacoes({ r, editar, excluir, manuais }) {
   const { periodo: p, anterior: ant } = r
   const antCurto = rotuloComparacao(r)
-  const totais = Object.fromEntries(SERIES_DOACAO.map((s) => [s.id, r.porFonte.find((f) => f.id === s.id)?.valor || 0]))
+  const d = r.destino // 'todos' | 'padrinho' | 'parceiro' | 'unica' | 'lei'
+  const juntos = d === 'todos'
+  const campanha = ['todos', 'padrinho', 'parceiro'].includes(d)
+  const totais = Object.fromEntries(r.porFonte.map((f) => [f.id, f.valor]))
   const pctMeta = r.ativos.meta ? r.ativos.padrinhos / r.ativos.meta : 0
+  const prefixo = juntos ? '' : `${filtroDestino(d).nome} · `
+  const quem = d === 'padrinho' ? 'Padrinhos' : d === 'parceiro' ? 'Empresas parceiras' : 'Padrinhos e parceiros'
+
+  // Cartões de meia largura: entram conforme o destino escolhido. Se sobrar um
+  // sozinho no fim, ele ocupa a linha inteira.
+  const meia = [
+    <Cartao key="ritmo" titulo="Ritmo do período" subtitulo={`Quanto já tinha entrado a cada ${p.tipo === 'mes' ? 'dia' : 'mês'}, comparado com ${ant.rotulo}.`} tabela={tabelaAcumulado(r.acumulado, p.rotulo)}>
+      <Linhas
+        rotulos={r.acumulado.rotulos}
+        titulos={r.acumulado.titulos}
+        series={[
+          { nome: p.rotulo, cor: '#257de0', valores: r.acumulado.atual },
+          { nome: ant.rotulo, cor: COR_ANTERIOR, valores: r.acumulado.anterior },
+        ]}
+      />
+    </Cartao>,
+    juntos && (
+      <Cartao key="origem" titulo="De onde veio o dinheiro" subtitulo="Quanto cada destino somou no período.">
+        <Partes partes={r.porFonte} vazio="Nenhuma doação neste período." />
+        {r.total > 0 && (
+          <p className="mt-4 border-t border-navy-50 pt-3 text-xs text-navy-500">
+            {r.porFonte
+              .filter((f) => f.qtd)
+              .map((f) => `${f.nome}: ${f.qtd} ${f.qtd === 1 ? 'pagamento' : 'pagamentos'}`)
+              .join(' · ')}
+          </p>
+        )}
+      </Cartao>
+    ),
+    <Cartao key="cresc" titulo={`Crescimento: ${titCrescimento(p).toLowerCase()}`} subtitulo={subCrescimento(p)} tabela={tabelaSerie(r.crescimento, 'Arrecadado')}>
+      <Colunas rotulos={r.crescimento.rotulos} titulos={r.crescimento.titulos} series={[{ id: 'total', nome: 'Arrecadado', cor: '#257de0', valores: r.crescimento.valores }]} destaque={r.crescimento.destaque} legenda={false} vazio="Ainda sem doações registradas." />
+    </Cartao>,
+    d !== 'lei' && (
+      <Cartao key="formas" titulo="Formas de pagamento" subtitulo={juntos ? 'Padrinhos, parceiros e doações livres (a Lei de Incentivo fica de fora).' : 'Como o dinheiro chegou.'}>
+        <Ranking
+          itens={r.porForma}
+          detalhe={(it) => [
+            { valor: fmt.brl(it.valor), nome: 'no período' },
+            { valor: fmt.int(it.qtd), nome: it.qtd === 1 ? 'pagamento' : 'pagamentos' },
+          ]}
+          vazio="Nenhum pagamento neste período."
+        />
+      </Cartao>
+    ),
+    campanha && (
+      <Cartao
+        key="adesoes"
+        titulo="Quem entrou e quem saiu"
+        subtitulo={`${quem}: entrada = 1º pagamento aprovado; saída = cancelou depois de ter pago.`}
+        tabela={{
+          colunas: [
+            { id: 'rotulo', nome: '' },
+            { id: 'e', nome: 'Entraram' },
+            { id: 's', nome: 'Saíram' },
+            { id: 'saldo', nome: 'Saldo' },
+          ],
+          linhas: r.adesoes.titulos.map((t, i) => ({ rotulo: t, e: r.adesoes.entradas[i], s: r.adesoes.saidas[i], saldo: r.adesoes.entradas[i] - r.adesoes.saidas[i] })),
+        }}
+      >
+        <EntradasSaidas rotulos={r.adesoes.rotulos} titulos={r.adesoes.titulos} entradas={r.adesoes.entradas} saidas={r.adesoes.saidas} destaque={r.adesoes.destaque} />
+      </Cartao>
+    ),
+    campanha && (
+      <Cartao key="campanha" titulo={d === 'parceiro' ? 'Parceiros do Projeto hoje' : 'Campanha Apadrinhe hoje'} subtitulo={`Situação em ${dataBRdia(hojeBelem())}, não depende do período escolhido.`}>
+        <div className="space-y-5">
+          {d !== 'parceiro' && <Medidor rotulo="Kits garantidos (padrinhos)" valor={r.ativos.padrinhos} meta={r.ativos.meta} unidade="kits" />}
+          {d !== 'padrinho' && <Medidor rotulo="Empresas parceiras" valor={r.ativos.parceiros} meta={r.ativos.metaParceiros} unidade="empresas" />}
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-3 border-t border-navy-50 pt-4 text-sm">
+          <div>
+            <p className="text-xs text-navy-500">Faltam para a meta</p>
+            <p className="font-bold text-navy-900">
+              {d === 'parceiro' ? `${fmt.int(Math.max(0, r.ativos.metaParceiros - r.ativos.parceiros))} empresas` : `${fmt.int(Math.max(0, r.ativos.meta - r.ativos.padrinhos))} kits`}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs text-navy-500">Com parcela em atraso</p>
+            {(() => {
+              const n = d === 'padrinho' ? r.ativos.emAtrasoPadrinhos : d === 'parceiro' ? r.ativos.emAtrasoParceiros : r.ativos.emAtraso
+              return <p className={`font-bold ${n ? 'text-amber-700' : 'text-navy-900'}`}>{fmt.int(n)}</p>
+            })()}
+          </div>
+        </div>
+        {d !== 'parceiro' && pctMeta >= 1 && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Meta de kits alcançada!</p>}
+      </Cartao>
+    ),
+  ].filter(Boolean)
 
   return (
     <div>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4 print:grid-cols-4">
         <div className="col-span-2 lg:row-span-2 print:row-span-2">
           <Destaque
-            rotulo={`Arrecadado ${noPeriodo(p)}`}
+            rotulo={`${prefixo}Arrecadado ${noPeriodo(p)}`}
             valor={fmt.brl(r.total)}
             variacao={<Variacao atual={r.total} antes={r.totalAnt} rotuloAntes={antCurto} />}
             detalhe={`${ant.rotulo}${r.comparacao.parcial ? ' inteiro' : ''}: ${fmt.brl(r.totalAntCheio)}`}
@@ -363,22 +477,26 @@ function RelatorioDoacoes({ r, editar, excluir, manuais }) {
           />
         </div>
         <Numero rotulo="Pagamentos recebidos" valor={fmt.int(r.qtd)} variacao={<Variacao atual={r.qtd} antes={r.qtdAnt} rotuloAntes={antCurto} />} />
-        <Numero rotulo="Doadores" valor={fmt.int(r.doadores)} variacao={<Variacao atual={r.doadores} antes={r.doadoresAnt} rotuloAntes={antCurto} />} nota="Pessoas e empresas que doaram no período" />
+        <Numero rotulo={d === 'parceiro' ? 'Empresas que doaram' : 'Doadores'} valor={fmt.int(r.doadores)} variacao={<Variacao atual={r.doadores} antes={r.doadoresAnt} rotuloAntes={antCurto} />} nota={d === 'parceiro' ? 'Empresas que pagaram no período' : 'Pessoas e empresas que doaram no período'} />
         <Numero rotulo="Valor médio por pagamento" valor={fmt.brl(r.ticket)} variacao={<Variacao atual={r.ticket} antes={r.ticketAnt} rotuloAntes={antCurto} />} />
-        <Numero
-          rotulo="Novos padrinhos e parceiros"
-          valor={fmt.int(r.novos)}
-          variacao={<Variacao atual={r.novos} antes={r.novosAnt} rotuloAntes={antCurto} />}
-          nota={r.saidas ? `${r.saidas} ${r.saidas === 1 ? 'cancelou' : 'cancelaram'} no período` : 'Ninguém cancelou no período'}
-        />
+        {campanha ? (
+          <Numero
+            rotulo={d === 'padrinho' ? 'Novos padrinhos' : d === 'parceiro' ? 'Novas empresas parceiras' : 'Novos padrinhos e parceiros'}
+            valor={fmt.int(r.novos)}
+            variacao={<Variacao atual={r.novos} antes={r.novosAnt} rotuloAntes={antCurto} />}
+            nota={r.saidas ? `${r.saidas} ${r.saidas === 1 ? 'cancelou' : 'cancelaram'} no período` : 'Ninguém cancelou no período'}
+          />
+        ) : (
+          <Numero rotulo="Maior doação do período" valor={fmt.brl(r.maior?.valor || 0)} nota={r.maior ? `${r.maior.nome} · ${dataBRdia(r.maior.dia)}` : 'Nenhuma doação no período'} />
+        )}
       </div>
 
       <Cartao
         className="mb-4"
         titulo={`Arrecadação ${titDivisao(p)}`}
-        subtitulo="Cada cor é uma origem do dinheiro. Passe o mouse para ver o detalhe."
+        subtitulo={juntos ? 'Cada cor é um destino do dinheiro. Passe o mouse para ver o detalhe.' : `Somente ${DESTINOS[d]}. Passe o mouse para ver o detalhe.`}
         tabela={{
-          colunas: [{ id: 'rotulo', nome: p.tipo === 'mes' ? 'Dia' : 'Mês' }, ...SERIES_DOACAO.map((s) => ({ id: s.id, nome: s.nome, formato: fmt.brl })), { id: 'total', nome: 'Total', formato: fmt.brl }],
+          colunas: [{ id: 'rotulo', nome: p.tipo === 'mes' ? 'Dia' : 'Mês' }, ...r.evolucao.series.map((s) => ({ id: s.id, nome: s.nome, formato: fmt.brl })), ...(juntos ? [{ id: 'total', nome: 'Total', formato: fmt.brl }] : [])],
           linhas: r.tabela,
           rodape: { rotulo: 'Total', ...totais, total: r.total },
         }}
@@ -386,80 +504,17 @@ function RelatorioDoacoes({ r, editar, excluir, manuais }) {
         <Colunas rotulos={r.evolucao.rotulos} titulos={r.evolucao.titulos} series={r.evolucao.series} altura={260} vazio="Nenhuma doação neste período." />
       </Cartao>
 
-      <Grade>
-        <Cartao titulo="Ritmo do período" subtitulo={`Quanto já tinha entrado a cada ${p.tipo === 'mes' ? 'dia' : 'mês'}, comparado com ${ant.rotulo}.`} tabela={tabelaAcumulado(r.acumulado, p.rotulo)}>
-          <Linhas
-            rotulos={r.acumulado.rotulos}
-            titulos={r.acumulado.titulos}
-            series={[
-              { nome: p.rotulo, cor: '#257de0', valores: r.acumulado.atual },
-              { nome: ant.rotulo, cor: COR_ANTERIOR, valores: r.acumulado.anterior },
-            ]}
-          />
-        </Cartao>
-        <Cartao titulo="De onde veio o dinheiro" subtitulo="Quanto cada origem somou no período.">
-          <Partes partes={r.porFonte} vazio="Nenhuma doação neste período." />
-          {r.total > 0 && (
-            <p className="mt-4 border-t border-navy-50 pt-3 text-xs text-navy-500">
-              {r.porFonte
-                .filter((f) => f.qtd)
-                .map((f) => `${f.nome}: ${f.qtd} ${f.qtd === 1 ? 'pagamento' : 'pagamentos'}`)
-                .join(' · ')}
-            </p>
-          )}
-        </Cartao>
-      </Grade>
-
-      <Grade>
-        <Cartao titulo={`Crescimento: ${titCrescimento(p).toLowerCase()}`} subtitulo={subCrescimento(p)} tabela={tabelaSerie(r.crescimento, 'Arrecadado')}>
-          <Colunas rotulos={r.crescimento.rotulos} titulos={r.crescimento.titulos} series={[{ id: 'total', nome: 'Arrecadado', cor: '#257de0', valores: r.crescimento.valores }]} destaque={r.crescimento.destaque} legenda={false} vazio="Ainda sem doações registradas." />
-        </Cartao>
-        <Cartao titulo="Formas de pagamento" subtitulo="Padrinhos, parceiros e doações únicas (a Lei de Incentivo fica de fora).">
-          <Ranking
-            itens={r.porForma}
-            detalhe={(it) => [
-              { valor: fmt.brl(it.valor), nome: 'no período' },
-              { valor: fmt.int(it.qtd), nome: it.qtd === 1 ? 'pagamento' : 'pagamentos' },
-            ]}
-            vazio="Nenhum pagamento online neste período."
-          />
-        </Cartao>
-      </Grade>
-
-      <Grade>
-        <Cartao
-          titulo="Quem entrou e quem saiu"
-          subtitulo="Padrinhos e parceiros: entrada = 1º pagamento aprovado; saída = cancelou depois de ter pago."
-          tabela={{
-            colunas: [
-              { id: 'rotulo', nome: '' },
-              { id: 'e', nome: 'Entraram' },
-              { id: 's', nome: 'Saíram' },
-              { id: 'saldo', nome: 'Saldo' },
-            ],
-            linhas: r.adesoes.titulos.map((t, i) => ({ rotulo: t, e: r.adesoes.entradas[i], s: r.adesoes.saidas[i], saldo: r.adesoes.entradas[i] - r.adesoes.saidas[i] })),
-          }}
-        >
-          <EntradasSaidas rotulos={r.adesoes.rotulos} titulos={r.adesoes.titulos} entradas={r.adesoes.entradas} saidas={r.adesoes.saidas} destaque={r.adesoes.destaque} />
-        </Cartao>
-        <Cartao titulo="Campanha Apadrinhe hoje" subtitulo={`Situação em ${dataBRdia(hojeBelem())}, não depende do período escolhido.`}>
-          <div className="space-y-5">
-            <Medidor rotulo="Kits garantidos (padrinhos)" valor={r.ativos.padrinhos} meta={r.ativos.meta} unidade="kits" />
-            <Medidor rotulo="Empresas parceiras" valor={r.ativos.parceiros} meta={r.ativos.metaParceiros} unidade="empresas" />
-          </div>
-          <div className="mt-5 grid grid-cols-2 gap-3 border-t border-navy-50 pt-4 text-sm">
-            <div>
-              <p className="text-xs text-navy-500">Faltam para a meta</p>
-              <p className="font-bold text-navy-900">{fmt.int(Math.max(0, r.ativos.meta - r.ativos.padrinhos))} kits</p>
+      <div className="mb-4 grid gap-4 lg:grid-cols-2 print:grid-cols-2">
+        {meia.map((c, i) =>
+          i === meia.length - 1 && meia.length % 2 ? (
+            <div key={c.key} className="lg:col-span-2 print:col-span-2">
+              {c}
             </div>
-            <div>
-              <p className="text-xs text-navy-500">Com parcela em atraso</p>
-              <p className={`font-bold ${r.ativos.emAtraso ? 'text-amber-700' : 'text-navy-900'}`}>{fmt.int(r.ativos.emAtraso)}</p>
-            </div>
-          </div>
-          {pctMeta >= 1 && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Meta de kits alcançada!</p>}
-        </Cartao>
-      </Grade>
+          ) : (
+            c
+          )
+        )}
+      </div>
 
       <Cartao className="mb-4" titulo="Maiores doadores do período" subtitulo="Somando todos os pagamentos de cada pessoa ou empresa.">
         <Ranking
@@ -473,7 +528,7 @@ function RelatorioDoacoes({ r, editar, excluir, manuais }) {
         />
       </Cartao>
 
-      <LancadasAMao r={r} manuais={manuais} editar={editar} excluir={excluir} />
+      {d !== 'lei' && <LancadasAMao r={r} manuais={manuais} editar={editar} excluir={excluir} />}
 
       <ListaCompleta titulo="Todos os pagamentos do período" total={r.eventos.length}>
         <TabelaDados
@@ -549,21 +604,28 @@ function LancadasAMao({ r, manuais, editar, excluir }) {
 // ============================================================================
 //  CONTADOR: espelho do extrato (recebimentos), para o sistema contábil
 // ============================================================================
-function RelatorioContador({ r, p, incluirLoja, setIncluirLoja, baixar }) {
+function RelatorioContador({ r, p, destino, incluirLoja, setIncluirLoja, baixar }) {
   const qtdManuais = r.linhas.filter((l) => l.manual).length
   return (
     <div>
       <section className="mb-4 break-inside-avoid rounded-2xl border border-navy-100 bg-white p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-xl">
-            <h3 className="font-display text-base font-bold text-navy-900">Recebimentos de {p.tipo === 'ano' ? p.ano : p.rotulo.charAt(0).toLowerCase() + p.rotulo.slice(1)}</h3>
+            <h3 className="font-display text-base font-bold text-navy-900">
+              Recebimentos de {p.tipo === 'ano' ? p.ano : p.rotulo.charAt(0).toLowerCase() + p.rotulo.slice(1)}
+              {destino !== 'todos' && <span className="text-navy-500"> · só {DESTINOS[destino]}</span>}
+            </h3>
             <p className="mt-1 text-sm text-navy-600">
               Uma linha por valor recebido, como no extrato: <strong>data, valor, nome e destino</strong>. O arquivo vem limpo (sem título nem total) para importar direto no sistema contábil. Valores brutos, antes da tarifa do Mercado Pago.
             </p>
-            <label className="mt-3 inline-flex items-center gap-2 text-sm text-navy-800 print:hidden">
-              <input type="checkbox" checked={incluirLoja} onChange={(e) => setIncluirLoja(e.target.checked)} className="h-4 w-4" />
-              Incluir também as vendas da loja
-            </label>
+            {destino === 'todos' ? (
+              <label className="mt-3 inline-flex items-center gap-2 text-sm text-navy-800 print:hidden">
+                <input type="checkbox" checked={incluirLoja} onChange={(e) => setIncluirLoja(e.target.checked)} className="h-4 w-4" />
+                Incluir também as vendas da loja
+              </label>
+            ) : (
+              <p className="mt-3 text-xs text-navy-500 print:hidden">Para ver todos os destinos no mesmo arquivo, escolha “Todos juntos” em Destino.</p>
+            )}
           </div>
           <div className="text-right">
             <p className="text-xs font-semibold text-navy-500">Total recebido</p>
