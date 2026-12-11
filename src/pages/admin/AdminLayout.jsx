@@ -1,6 +1,7 @@
 import { NavLink, Link, Outlet } from 'react-router-dom'
 import {
   LayoutDashboard,
+  BarChart3,
   Package,
   Tags,
   ClipboardList,
@@ -26,6 +27,7 @@ import { useStore } from '../../store/StoreContext'
 // depois a loja. `grupo` abre um título no menu do computador.
 const links = [
   { to: '/admin', label: 'Painel', icon: LayoutDashboard, end: true },
+  { to: '/admin/relatorios', label: 'Relatórios', icon: BarChart3 },
   { grupo: 'Informações da APHAM', to: '/admin/sobre', label: 'Quem somos', icon: Info },
   { to: '/admin/participar', label: 'Participar', icon: UserPlus },
   { to: '/admin/equipes', label: 'Clubes e equipes', icon: Users },
@@ -56,9 +58,9 @@ export default function AdminLayout() {
     }`
 
   return (
-    <div className="min-h-screen bg-paper lg:flex">
+    <div className="min-h-screen bg-paper lg:flex print:bg-white">
       {/* Sidebar */}
-      <aside className="shrink-0 bg-navy-950 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:overflow-y-auto">
+      <aside className="shrink-0 bg-navy-950 print:hidden lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:overflow-y-auto">
         <div className="flex items-center gap-3 px-5 py-5">
           {/* A logo leva de volta ao site (no celular é o único atalho). */}
           <Link to="/" title="Voltar para o site" aria-label="Voltar para o site" className="rounded-lg transition-opacity hover:opacity-80">
@@ -97,7 +99,7 @@ export default function AdminLayout() {
       </aside>
 
       {/* Conteúdo */}
-      <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">
+      <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10 print:p-0">
         <div className="mx-auto max-w-5xl">
           <Outlet />
         </div>
