@@ -5,8 +5,10 @@
 //
 //  O que conta:
 //  - Doações: parcelas aprovadas de padrinhos e parceiros, doações únicas
-//    aprovadas (doacoes_online, sem as adesões de teste) e as doações da Lei de
-//    Incentivo cadastradas no painel. Devolvidas/estornadas não contam.
+//    aprovadas (doacoes_online, sem as adesões de teste), as doações recebidas
+//    por fora do site e lançadas à mão no painel (tipo 'manual', ex.: Pix direto
+//    na chave da APHAM) e as doações da Lei de Incentivo cadastradas no painel.
+//    Devolvidas/estornadas não contam.
 //  - Loja: pedidos pagos (online aprovado; Pix/a combinar já confirmados pela
 //    APHAM) e não cancelados. Pedidos em aberto aparecem à parte.
 // ============================================================================
@@ -14,9 +16,23 @@
 export const SERIES_DOACAO = [
   { id: 'padrinho', nome: 'Padrinhos (kits)', cor: '#257de0' },
   { id: 'parceiro', nome: 'Parceiros (empresas)', cor: '#f47230' },
-  { id: 'unica', nome: 'Doação única', cor: '#00b894' },
+  { id: 'unica', nome: 'Doações avulsas', cor: '#00b894' },
   { id: 'lei', nome: 'Lei de Incentivo', cor: '#f2a600' },
 ]
+// Destino de cada doação (o mesmo que sai no recibo), para o contador.
+export const DESTINOS = {
+  padrinho: 'Apadrinhe o Kit do Aluno Atleta',
+  parceiro: 'Parceiros do Projeto',
+  unica: 'Doação livre para a APHAM',
+  lei: 'Lei de Incentivo ao Esporte',
+}
+// Doações lançadas à mão: por onde o dinheiro chegou.
+export const FORMAS_MANUAIS = {
+  pix: 'Pix na chave da APHAM',
+  transferencia: 'Transferência / TED',
+  deposito: 'Depósito',
+  dinheiro: 'Dinheiro',
+}
 export const SERIES_LOJA = [
   { id: 'apham', nome: 'Produtos da APHAM', cor: '#257de0' },
   { id: 'parceiras', nome: 'Lojas parceiras', cor: '#f47230' },
@@ -182,6 +198,13 @@ const formaDe = (m) => {
   return 'Cartão'
 }
 const nomeDoador = (d) => (d.perfil === 'parceiro' ? d.empresa || d.nome : d.nome) || 'Sem nome'
+const chaveNome = (nome) =>
+  String(nome || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
 
 // Cada valor recebido vira um "evento": { dia, valor, fonte, forma, nome, doador }.
 export function eventosDoacao({ online = [], lei = [] }) {
@@ -202,6 +225,22 @@ export function eventosDoacao({ online = [], lei = [] }) {
           ref: `Parcela ${pg.parcela ?? ''}`.trim(),
         })
       }
+    } else if (d.tipo === 'manual') {
+      // Recebida por fora do site (Pix na chave, transferência, dinheiro) e lançada no painel.
+      const fonte = ['padrinho', 'parceiro', 'unica'].includes(d.destino) ? d.destino : 'unica'
+      const nome = String(d.nome || '').trim()
+      ev.push({
+        dia: diaBelem(d.dia),
+        valor: arred(d.valor),
+        fonte,
+        forma: FORMAS_MANUAIS[d.forma] || FORMAS_MANUAIS.pix,
+        nome: nome || 'Anônimo',
+        doador: nome ? `nm:${chaveNome(nome)}` : `man:${d.id}`,
+        ref: 'Lançada no painel',
+        manual: true,
+        id: d.id,
+        obs: d.obs || '',
+      })
     } else if (d.tipo === 'avulsa' && d.status === 'aprovada') {
       ev.push({
         dia: diaBelem(d.pagoEm || d.pagamento?.atualizadoEm || d.criadoEm),
@@ -218,7 +257,7 @@ export function eventosDoacao({ online = [], lei = [] }) {
     if (!(Number(d.valor) > 0)) continue
     ev.push({ dia: diaBelem(d.data), valor: arred(d.valor), fonte: 'lei', forma: '', nome: d.nome || 'Sem nome', doador: `lei:${String(d.nome || d.id).toLowerCase()}`, ref: 'Lei de Incentivo' })
   }
-  return ev.filter((e) => e.dia && e.valor > 0)
+  return ev.filter((e) => e.dia && e.valor > 0).map((e) => ({ ...e, destino: DESTINOS[e.fonte] }))
 }
 
 // Entradas (1º pagamento aprovado) e saídas (cancelamento de quem já tinha pago).
@@ -475,10 +514,10 @@ export function csvDoacoes(r) {
   return csv([
     [`Relatório de doações — ${r.periodo.rotulo}`],
     [],
-    ['Data', 'Origem', 'Doador(a)', 'Forma', 'Referência', 'Valor (R$)'],
-    ...r.eventos.map((e) => [dataBRdia(e.dia), nomeFonte[e.fonte], e.nome, e.forma || '—', e.ref, e.valor]),
+    ['Data', 'Origem', 'Destino', 'Doador(a)', 'Forma', 'Referência', 'Valor (R$)'],
+    ...r.eventos.map((e) => [dataBRdia(e.dia), nomeFonte[e.fonte], e.destino, e.nome, e.forma || '—', e.ref, e.valor]),
     [],
-    ['Total', '', '', '', '', r.total],
+    ['Total', '', '', '', '', '', r.total],
   ])
 }
 export function csvLoja(r) {
@@ -502,4 +541,31 @@ export function csvLoja(r) {
     [],
     ['Total', '', '', '', '', '', '', '', '', '', r.faturamento],
   ])
+}
+
+// ============================================================================
+//  CONTADOR: espelho do extrato (só os recebimentos), para importar no sistema
+//  contábil. Uma linha por valor recebido: Data, Valor, Nome, Destino.
+//  Sem título nem linha de total no arquivo, para a importação não tropeçar.
+// ============================================================================
+export function extratoContador({ online = [], lei = [], pedidos = [], periodo: p, incluirLoja = false }) {
+  const linhas = eventosDoacao({ online, lei })
+    .filter((e) => dentro(e.dia, p))
+    .map((e) => ({ dia: e.dia, valor: e.valor, nome: e.nome, destino: e.destino, tipo: 'doacao', fonte: e.fonte, manual: !!e.manual }))
+  if (incluirLoja) {
+    for (const o of pedidos) {
+      if (!pedidoPago(o)) continue
+      const dia = diaBelem(o.data || o.criadoEm)
+      if (!dentro(dia, p) || !(Number(o.total) > 0)) continue
+      linhas.push({ dia, valor: arred(o.total), nome: o.cliente?.nome || 'Cliente da loja', destino: `Venda na loja${o.numero ? ` (pedido ${o.numero})` : ''}`, tipo: 'loja' })
+    }
+  }
+  linhas.sort((a, b) => a.dia.localeCompare(b.dia) || a.nome.localeCompare(b.nome, 'pt-BR'))
+  const porDestino = ranking(linhas, (l) => (l.tipo === 'loja' ? 'Vendas da loja' : l.destino))
+  return { linhas, total: soma(linhas), porDestino }
+}
+// Valor sem separador de milhar e com vírgula (1234,56), como os sistemas contábeis importam.
+const valorContabil = (v) => (Math.round((Number(v) || 0) * 100) / 100).toFixed(2).replace('.', ',')
+export function csvContador(linhas) {
+  return csv([['Data', 'Valor', 'Nome', 'Destino'], ...linhas.map((l) => [dataBRdia(l.dia), valorContabil(l.valor), l.nome, l.destino])])
 }

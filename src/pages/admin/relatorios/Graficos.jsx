@@ -144,9 +144,9 @@ export function Cartao({ titulo, subtitulo, tabela, children, className = '' }) 
   )
 }
 
-export function TabelaDados({ colunas, linhas, rodape }) {
+export function TabelaDados({ colunas, linhas, rodape, inteira = false }) {
   return (
-    <div className="max-h-80 overflow-auto rounded-xl border border-navy-100">
+    <div className={`overflow-auto rounded-xl border border-navy-100 ${inteira ? '' : 'max-h-80 print:max-h-none'}`}>
       <table className="w-full text-sm">
         <thead className="sticky top-0 bg-paper text-left text-xs text-navy-500">
           <tr>

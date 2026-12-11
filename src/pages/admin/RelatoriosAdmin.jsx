@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Download, HandHeart, Loader2, Printer, ShoppingBag } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, HandHeart, Loader2, Pencil, Plus, Printer, ShoppingBag, Trash2 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { isSupabaseEnabled, supabase } from '../../lib/supabaseClient'
 import {
+  DESTINOS,
+  FORMAS_MANUAIS,
   SERIES_DOACAO,
   SERIES_LOJA,
   TIPOS_PERIODO,
+  csvContador,
   csvDoacoes,
   csvLoja,
   dataBRdia,
   deslocar,
+  extratoContador,
   formaPedido,
   hojeBelem,
   periodo,
@@ -19,6 +23,7 @@ import {
   relatorioLoja,
 } from '../../lib/relatorios'
 import { PageTitle } from './ui'
+import RegistrarDoacao from './relatorios/RegistrarDoacao'
 import { Cartao, Colunas, Destaque, EntradasSaidas, Linhas, Medidor, Numero, Partes, Ranking, TabelaDados, Tendencia, Variacao, fmt } from './relatorios/Graficos'
 
 // ============================================================================
@@ -58,7 +63,7 @@ function baixar(nome, texto) {
 function usePeriodoNaUrl() {
   const [params, setParams] = useSearchParams()
   const hoje = hojeBelem()
-  const aba = params.get('aba') === 'loja' ? 'loja' : 'doacoes'
+  const aba = ['loja', 'contador'].includes(params.get('aba')) ? params.get('aba') : 'doacoes'
   const tipo = TIPOS_PERIODO.some((t) => t.id === params.get('tipo')) ? params.get('tipo') : 'mes'
   const ano = Number(params.get('ano'))
   const idx = Number(params.get('i'))
@@ -92,6 +97,36 @@ export default function RelatoriosAdmin() {
   const { aba, p, hoje, setAba, setTipo, andar } = usePeriodoNaUrl()
   const [online, setOnline] = useState(null)
   const [erro, setErro] = useState('')
+  const [lancando, setLancando] = useState(null) // null | {} (nova) | doação lançada (editar)
+  const [aviso, setAviso] = useState('')
+  const [incluirLoja, setIncluirLoja] = useState(() => {
+    try {
+      return localStorage.getItem('apham:contador-loja') === '1'
+    } catch {
+      return false
+    }
+  })
+  const mudarIncluirLoja = (v) => {
+    setIncluirLoja(v)
+    try {
+      localStorage.setItem('apham:contador-loja', v ? '1' : '0')
+    } catch {
+      /* sem armazenamento: só não lembra a escolha */
+    }
+  }
+  const manuais = useMemo(() => (online || []).filter((d) => d.tipo === 'manual'), [online])
+  const lancada = (d) => {
+    setOnline((l) => [...(l || []).filter((x) => x.id !== d.id), d])
+    setLancando(null)
+    setAviso(`Doação de ${fmt.brl(d.valor)} (${dataBRdia(d.dia)}) salva. Ela já aparece nos relatórios.`)
+    setTimeout(() => setAviso(''), 6000)
+  }
+  const excluir = async (d) => {
+    if (!window.confirm(`Excluir a doação de ${fmt.brl(d.valor)} de ${d.nome || 'Anônimo'} (${dataBRdia(d.dia)})?`)) return
+    const { error } = await supabase.from('doacoes_online').delete().eq('id', d.id)
+    if (error) return window.alert(`Não consegui excluir: ${error.message}`)
+    setOnline((l) => (l || []).filter((x) => x.id !== d.id))
+  }
 
   useEffect(() => {
     let vivo = true
@@ -108,6 +143,7 @@ export default function RelatoriosAdmin() {
   }, [])
 
   const rDoacoes = useMemo(() => (online ? relatorioDoacoes({ online, lei: doacoes, periodo: p, settings, hoje }) : null), [online, doacoes, p.tipo, p.ano, p.idx, settings, hoje]) // eslint-disable-line react-hooks/exhaustive-deps
+  const rContador = useMemo(() => (online ? extratoContador({ online, lei: doacoes, pedidos: orders, periodo: p, incluirLoja }) : null), [online, doacoes, orders, p.tipo, p.ano, p.idx, incluirLoja]) // eslint-disable-line react-hooks/exhaustive-deps
   const rLoja = useMemo(() => relatorioLoja({ pedidos: orders, produtos, categorias, lojas, periodo: p, hoje }), [orders, produtos, categorias, lojas, p.tipo, p.ano, p.idx, hoje]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const temProximo = deslocar(p, 1).inicio <= hoje
@@ -117,6 +153,7 @@ export default function RelatoriosAdmin() {
   const planilha = () => {
     const sufixo = `${p.tipo}-${p.ano}${p.tipo === 'ano' ? '' : `-${p.idx + 1}`}`
     if (aba === 'loja') baixar(`relatorio-loja-${sufixo}.csv`, csvLoja(rLoja))
+    else if (aba === 'contador') rContador && baixar(`contador-recebimentos-${sufixo}.csv`, csvContador(rContador.linhas))
     else if (rDoacoes) baixar(`relatorio-doacoes-${sufixo}.csv`, csvDoacoes(rDoacoes))
   }
 
@@ -126,7 +163,7 @@ export default function RelatoriosAdmin() {
       <div className="mb-6 hidden border-b border-navy-200 pb-4 print:block">
         <p className="text-xs font-semibold uppercase tracking-widest text-navy-500">APHAM · Associação Paraense de Handebol do Marajó</p>
         <h1 className="mt-1 font-display text-2xl font-extrabold text-navy-900">
-          {aba === 'loja' ? 'Relatório da loja' : 'Relatório de doações'} — {p.rotulo}
+          {aba === 'loja' ? 'Relatório da loja' : aba === 'contador' ? 'Recebimentos para a contabilidade' : 'Relatório de doações'} — {p.rotulo}
         </h1>
         <p className="mt-1 text-xs text-navy-500">
           Gerado em {dataBRdia(hoje)}
@@ -136,8 +173,14 @@ export default function RelatoriosAdmin() {
 
       <div className="print:hidden">
         <PageTitle title="Relatórios" subtitle="Doações e loja por mês, trimestre, semestre ou ano. Passe o mouse (ou toque) nos gráficos para ver os valores.">
-          <div className="flex gap-2">
-            <button type="button" onClick={planilha} disabled={aba === 'doacoes' && !rDoacoes} className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-2 text-sm font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-50" title="Baixar planilha (abre no Excel)">
+          <div className="flex flex-wrap gap-2">
+            {aba !== 'loja' && (
+              <button type="button" onClick={() => setLancando({})} className="inline-flex items-center gap-1.5 rounded-xl bg-cyan-500 px-3 py-2 text-sm font-semibold text-white hover:bg-cyan-600" title="Lançar uma doação recebida por fora do site">
+                <Plus className="h-4 w-4" />
+                <span>Registrar doação</span>
+              </button>
+            )}
+            <button type="button" onClick={planilha} disabled={aba !== 'loja' && !online} className="inline-flex items-center gap-1.5 rounded-xl border border-navy-200 bg-white px-3 py-2 text-sm font-semibold text-navy-700 hover:bg-navy-50 disabled:opacity-50" title="Baixar planilha (abre no Excel)">
               <Download className="h-4 w-4" />
               <span>Planilha</span>
             </button>
@@ -156,6 +199,7 @@ export default function RelatoriosAdmin() {
             {[
               { id: 'doacoes', nome: 'Doações', Icone: HandHeart },
               { id: 'loja', nome: 'Loja', Icone: ShoppingBag },
+              { id: 'contador', nome: 'Contador', Icone: FileSpreadsheet },
             ].map(({ id, nome, Icone }) => (
               <button
                 key={id}
@@ -200,18 +244,35 @@ export default function RelatoriosAdmin() {
         </div>
       </div>
 
-      {emAndamento && (
+      {emAndamento && aba !== 'contador' && (
         <p className="mb-4 rounded-xl bg-cyan-50 px-4 py-2 text-xs text-navy-700 print:hidden">
           Este {p.nomeTipo} ainda está em andamento: os números vão até hoje ({dataBRdia(hoje)}). Para a comparação ser justa, as porcentagens comparam com o {p.nomeTipo} anterior até o mesmo ponto ({dataBRdia(deslocar(p, -1).inicio)} a{' '}
           {dataBRdia(rLoja.comparacao.ate)}).
         </p>
       )}
 
-      {aba === 'doacoes' ? (
+      {aviso && (
+        <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 print:hidden">
+          ✓ {aviso}
+        </p>
+      )}
+      {lancando && <RegistrarDoacao inicial={lancando.id ? lancando : null} existentes={manuais} onSalvo={lancada} onFechar={() => setLancando(null)} />}
+
+      {aba === 'contador' ? (
+        erro ? (
+          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Não consegui carregar as doações online: {erro}</p>
+        ) : rContador ? (
+          <RelatorioContador r={rContador} p={p} incluirLoja={incluirLoja} setIncluirLoja={mudarIncluirLoja} baixar={planilha} />
+        ) : (
+          <p className="flex items-center gap-2 py-16 text-sm text-navy-500">
+            <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
+          </p>
+        )
+      ) : aba === 'doacoes' ? (
         erro ? (
           <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">Não consegui carregar as doações online: {erro}</p>
         ) : rDoacoes ? (
-          <RelatorioDoacoes r={rDoacoes} />
+          <RelatorioDoacoes r={rDoacoes} editar={setLancando} excluir={excluir} manuais={manuais} />
         ) : (
           <p className="flex items-center gap-2 py-16 text-sm text-navy-500">
             <Loader2 className="h-4 w-4 animate-spin" /> Carregando as doações…
@@ -278,7 +339,7 @@ function ListaCompleta({ titulo, total, children }) {
 // ============================================================================
 //  DOAÇÕES
 // ============================================================================
-function RelatorioDoacoes({ r }) {
+function RelatorioDoacoes({ r, editar, excluir, manuais }) {
   const { periodo: p, anterior: ant } = r
   const antCurto = rotuloComparacao(r)
   const totais = Object.fromEntries(SERIES_DOACAO.map((s) => [s.id, r.porFonte.find((f) => f.id === s.id)?.valor || 0]))
@@ -412,19 +473,145 @@ function RelatorioDoacoes({ r }) {
         />
       </Cartao>
 
+      <LancadasAMao r={r} manuais={manuais} editar={editar} excluir={excluir} />
+
       <ListaCompleta titulo="Todos os pagamentos do período" total={r.eventos.length}>
         <TabelaDados
           colunas={[
             { id: 'data', nome: 'Data' },
-            { id: 'origem', nome: 'Origem', texto: true },
+            { id: 'destino', nome: 'Destino', texto: true },
             { id: 'nome', nome: 'Doador(a)', texto: true },
             { id: 'forma', nome: 'Forma', texto: true },
             { id: 'valor', nome: 'Valor', formato: fmt.brl },
           ]}
-          linhas={r.eventos.map((e) => ({ data: dataBRdia(e.dia), origem: nomeFonte[e.fonte], nome: e.nome, forma: e.forma || '—', valor: e.valor }))}
+          linhas={r.eventos.map((e) => ({ data: dataBRdia(e.dia), destino: e.destino, nome: e.manual ? `${e.nome} (lançada à mão)` : e.nome, forma: e.forma || '—', valor: e.valor }))}
           rodape={{ data: 'Total', valor: r.total }}
         />
       </ListaCompleta>
+    </div>
+  )
+}
+
+// Doações recebidas por fora do site e lançadas no painel (editar/excluir).
+function LancadasAMao({ r, manuais, editar, excluir }) {
+  const doPeriodo = r.eventos.filter((e) => e.manual)
+  const porId = Object.fromEntries(manuais.map((d) => [d.id, d]))
+  const total = doPeriodo.reduce((t, e) => t + e.valor, 0)
+  return (
+    <section className="mb-4 break-inside-avoid rounded-2xl border border-navy-100 bg-white p-5">
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="font-display text-base font-bold text-navy-900">
+            Recebidas por fora do site <span className="text-sm font-semibold text-navy-400">({doPeriodo.length})</span>
+          </h3>
+          <p className="mt-0.5 text-xs text-navy-500">Pix direto na chave da APHAM, transferência, depósito ou dinheiro, lançados à mão.</p>
+        </div>
+        {doPeriodo.length > 0 && <p className="text-sm font-bold tabular-nums text-navy-900">{fmt.brl(total)}</p>}
+      </div>
+      {doPeriodo.length === 0 ? (
+        <p className="rounded-xl bg-paper px-4 py-3 text-sm text-navy-500">
+          Nenhuma neste período. Recebeu um Pix direto na chave, uma transferência ou dinheiro? Clique em <strong className="text-navy-800">Registrar doação</strong>, lá em cima.
+        </p>
+      ) : (
+        <ul className="divide-y divide-navy-50">
+          {doPeriodo.map((e) => {
+            const d = porId[e.id]
+            return (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-sm">
+                <span className="w-20 shrink-0 tabular-nums text-navy-500">{dataBRdia(e.dia)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold text-navy-900">{e.nome}</span>
+                  <span className="block truncate text-xs text-navy-500">
+                    {e.destino} · {e.forma}
+                    {e.obs ? ` · ${e.obs}` : ''}
+                  </span>
+                </span>
+                <span className="font-bold tabular-nums text-navy-900">{fmt.brl(e.valor)}</span>
+                {d && (
+                  <span className="flex gap-1 print:hidden">
+                    <button type="button" onClick={() => editar(d)} aria-label={`Editar a doação de ${e.nome}`} className="rounded-lg p-1.5 text-navy-500 hover:bg-navy-50 hover:text-navy-800">
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button type="button" onClick={() => excluir(d)} aria-label={`Excluir a doação de ${e.nome}`} className="rounded-lg p-1.5 text-navy-500 hover:bg-red-50 hover:text-red-600">
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+// ============================================================================
+//  CONTADOR: espelho do extrato (recebimentos), para o sistema contábil
+// ============================================================================
+function RelatorioContador({ r, p, incluirLoja, setIncluirLoja, baixar }) {
+  const qtdManuais = r.linhas.filter((l) => l.manual).length
+  return (
+    <div>
+      <section className="mb-4 break-inside-avoid rounded-2xl border border-navy-100 bg-white p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="max-w-xl">
+            <h3 className="font-display text-base font-bold text-navy-900">Recebimentos de {p.tipo === 'ano' ? p.ano : p.rotulo.charAt(0).toLowerCase() + p.rotulo.slice(1)}</h3>
+            <p className="mt-1 text-sm text-navy-600">
+              Uma linha por valor recebido, como no extrato: <strong>data, valor, nome e destino</strong>. O arquivo vem limpo (sem título nem total) para importar direto no sistema contábil. Valores brutos, antes da tarifa do Mercado Pago.
+            </p>
+            <label className="mt-3 inline-flex items-center gap-2 text-sm text-navy-800 print:hidden">
+              <input type="checkbox" checked={incluirLoja} onChange={(e) => setIncluirLoja(e.target.checked)} className="h-4 w-4" />
+              Incluir também as vendas da loja
+            </label>
+          </div>
+          <div className="text-right">
+            <p className="text-xs font-semibold text-navy-500">Total recebido</p>
+            <p className="text-3xl font-bold tabular-nums text-navy-900">{fmt.brl(r.total)}</p>
+            <p className="text-xs text-navy-500">
+              {fmt.int(r.linhas.length)} {r.linhas.length === 1 ? 'lançamento' : 'lançamentos'}
+              {qtdManuais ? ` · ${qtdManuais} lançado${qtdManuais === 1 ? '' : 's'} à mão` : ''}
+            </p>
+            <button type="button" onClick={baixar} disabled={!r.linhas.length} className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-navy-800 px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-50 print:hidden">
+              <Download className="h-4 w-4" />
+              Baixar para o sistema contábil
+            </button>
+          </div>
+        </div>
+        {r.porDestino.length > 0 && (
+          <div className="mt-4 grid gap-2 border-t border-navy-50 pt-4 sm:grid-cols-2">
+            {r.porDestino.map((d) => (
+              <div key={d.nome} className="flex items-baseline justify-between gap-3 rounded-xl bg-paper px-3 py-2 text-sm">
+                <span className="text-navy-700">
+                  {d.nome} <span className="text-xs text-navy-400">({d.qtd})</span>
+                </span>
+                <span className="font-semibold tabular-nums text-navy-900">{fmt.brl(d.valor)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section className="rounded-2xl border border-navy-100 bg-white p-5">
+        {r.linhas.length === 0 ? (
+          <p className="py-6 text-center text-sm text-navy-500">Nenhum recebimento neste período.</p>
+        ) : (
+          <TabelaDados
+            inteira
+            colunas={[
+              { id: 'data', nome: 'Data' },
+              { id: 'valor', nome: 'Valor', formato: fmt.brl },
+              { id: 'nome', nome: 'Nome', texto: true },
+              { id: 'destino', nome: 'Destino', texto: true },
+            ]}
+            linhas={r.linhas.map((l) => ({ data: dataBRdia(l.dia), valor: l.valor, nome: l.nome, destino: l.destino }))}
+            rodape={{ data: 'Total', valor: r.total }}
+          />
+        )}
+      </section>
+      <p className="mt-3 text-xs text-navy-500 print:hidden">
+        Destinos: {Object.values(DESTINOS).join(' · ')}. Formas aceitas no lançamento à mão: {Object.values(FORMAS_MANUAIS).join(', ')}.
+      </p>
     </div>
   )
 }
