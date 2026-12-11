@@ -53,6 +53,11 @@ export default function ApadrinhamentoAdmin() {
   const [ocupado, setOcupado] = useState('')
   const [meta, setMeta] = useState(String(settings.metaPadrinhos || 150))
   const [metaPar, setMetaPar] = useState(String(settings.metaParceiros || 30))
+  const [salvoMetas, setSalvoMetas] = useState('') // '' | 'salvando' | 'ok' | 'erro'
+  useEffect(() => {
+    setMeta(String(settings.metaPadrinhos || 150))
+    setMetaPar(String(settings.metaParceiros || 30))
+  }, [settings.metaPadrinhos, settings.metaParceiros])
   const [aba, setAba] = useState('padrinhos') // padrinhos | parceiros
   // E-mails de exemplo: um de cada tipo, para conferir sem pagar.
   const [paraTeste, setParaTeste] = useState('')
@@ -144,6 +149,30 @@ export default function ApadrinhamentoAdmin() {
     }
   }
   const [responsavel, setResponsavel] = useState(settings.reciboResponsavel || '')
+  const [salvoResp, setSalvoResp] = useState('') // '' | 'salvando' | 'ok' | 'erro'
+  // As configurações podem chegar do banco depois de a página abrir (outro aparelho).
+  useEffect(() => {
+    setResponsavel(settings.reciboResponsavel || '')
+  }, [settings.reciboResponsavel])
+  // Salva nas configurações e confere no banco que ficou gravado (o salvamento roda
+  // em segundo plano e não avisa se falhar, por exemplo com o login expirado).
+  const salvarConferindo = async (patch, setEstado) => {
+    updateSettings(patch)
+    if (!isSupabaseEnabled) return setEstado('ok')
+    setEstado('salvando')
+    for (let i = 0; i < 8; i++) {
+      await new Promise((r) => setTimeout(r, 600))
+      const { data } = await supabase.from('settings').select('data').eq('id', 1).maybeSingle()
+      if (Object.entries(patch).every(([k, v]) => String(data?.data?.[k] ?? '') === String(v))) return setEstado('ok')
+    }
+    setEstado('erro')
+  }
+  const salvarResponsavel = () => {
+    const nome = responsavel.trim()
+    setResponsavel(nome)
+    salvarConferindo({ reciboResponsavel: nome }, setSalvoResp)
+  }
+  const salvarMetas = () => salvarConferindo({ metaPadrinhos: Math.max(1, Number(meta) || 150), metaParceiros: Math.max(1, Number(metaPar) || 30) }, setSalvoMetas)
 
   const mensagemWpp = (d) => {
     const nome = String(d.nome).split(' ')[0]
@@ -466,20 +495,35 @@ export default function ApadrinhamentoAdmin() {
         <div className="mt-4 flex flex-wrap items-end gap-3">
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-navy-800">Meta de kits (padrinhos)</span>
-            <input type="number" min="1" value={meta} onChange={(e) => setMeta(e.target.value)} className={`${inputCls} w-32`} />
+            <input
+              type="number"
+              min="1"
+              value={meta}
+              onChange={(e) => {
+                setMeta(e.target.value)
+                setSalvoMetas('')
+              }}
+              className={`${inputCls} w-32`}
+            />
           </label>
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-navy-800">Meta de parceiros</span>
-            <input type="number" min="1" value={metaPar} onChange={(e) => setMetaPar(e.target.value)} className={`${inputCls} w-32`} />
+            <input
+              type="number"
+              min="1"
+              value={metaPar}
+              onChange={(e) => {
+                setMetaPar(e.target.value)
+                setSalvoMetas('')
+              }}
+              className={`${inputCls} w-32`}
+            />
           </label>
-          <button
-            type="button"
-            onClick={() => updateSettings({ metaPadrinhos: Math.max(1, Number(meta) || 150), metaParceiros: Math.max(1, Number(metaPar) || 30) })}
-            className="rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900"
-          >
+          <BotaoSalvar estado={salvoMetas} onClick={salvarMetas}>
             Salvar metas
-          </button>
+          </BotaoSalvar>
         </div>
+        <AvisoSalvo estado={salvoMetas}>✓ Metas salvas! Os contadores do site já usam os novos números.</AvisoSalvo>
         <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-3">
           <label className="block">
             <span className="mb-1.5 block text-sm font-semibold text-navy-800">Ano da campanha</span>
@@ -500,15 +544,25 @@ export default function ApadrinhamentoAdmin() {
         <div className="mt-5 flex flex-wrap items-end gap-3">
           <label className="block min-w-[16rem] flex-1">
             <span className="mb-1.5 block text-sm font-semibold text-navy-800">Responsável pelos recibos (nome e cargo)</span>
-            <input value={responsavel} onChange={(e) => setResponsavel(e.target.value)} placeholder="Ex.: Maria da Silva – Presidente" maxLength={80} className={inputCls} />
+            <input
+              value={responsavel}
+              onChange={(e) => {
+                setResponsavel(e.target.value)
+                setSalvoResp('')
+              }}
+              placeholder="Ex.: Maria da Silva – Presidente"
+              maxLength={80}
+              className={inputCls}
+            />
             <span className="mt-1 block text-xs text-navy-400">
               Aparece na linha de assinatura do recibo em PDF que vai para cada doador a cada pagamento aprovado. Em branco, sai “Diretoria da APHAM”.
             </span>
           </label>
-          <button type="button" onClick={() => updateSettings({ reciboResponsavel: responsavel.trim() })} className="mb-6 rounded-xl bg-navy-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-900">
+          <BotaoSalvar estado={salvoResp} onClick={salvarResponsavel} className="mb-6">
             Salvar
-          </button>
+          </BotaoSalvar>
         </div>
+        <AvisoSalvo estado={salvoResp}>✓ Salvo! Os próximos recibos já saem com {responsavel ? 'esse nome' : '“Diretoria da APHAM”'}.</AvisoSalvo>
         <AssinaturaRecibo responsavel={responsavel.trim()} />
         <label className="mt-5 flex items-start gap-2 text-sm font-medium text-navy-800">
           <input type="checkbox" checked={settings.lembretesDoacao !== false} onChange={(e) => updateSettings({ lembretesDoacao: e.target.checked })} className="mt-0.5 h-4 w-4 rounded border-navy-300 text-cyan-500" />
@@ -522,4 +576,25 @@ export default function ApadrinhamentoAdmin() {
       </Card>
     </div>
   )
+}
+
+// Botão de salvar configuração: mostra "Salvando…" e depois "Salvo" (conferido no banco).
+function BotaoSalvar({ estado, onClick, className = '', children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={estado === 'salvando'}
+      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-70 ${estado === 'ok' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-navy-800 hover:bg-navy-900'} ${className}`}
+    >
+      {estado === 'salvando' ? <Loader2 className="h-4 w-4 animate-spin" /> : estado === 'ok' ? <Check className="h-4 w-4" /> : null}
+      {estado === 'salvando' ? 'Salvando…' : estado === 'ok' ? 'Salvo' : children}
+    </button>
+  )
+}
+function AvisoSalvo({ estado, children }) {
+  if (estado === 'ok') return <p className="mt-2 text-sm font-semibold text-emerald-700">{children}</p>
+  if (estado === 'erro')
+    return <p className="mt-2 text-sm font-semibold text-red-600">Não consegui confirmar que salvou. Confira se o login do painel não expirou (saia e entre de novo) e tente outra vez.</p>
+  return null
 }
