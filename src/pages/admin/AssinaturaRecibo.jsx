@@ -77,8 +77,11 @@ export async function limparAssinatura(file) {
       alfa[j] = Math.max(0, Math.min(255, ((p - lum[j] - 28) / 60) * 255))
     }
 
-    // O que encosta na borda da foto não é a assinatura (beirada do papel, mesa, dedo).
-    const fila = new Int32Array(w * h)
+    // Foto com mesa, beirada do papel ou sombra forte: o que encosta na borda da foto
+    // não é a assinatura. Em fundo branco uniforme (assinatura escaneada ou recortada
+    // bem rente), nada é apagado, para não perder traços que tocam a borda.
+    const fundoIrregular = ordenado[0] < papelMin || ordenado[ordenado.length - 1] - ordenado[Math.floor(ordenado.length * 0.1)] > 40
+    const fila = new Int32Array(fundoIrregular ? w * h : 0)
     let ini = 0
     let fim = 0
     const marcar = (j) => {
@@ -87,13 +90,15 @@ export async function limparAssinatura(file) {
         fila[fim++] = j
       }
     }
-    for (let x = 0; x < w; x++) {
-      marcar(x)
-      marcar((h - 1) * w + x)
-    }
-    for (let y = 0; y < h; y++) {
-      marcar(y * w)
-      marcar(y * w + w - 1)
+    if (fundoIrregular) {
+      for (let x = 0; x < w; x++) {
+        marcar(x)
+        marcar((h - 1) * w + x)
+      }
+      for (let y = 0; y < h; y++) {
+        marcar(y * w)
+        marcar(y * w + w - 1)
+      }
     }
     while (ini < fim) {
       const j = fila[ini++]
@@ -124,7 +129,11 @@ export async function limparAssinatura(file) {
     y1 = Math.min(h - 1, y1 + pad)
     const cw = x1 - x0 + 1
     const ch = y1 - y0 + 1
-    if (cw * ch > w * h * 0.85) throw new Error('A foto parece não ter fundo branco. Fotografe só a assinatura, em papel branco, bem de perto.')
+    // Tinta demais (ou espalhada pela foto toda num fundo irregular) = não é papel branco.
+    // Assinatura recortada bem rente, em fundo branco, ocupa a imagem toda e tudo bem.
+    const tinta = cols.reduce((a, n) => a + n, 0)
+    if (tinta > w * h * 0.25 || (fundoIrregular && cw * ch > w * h * 0.85))
+      throw new Error('A foto parece não ter fundo branco. Fotografe só a assinatura, em papel branco, bem de perto.')
 
     // Saída: até 800 × 240 px, tinta azul-escura sobre fundo transparente.
     const k = Math.min(1, 800 / cw, 240 / ch)
