@@ -13,7 +13,8 @@ import { isSupabaseEnabled, supabase } from '../lib/supabaseClient'
 import * as sb from './sync'
 import { tituloYoutube } from '../lib/youtube'
 import { limparNovidade, limparSettings } from './limpeza'
-import { comissaoPct, descontoPixPct, slugLoja } from './lojas'
+import { arred, comissaoPct, descontoPixPct, fatorCartao, precoVitrine, slugLoja } from './lojas'
+import { precoFinal } from './format'
 import { resumoPublico, hojeISO } from '../lib/doacoes'
 import { dividirNovidades, qtdNews, comFotosDaLoja } from '../lib/novidades'
 
@@ -649,6 +650,28 @@ export function StoreProvider({ children }) {
         .map((p) => (p.lojaId ? { ...p, lojaNome: lojasPorId[p.lojaId]?.nome || '' } : p)),
     [produtos, lojasPorId]
   )
+  // Acréscimo do cartão quando o preço cadastrado é o do Pix (chave no painel de Produtos).
+  const fator = fatorCartao(settings)
+  // O carrinho guarda o preço de quando o item entrou: acompanha mudanças de preço,
+  // de comissão e da chave do Pix (o servidor recalcula tudo de qualquer jeito).
+  useEffect(() => {
+    if (!produtos.length) return
+    const porId = Object.fromEntries(produtos.map((p) => [p.id, p]))
+    setCart((c) => {
+      let mudou = false
+      const n = c.map((i) => {
+        const p = porId[i.id]
+        if (!p) return i
+        const preco = precoVitrine(p, pct, fator)
+        const precoPix = !p.lojaId && fator !== 1 ? arred(precoFinal(p)) : undefined
+        if (preco === i.preco && precoPix === i.precoPix) return i
+        mudou = true
+        const { precoPix: _velho, ...resto } = i
+        return { ...resto, preco, ...(precoPix != null ? { precoPix } : {}), ...(i.lojaId ? { comissaoPct: pct } : {}) }
+      })
+      return mudou ? n : c
+    })
+  }, [produtos, pct, fator, setCart])
   // APHAM News (as mais recentes) e Mais Antigas (o resto + as arquivadas).
   // A novidade da loja ganha as fotos dos produtos à venda.
   const { noNews: newsAtuais, antigas: newsAntigas } = useMemo(() => {
@@ -867,6 +890,7 @@ export function StoreProvider({ children }) {
     // Lojas parceiras
     comissao: pct,
     descontoPix: descontoPixPct(settings),
+    fatorCartao: fator,
     lojas,
     lojasAprovadas,
     lojasPorId,

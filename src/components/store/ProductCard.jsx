@@ -7,8 +7,8 @@ import { precoVitrine, precoCheioVitrine, precoPixVitrine, itemCarrinho } from '
 import ProductImage from './ProductImage'
 
 export default function ProductCard({ produto }) {
-  const { addToCart, toggleFavorito, isFavorito, comissao, descontoPix } = useStore()
-  const noPix = precoPixVitrine(produto, comissao, descontoPix)
+  const { addToCart, toggleFavorito, isFavorito, comissao, descontoPix, fatorCartao } = useStore()
+  const noPix = precoPixVitrine(produto, comissao, descontoPix, fatorCartao)
   const toast = useToast()
   const navigate = useNavigate()
   const temPromo = produto.precoPromo != null && produto.precoPromo !== ''
@@ -21,7 +21,7 @@ export default function ProductCard({ produto }) {
       navigate(`/loja/produto/${produto.id}`)
       return
     }
-    addToCart(itemCarrinho(produto, comissao))
+    addToCart(itemCarrinho(produto, comissao, {}, fatorCartao))
     toast('Adicionado ao carrinho')
   }
 
@@ -64,10 +64,10 @@ export default function ProductCard({ produto }) {
         <div className="mt-3 flex items-end justify-between gap-2">
           <div>
             {temPromo && (
-              <span className="block text-xs text-navy-400 line-through">{formatBRL(precoCheioVitrine(produto, comissao))}</span>
+              <span className="block text-xs text-navy-400 line-through">{formatBRL(precoCheioVitrine(produto, comissao, fatorCartao))}</span>
             )}
             <span className="font-display text-lg font-extrabold text-navy-900">
-              {formatBRL(precoVitrine(produto, comissao))}
+              {formatBRL(precoVitrine(produto, comissao, fatorCartao))}
             </span>
             {noPix != null && (
               <span className="block text-xs font-semibold text-emerald-700">ou {formatBRL(noPix)} no Pix</span>

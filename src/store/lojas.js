@@ -14,12 +14,14 @@ export const comissaoPct = (settings) => {
 
 export const arred = (v) => Math.round((Number(v) || 0) * 100) / 100
 
-const comComissao = (valor, produto, pct) => (produto?.lojaId ? arred(valor * (1 + pct / 100)) : arred(valor))
+// `fator`: acréscimo do cartão nos produtos da APHAM quando o preço cadastrado é
+// o do Pix (ver fatorCartao abaixo). Nas lojas parceiras não se aplica.
+const comComissao = (valor, produto, pct, fator = 1) => (produto?.lojaId ? arred(valor * (1 + pct / 100)) : arred(valor * fator))
 
-// Preço que o cliente paga (com promoção e com a parte da APHAM, se for de loja parceira).
-export const precoVitrine = (p, pct) => comComissao(precoFinal(p), p, pct)
+// Preço que o cliente paga no cartão (com promoção e com a parte da APHAM, se for de loja parceira).
+export const precoVitrine = (p, pct, fator = 1) => comComissao(precoFinal(p), p, pct, fator)
 // Preço "de" (sem promoção), para o riscado.
-export const precoCheioVitrine = (p, pct) => comComissao(Number(p.preco), p, pct)
+export const precoCheioVitrine = (p, pct, fator = 1) => comComissao(Number(p.preco), p, pct, fator)
 
 // Desconto do Pix (% em Configurações → Loja): o preço da vitrine é o do cartão
 // e no Pix sai mais barato. Só nos produtos da APHAM (nas lojas parceiras a
@@ -30,11 +32,27 @@ export const descontoPixPct = (settings) => {
 }
 export function descontoPixPedido(itens, subtotal, desconto, pct) {
   if (!pct || !(subtotal > 0)) return 0
-  const proprios = itens.filter((i) => !i.lojaId).reduce((s, i) => s + i.preco * i.qtd, 0)
-  return arred(((proprios * Math.max(0, subtotal - desconto)) / subtotal) * (pct / 100))
+  const proprios = itens.filter((i) => !i.lojaId)
+  const cartao = proprios.reduce((s, i) => s + i.preco * i.qtd, 0)
+  // Com "preço cadastrado = preço no Pix", cada item traz o preço do Pix (precoPix):
+  // o desconto é a diferença exata, sem erro de arredondamento.
+  const exato = proprios.length > 0 && proprios.every((i) => i.precoPix != null)
+  const bruto = exato ? Math.max(0, cartao - proprios.reduce((s, i) => s + Number(i.precoPix) * i.qtd, 0)) : cartao * (pct / 100)
+  return arred((bruto * Math.max(0, subtotal - desconto)) / subtotal)
+}
+// "Preço cadastrado = preço no Pix" (settings.pixNoPreco, chave no painel de Produtos):
+// o cartão sobe o bastante para que o desconto do Pix volte exatamente ao preço
+// cadastrado. Com 17%: cartão = preço ÷ 0,83 (R$ 50 → R$ 60,24; 17% off → R$ 50,00).
+// Igual a api/_lib/pedido.js.
+export const fatorCartao = (settings) => {
+  const pct = descontoPixPct(settings)
+  return settings?.pixNoPreco && pct > 0 ? 1 / (1 - pct / 100) : 1
 }
 // "R$ X no Pix" na vitrine (null = sem desconto para este produto).
-export const precoPixVitrine = (p, pct, pctPix) => (pctPix && !p.lojaId ? arred(precoVitrine(p, pct) * (1 - pctPix / 100)) : null)
+export const precoPixVitrine = (p, pct, pctPix, fator = 1) => {
+  if (!pctPix || p.lojaId) return null
+  return fator !== 1 ? arred(precoFinal(p)) : arred(precoVitrine(p, pct) * (1 - pctPix / 100))
+}
 
 export function slugLoja(nome) {
   return (nome || 'loja')
@@ -66,11 +84,12 @@ export const variacoesTexto = (i, sep = ' · ') =>
   [i.tamanho, i.modelo, i.cor, ...Object.values(i.extras || {})].filter(Boolean).join(sep)
 
 // Item do carrinho de um produto (guarda o valor do lojista e a comissão do momento).
-export function itemCarrinho(produto, pct, extra = {}) {
+export function itemCarrinho(produto, pct, extra = {}, fator = 1) {
   const base = {
     id: produto.id,
     nome: produto.nome,
-    preco: precoVitrine(produto, pct),
+    preco: precoVitrine(produto, pct, fator),
+    ...(!produto.lojaId && fator !== 1 ? { precoPix: arred(precoFinal(produto)) } : {}),
     tamanho: '',
     cor: '',
     modelo: '',

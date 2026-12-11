@@ -9,6 +9,7 @@ import { formatBRL } from '../../store/format'
 import { PageTitle, Card, inputCls } from './ui'
 import { ListaEditavel, BarraSalvar, useRascunho } from './ListaEditavel'
 import AssinaturaRecibo from './AssinaturaRecibo'
+import { useSalvarConferindo, BotaoSalvar, AvisoSalvo } from './SalvarConferindo'
 
 // Admin → Apadrinhamento: padrinhos (pessoa física, /apadrinhe), Parceiros do Projeto
 // (empresas, /parceiros) e doações avulsas feitas pelo site. Métricas, quem está
@@ -53,7 +54,7 @@ export default function ApadrinhamentoAdmin() {
   const [ocupado, setOcupado] = useState('')
   const [meta, setMeta] = useState(String(settings.metaPadrinhos || 150))
   const [metaPar, setMetaPar] = useState(String(settings.metaParceiros || 30))
-  const [salvoMetas, setSalvoMetas] = useState('') // '' | 'salvando' | 'ok' | 'erro'
+  const [salvoMetas, salvarMetasConferindo, setSalvoMetas] = useSalvarConferindo()
   useEffect(() => {
     setMeta(String(settings.metaPadrinhos || 150))
     setMetaPar(String(settings.metaParceiros || 30))
@@ -149,30 +150,17 @@ export default function ApadrinhamentoAdmin() {
     }
   }
   const [responsavel, setResponsavel] = useState(settings.reciboResponsavel || '')
-  const [salvoResp, setSalvoResp] = useState('') // '' | 'salvando' | 'ok' | 'erro'
+  const [salvoResp, salvarRespConferindo, setSalvoResp] = useSalvarConferindo()
   // As configurações podem chegar do banco depois de a página abrir (outro aparelho).
   useEffect(() => {
     setResponsavel(settings.reciboResponsavel || '')
   }, [settings.reciboResponsavel])
-  // Salva nas configurações e confere no banco que ficou gravado (o salvamento roda
-  // em segundo plano e não avisa se falhar, por exemplo com o login expirado).
-  const salvarConferindo = async (patch, setEstado) => {
-    updateSettings(patch)
-    if (!isSupabaseEnabled) return setEstado('ok')
-    setEstado('salvando')
-    for (let i = 0; i < 8; i++) {
-      await new Promise((r) => setTimeout(r, 600))
-      const { data } = await supabase.from('settings').select('data').eq('id', 1).maybeSingle()
-      if (Object.entries(patch).every(([k, v]) => String(data?.data?.[k] ?? '') === String(v))) return setEstado('ok')
-    }
-    setEstado('erro')
-  }
   const salvarResponsavel = () => {
     const nome = responsavel.trim()
     setResponsavel(nome)
-    salvarConferindo({ reciboResponsavel: nome }, setSalvoResp)
+    salvarRespConferindo({ reciboResponsavel: nome })
   }
-  const salvarMetas = () => salvarConferindo({ metaPadrinhos: Math.max(1, Number(meta) || 150), metaParceiros: Math.max(1, Number(metaPar) || 30) }, setSalvoMetas)
+  const salvarMetas = () => salvarMetasConferindo({ metaPadrinhos: Math.max(1, Number(meta) || 150), metaParceiros: Math.max(1, Number(metaPar) || 30) })
 
   const mensagemWpp = (d) => {
     const nome = String(d.nome).split(' ')[0]
@@ -576,25 +564,4 @@ export default function ApadrinhamentoAdmin() {
       </Card>
     </div>
   )
-}
-
-// Botão de salvar configuração: mostra "Salvando…" e depois "Salvo" (conferido no banco).
-function BotaoSalvar({ estado, onClick, className = '', children }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={estado === 'salvando'}
-      className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-70 ${estado === 'ok' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-navy-800 hover:bg-navy-900'} ${className}`}
-    >
-      {estado === 'salvando' ? <Loader2 className="h-4 w-4 animate-spin" /> : estado === 'ok' ? <Check className="h-4 w-4" /> : null}
-      {estado === 'salvando' ? 'Salvando…' : estado === 'ok' ? 'Salvo' : children}
-    </button>
-  )
-}
-function AvisoSalvo({ estado, children }) {
-  if (estado === 'ok') return <p className="mt-2 text-sm font-semibold text-emerald-700">{children}</p>
-  if (estado === 'erro')
-    return <p className="mt-2 text-sm font-semibold text-red-600">Não consegui confirmar que salvou. Confira se o login do painel não expirou (saia e entre de novo) e tente outra vez.</p>
-  return null
 }

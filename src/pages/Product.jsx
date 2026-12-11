@@ -17,7 +17,7 @@ import ProductCard from '../components/store/ProductCard'
 export default function Product() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { produtosVitrine: produtos, addToCart, addRecente, toggleFavorito, isFavorito, comissao, descontoPix, lojasPorId, enderecoEntrega: destino } = useStore()
+  const { produtosVitrine: produtos, addToCart, addRecente, toggleFavorito, isFavorito, comissao, descontoPix, fatorCartao, lojasPorId, enderecoEntrega: destino } = useStore()
   const toast = useToast()
   const produto = produtos.find((p) => p.id === id)
 
@@ -82,7 +82,7 @@ export default function Product() {
   const favorito = isFavorito(produto.id)
 
   const montarItem = () =>
-    itemCarrinho(produto, comissao, { tamanho, cor, modelo, qtd, ...(grupos.length ? { extras } : {}) })
+    itemCarrinho(produto, comissao, { tamanho, cor, modelo, qtd, ...(grupos.length ? { extras } : {}) }, fatorCartao)
   const loja = produto.lojaId ? lojasPorId[produto.lojaId] : null
 
   const handleAdd = () => {
@@ -192,13 +192,13 @@ export default function Product() {
             </div>
             <div className="mt-4 flex items-end gap-3">
               {produto.precoPromo != null && produto.precoPromo !== '' && (
-                <span className="text-lg text-navy-400 line-through">{formatBRL(precoCheioVitrine(produto, comissao))}</span>
+                <span className="text-lg text-navy-400 line-through">{formatBRL(precoCheioVitrine(produto, comissao, fatorCartao))}</span>
               )}
-              <span className="font-display text-3xl font-extrabold text-navy-900">{formatBRL(precoVitrine(produto, comissao))}</span>
+              <span className="font-display text-3xl font-extrabold text-navy-900">{formatBRL(precoVitrine(produto, comissao, fatorCartao))}</span>
             </div>
-            {precoPixVitrine(produto, comissao, descontoPix) != null && (
+            {precoPixVitrine(produto, comissao, descontoPix, fatorCartao) != null && (
               <p className="mt-1 text-sm text-navy-600">
-                <strong className="text-emerald-700">{formatBRL(precoPixVitrine(produto, comissao, descontoPix))} no Pix</strong> ({descontoPix}% off)
+                <strong className="text-emerald-700">{formatBRL(precoPixVitrine(produto, comissao, descontoPix, fatorCartao))} no Pix</strong> ({descontoPix}% off)
                 {pagamentoOnlineAtivo && ' ou no cartão em até 10x sem juros'}
               </p>
             )}

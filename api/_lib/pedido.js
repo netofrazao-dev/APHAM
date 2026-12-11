@@ -16,10 +16,12 @@ const comissaoPct = (s) => {
   const v = Number(s?.comissaoLojas)
   return Number.isFinite(v) && v >= 0 ? v : 10
 }
-// Preço na loja: o do lojista + a comissão da APHAM nos produtos das parceiras.
+// Preço na loja (o do cartão): o do lojista + a comissão da APHAM nos produtos das
+// parceiras. Nos da APHAM, com "preço cadastrado = preço no Pix" ligado, o cartão
+// sobe para que o desconto do Pix volte ao preço cadastrado (ver fatorCartao).
 export const precoDeVenda = (p, settings) => {
   const base = arred(precoFinal(p))
-  return p.lojaId ? arred(base * (1 + comissaoPct(settings) / 100)) : base
+  return p.lojaId ? arred(base * (1 + comissaoPct(settings) / 100)) : arred(base * fatorCartao(settings))
 }
 // Desconto do Pix (% em Configurações → Loja): o preço da vitrine é o do cartão
 // (que paga a taxa do parcelamento) e no Pix sai mais barato. Só vale para os
@@ -31,8 +33,19 @@ export const descontoPixPct = (s) => {
 }
 export function descontoPixPedido(itens, subtotal, desconto, pct) {
   if (!pct || !(subtotal > 0)) return 0
-  const proprios = itens.filter((i) => !i.lojaId).reduce((s, i) => s + i.preco * i.qtd, 0)
-  return arred(((proprios * Math.max(0, subtotal - desconto)) / subtotal) * (pct / 100))
+  const proprios = itens.filter((i) => !i.lojaId)
+  const cartao = proprios.reduce((s, i) => s + i.preco * i.qtd, 0)
+  // Com "preço cadastrado = preço no Pix", cada item traz o preço do Pix (precoPix):
+  // o desconto é a diferença exata, sem erro de arredondamento.
+  const exato = proprios.length > 0 && proprios.every((i) => i.precoPix != null)
+  const bruto = exato ? Math.max(0, cartao - proprios.reduce((s, i) => s + Number(i.precoPix) * i.qtd, 0)) : cartao * (pct / 100)
+  return arred((bruto * Math.max(0, subtotal - desconto)) / subtotal)
+}
+// "Preço cadastrado = preço no Pix" (settings.pixNoPreco): cartão = preço ÷ (1 − %Pix).
+// Igual a src/store/lojas.js.
+export function fatorCartao(settings) {
+  const pct = descontoPixPct(settings)
+  return settings?.pixNoPreco && pct > 0 ? 1 / (1 - pct / 100) : 1
 }
 const texto = (v, max) => String(v ?? '').trim().slice(0, max)
 // Igual a src/store/entrega.js → rotuloEntrega.
@@ -108,6 +121,7 @@ export async function montarPedido(entrada) {
       id: p.id,
       nome: p.nome,
       preco: precoDeVenda(p, settings),
+      ...(!p.lojaId && fatorCartao(settings) !== 1 ? { precoPix: base } : {}),
       imagem: p.imagens?.[iFoto ?? 0] || p.imagens?.[0] || '',
       tamanho,
       cor,

@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { Plus, Pencil, Trash2, Star, X, Upload, Image as ImageIcon } from 'lucide-react'
+import { Plus, Pencil, Trash2, Star, X, Upload, Image as ImageIcon, CreditCard } from 'lucide-react'
 import { useStore, slugify, novoId } from '../../store/StoreContext'
 import { formatBRL, precoFinal } from '../../store/format'
-import { chaveVariacao, tipoExtra } from '../../store/lojas'
+import { chaveVariacao, tipoExtra, arred } from '../../store/lojas'
+import { useSalvarConferindo, AvisoSalvo } from './SalvarConferindo'
 import { fileToOptimizedDataURL } from '../../store/images'
 import ProductImage from '../../components/store/ProductImage'
 import { PageTitle, Card, Field, inputCls, btnAccent, btnGhost, btnPrimary, btnDanger } from './ui'
@@ -41,7 +42,7 @@ const numeroOuNulo = (v) => (v === '' || v == null || !(Number(v) > 0) ? null : 
 // Sem `loja`: painel da APHAM (todos os produtos, com filtro por loja).
 // Com `loja`: área do lojista (só os produtos dele, preço = valor que ele recebe).
 export default function ProductsAdmin({ loja = null }) {
-  const { produtos: todos, categorias, saveProduto, deleteProduto, lojas, comissao } = useStore()
+  const { produtos: todos, categorias, saveProduto, deleteProduto, lojas, comissao, fatorCartao, descontoPix } = useStore()
   const [filtroLoja, setFiltroLoja] = useState('todas')
   const nomeLoja = (id) => lojas.find((l) => l.id === id)?.nome || 'Loja parceira'
   const produtos = loja
@@ -177,6 +178,8 @@ export default function ProductsAdmin({ loja = null }) {
         </Card>
       )}
 
+      {!loja && <PrecoCartao fator={fatorCartao} pctPix={descontoPix} />}
+
       {produtos.length === 0 ? (
         <Card className="text-sm text-navy-500">Nenhum produto. Clique em "Novo produto".</Card>
       ) : (
@@ -198,7 +201,11 @@ export default function ProductsAdmin({ loja = null }) {
                 </p>
               </div>
               <div className="hidden text-right sm:block">
-                <p className="font-display text-sm font-bold text-navy-900">{formatBRL(precoFinal(p))}</p>
+                <p className="font-display text-sm font-bold text-navy-900">
+                  {formatBRL(precoFinal(p))}
+                  {fatorCartao !== 1 && !p.lojaId && <span className="ml-1 text-xs font-semibold text-emerald-700">no Pix</span>}
+                </p>
+                {fatorCartao !== 1 && !p.lojaId && <p className="text-xs text-navy-500">{formatBRL(arred(precoFinal(p) * fatorCartao))} no cartão</p>}
                 {p.precoPromo != null && p.precoPromo !== '' && (
                   <p className="text-xs text-navy-400 line-through">{formatBRL(p.preco)}</p>
                 )}
@@ -247,7 +254,13 @@ export default function ProductsAdmin({ loja = null }) {
               </Field>
               <Field
                 label={loja || form.lojaId ? 'Preço do lojista (R$) *' : 'Preço (R$) *'}
-                hint={(loja || form.lojaId) && Number(form.preco) > 0 ? `Na loja: ${formatBRL(Number(form.preco) * (1 + comissao / 100))} (com ${comissao}% da APHAM)` : undefined}
+                hint={
+                  (loja || form.lojaId) && Number(form.preco) > 0
+                    ? `Na loja: ${formatBRL(Number(form.preco) * (1 + comissao / 100))} (com ${comissao}% da APHAM)`
+                    : fatorCartao !== 1 && Number(form.preco) > 0
+                      ? `No Pix: ${formatBRL(Number(form.preco))} · no cartão: ${formatBRL(arred(Number(form.preco) * fatorCartao))}`
+                      : undefined
+                }
               >
                 <input type="number" step="0.01" min="0" required value={form.preco} onChange={(e) => set('preco', e.target.value)} className={inputCls} />
               </Field>
@@ -399,3 +412,72 @@ export default function ProductsAdmin({ loja = null }) {
     </div>
   )
 }
+
+// Chave "preço cadastrado = preço no Pix": o preço de cada produto da APHAM vira o do
+// Pix e o cartão sobe sozinho, para que o desconto do Pix volte exatamente a esse
+// preço (com 17%: cartão = preço ÷ 0,83). Assim não é preciso mudar preço nenhum.
+function PrecoCartao({ fator, pctPix }) {
+  const { settings } = useStore()
+  const [estado, salvar] = useSalvarConferindo()
+  const ligado = fator !== 1
+  const [pct, setPct] = useState(String(pctPix || 17))
+  const pctN = Math.min(50, Math.max(1, Number(pct) || 17))
+  const exemplo = 50
+  const cartao = arred(exemplo / (1 - pctN / 100))
+  const alternar = () => salvar(ligado ? { pixNoPreco: false } : { pixNoPreco: true, descontoPix: pctN })
+  return (
+    <Card className="mb-4">
+      <div className="flex flex-wrap items-start gap-4">
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+          <CreditCard className="h-5 w-5" />
+        </span>
+        <div className="min-w-[14rem] flex-1">
+          <h2 className="font-display font-bold text-navy-900">Preço cadastrado = preço no Pix</h2>
+          <p className="mt-1 text-sm text-navy-600">
+            {ligado ? (
+              <>
+                <strong className="text-emerald-700">Ligado.</strong> O preço de cada produto é o que o cliente paga no Pix. No cartão, a loja cobra mais sozinha e mostra
+                “{descontoPixTexto(settings)}% de desconto no Pix”.
+              </>
+            ) : (
+              <>
+                Ligue para que o preço que já está cadastrado vire o preço do Pix. No cartão, a loja cobra mais sozinha (para cobrir a taxa do parcelamento) e mostra “{pctN}% de
+                desconto no Pix”. Você não precisa mudar o preço de nenhum produto.
+              </>
+            )}
+          </p>
+          <p className="mt-2 rounded-xl bg-paper px-3 py-2 text-sm text-navy-700">
+            Exemplo: produto cadastrado por <strong>{formatBRL(exemplo)}</strong> → cartão <strong>{formatBRL(cartao)}</strong> · Pix <strong className="text-emerald-700">{formatBRL(exemplo)}</strong> ({pctN}% off)
+          </p>
+          <p className="mt-1 text-xs text-navy-400">Vale só para os produtos da APHAM. Nas lojas parceiras o preço é o mesmo no Pix e no cartão.</p>
+        </div>
+        <div className="flex items-end gap-2">
+          {!ligado && (
+            <label className="block">
+              <span className="mb-1 block text-xs font-semibold text-navy-700">Desconto no Pix</span>
+              <span className="flex items-center gap-1">
+                <input type="number" min="1" max="50" step="0.5" value={pct} onChange={(e) => setPct(e.target.value)} className={`${inputCls} w-20 py-2`} />
+                <span className="text-sm font-semibold text-navy-700">%</span>
+              </span>
+            </label>
+          )}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={ligado}
+            onClick={alternar}
+            disabled={estado === 'salvando'}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold disabled:opacity-60 ${ligado ? 'bg-emerald-600 text-white hover:bg-emerald-700' : 'bg-navy-800 text-white hover:bg-navy-900'}`}
+          >
+            <span className={`relative inline-block h-5 w-9 rounded-full transition ${ligado ? 'bg-white/40' : 'bg-white/25'}`}>
+              <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${ligado ? 'left-[1.125rem]' : 'left-0.5'}`} />
+            </span>
+            {estado === 'salvando' ? 'Salvando…' : ligado ? 'Ligado' : 'Ligar'}
+          </button>
+        </div>
+      </div>
+      <AvisoSalvo estado={estado}>{ligado ? '✓ Ligado! A loja já mostra o preço do cartão e o desconto do Pix.' : '✓ Desligado. O preço cadastrado voltou a ser o do cartão.'}</AvisoSalvo>
+    </Card>
+  )
+}
+const descontoPixTexto = (settings) => String(Number(settings?.descontoPix) || 0).replace('.', ',')

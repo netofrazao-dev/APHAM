@@ -32,7 +32,7 @@ function Grupo({ icone: Icone, titulo, texto, produtos }) {
 }
 
 export default function Store() {
-  const { produtosVitrine: produtos, categorias, settings, recentes, comissao, lojasAprovadas, isAdmin, minhaLoja } = useStore()
+  const { produtosVitrine: produtos, categorias, settings, recentes, comissao, fatorCartao, lojasAprovadas, isAdmin, minhaLoja } = useStore()
   const [busca, setBusca] = useState('')
   const [cat, setCat] = useState('todas')
   const [lojaSel, setLojaSel] = useState('todas') // 'todas' | 'apham' | id da loja
@@ -48,14 +48,14 @@ export default function Store() {
       l = l.filter((p) => p.nome.toLowerCase().includes(q) || (p.descricao || '').toLowerCase().includes(q))
     }
     l = [...l]
-    if (ordem === 'menor') l.sort((a, b) => precoVitrine(a, comissao) - precoVitrine(b, comissao))
-    else if (ordem === 'maior') l.sort((a, b) => precoVitrine(b, comissao) - precoVitrine(a, comissao))
+    if (ordem === 'menor') l.sort((a, b) => precoVitrine(a, comissao, fatorCartao) - precoVitrine(b, comissao, fatorCartao))
+    else if (ordem === 'maior') l.sort((a, b) => precoVitrine(b, comissao, fatorCartao) - precoVitrine(a, comissao, fatorCartao))
     else if (ordem === 'nome') l.sort((a, b) => a.nome.localeCompare(b.nome))
     else l.sort((a, b) => (b.destaque === true) - (a.destaque === true))
     // Esgotados sempre no fim (a ordem acima se mantém entre os demais).
     l.sort((a, b) => (Number(a.estoque) <= 0) - (Number(b.estoque) <= 0))
     return l
-  }, [produtos, cat, busca, ordem, lojaSel, comissao])
+  }, [produtos, cat, busca, ordem, lojaSel, comissao, fatorCartao])
 
   // Sem filtro nem busca, a vitrine separa os produtos oficiais da APHAM dos das lojas parceiras.
   const separar = cat === 'todas' && lojaSel === 'todas' && !busca.trim()
