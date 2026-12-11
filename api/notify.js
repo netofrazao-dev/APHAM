@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   }
   const key = process.env.RESEND_API_KEY
   const to = process.env.NOTIFY_EMAIL
-  const from = process.env.NOTIFY_FROM || 'APHAM <onboarding@resend.dev>'
+  const from = String(process.env.NOTIFY_FROM || '').trim().replace(/^(["'])(.*)\1$/, '$2').trim() || 'APHAM <onboarding@resend.dev>'
 
   if (!key || !to) {
     return res.status(200).json({ ok: false, skipped: true, reason: 'e-mail ainda não configurado' })

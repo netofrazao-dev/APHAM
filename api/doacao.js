@@ -41,12 +41,14 @@ import {
   enviarEmail,
   enviarComRecibo,
   ultimoErroEmail,
+  listarDoacoes,
   remetenteEmail,
+  remetenteConfigurado,
   avisarApham,
   emails,
   linkGestao,
 } from './_lib/doacao.js'
-import { reciboDoPagamento } from './_lib/recibo.js'
+import { reciboDoPagamento, verificarRecibo, ID_CONFIG_RECIBO } from './_lib/recibo.js'
 
 // ============================================================================
 //  /api/doacao — doações online da APHAM pelo Mercado Pago.
@@ -534,19 +536,48 @@ async function emailsTeste(req, b) {
 }
 
 // Por que o Resend recusou: explicação em português + remetente em uso + resposta original.
+// Quando o NOTIFY_FROM não chega ao site, diz qual publicação respondeu e lista
+// variáveis com nome parecido (só os nomes, nunca os valores) para achar erro de digitação.
 function motivoEmail() {
   const e = ultimoErroEmail() || { status: 0, msg: 'sem resposta' }
   const de = remetenteEmail()
   const m = e.msg.toLowerCase()
+  const publicacao = [process.env.VERCEL_ENV, process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) && `commit ${process.env.VERCEL_GIT_COMMIT_SHA.slice(0, 7)}`].filter(Boolean).join(', ')
   let dica
-  if (/onboarding@resend\.dev/i.test(de) || /testing emails|own email/.test(m))
-    dica = 'O remetente ainda é o de teste do Resend, que só entrega para o dono da conta. Na Vercel, a variável NOTIFY_FROM deve ser APHAM <doacoes@handebolmarajo.org>; depois de salvar, faça Redeploy.'
+  if (!remetenteConfigurado()) {
+    const parecidas = Object.keys(process.env).filter((k) => !['NOTIFY_FROM', 'NOTIFY_EMAIL'].includes(k) && /notif|from|remet|sender/i.test(k) && !/notifier|^(VERCEL|AWS|LAMBDA|NODE|npm_)/i.test(k))
+    dica =
+      `A variável NOTIFY_FROM não chegou a esta publicação do site${publicacao ? ` (${publicacao})` : ''}, então ele usou o remetente de teste do Resend, que só entrega para o dono da conta. ` +
+      (parecidas.length
+        ? `Achei variável com nome parecido: ${parecidas.map((k) => `“${k}”`).join(', ')}. O nome precisa ser exatamente NOTIFY_FROM (maiúsculas, sem espaços). `
+        : 'Na Vercel, confira: o nome exato NOTIFY_FROM (sem espaços), a opção Production marcada e se é o mesmo projeto que tem o domínio handebolmarajo.org. ') +
+      'Valor: APHAM <doacoes@handebolmarajo.org>. Depois, faça Redeploy da publicação mais recente de Production.'
+  } else if (/onboarding@resend\.dev/i.test(de)) dica = 'O NOTIFY_FROM da Vercel ainda está com o endereço de teste do Resend. Troque para APHAM <doacoes@handebolmarajo.org> e faça Redeploy.'
+  else if (/testing emails|own email|not verified/.test(m)) dica = `O NOTIFY_FROM já está certo, mas o domínio ${de.match(/@([^>\s]+)/)?.[1] || 'do remetente'} ainda não está verificado no Resend. Em resend.com/domains ele precisa aparecer como "Verified".`
   else if (e.status === 401 || (e.status === 403 && /api key|unauthori/.test(m))) dica = 'A chave RESEND_API_KEY da Vercel não vale mais (foi apagada ou trocada no Resend). Crie outra no Resend, troque na Vercel e faça Redeploy.'
-  else if (/not verified|domain/.test(m)) dica = 'O domínio do remetente não está verificado no Resend (Domains). Ele precisa estar "Verified".'
+  else if (/domain/.test(m)) dica = 'O domínio do remetente não está verificado no Resend (Domains). Ele precisa estar "Verified".'
   else if (e.status === 422 || /from/.test(m)) dica = 'O NOTIFY_FROM da Vercel está em formato inválido. Use exatamente: APHAM <doacoes@handebolmarajo.org>'
   else if (e.status === 429) dica = 'O Resend recusou por excesso de envios. Espere 1 minuto e tente de novo.'
   else dica = 'Confira os Logs no Resend.'
   return `${dica} Remetente usado: ${de}. Resposta do Resend: ${e.status || '—'} ${e.msg}`
+}
+
+// Verificação pública do recibo (página /recibo): número + código de verificação.
+async function conferirRecibo(b) {
+  const rows = (await listarDoacoes()).filter((r) => r.id !== ID_CONFIG_RECIBO)
+  return { recibo: verificarRecibo(rows, txt(b.numero, 20), txt(b.codigo, 20)) }
+}
+
+// Recibo de exemplo (painel), para conferir a assinatura e o layout. Dados fictícios.
+async function reciboExemplo(req) {
+  if (!(await usuarioAdmin(req))) falha(401, 'Entre no painel como administrador.')
+  const agora = new Date().toISOString()
+  const row = {
+    id: 'pad-exemplo',
+    data: { tipo: 'mensal', perfil: 'padrinho', nome: 'Maria Oliveira (exemplo)', email: 'exemplo@email.com', token: 'exemplo', campanha: 2027, parcelasTotal: 11, metodo: 'pix', pagamentos: [{ id: 'EXEMPLO-1', status: 'aprovado', valor: 30, data: agora, metodo: 'pix', parcela: 1 }] },
+  }
+  const r = await reciboDoPagamento(row, 'EXEMPLO-1')
+  return { recibo: { arquivo: 'recibo-apham-EXEMPLO.pdf', numero: r.numero, pdf: r.base64 } }
 }
 
 // Recibo em PDF (base64) de um pagamento aprovado.
@@ -599,6 +630,8 @@ export default async function handler(req, res) {
     else if (['status', 'minha', 'recibo', 'pagarParcela', 'pagarPix', 'trocarCartao', 'alterarValor', 'cancelar'].includes(acao)) r = await gestao(acao, b)
     else if (['admin-cancelar', 'admin-sincronizar', 'admin-recibo'].includes(acao)) r = await admin(req, acao, b)
     else if (acao === 'admin-emails-teste') r = await emailsTeste(req, b)
+    else if (acao === 'verificar-recibo') r = await conferirRecibo(b)
+    else if (acao === 'admin-recibo-exemplo') r = await reciboExemplo(req)
     else falha(400, 'Ação inválida.')
     return res.status(200).json({ ok: true, ...r })
   } catch (e) {

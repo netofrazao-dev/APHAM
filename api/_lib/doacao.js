@@ -344,7 +344,9 @@ export const resumoPadrinho = (d) =>
 // Último erro do Resend (o painel mostra o motivo no botão "e-mails de exemplo").
 let ultimoErro = null
 export const ultimoErroEmail = () => ultimoErro
-export const remetenteEmail = () => process.env.NOTIFY_FROM || 'APHAM <onboarding@resend.dev>'
+// Aceita o valor com aspas ou espaços em volta (erro comum ao colar na Vercel).
+export const remetenteConfigurado = () => String(process.env.NOTIFY_FROM || '').trim().replace(/^(["'])(.*)\1$/, '$2').trim()
+export const remetenteEmail = () => remetenteConfigurado() || 'APHAM <onboarding@resend.dev>'
 
 export async function enviarEmail({ para, assunto, texto, anexos }) {
   const key = process.env.RESEND_API_KEY

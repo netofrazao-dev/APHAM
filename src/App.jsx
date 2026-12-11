@@ -34,6 +34,7 @@ const DoePage = lazy(() => import('./pages/DoePage'))
 const ParceirosPage = lazy(() => import('./pages/ParceirosPage'))
 const ApadrinhePage = lazy(() => import('./pages/ApadrinhePage'))
 const MinhaDoacaoPage = lazy(() => import('./pages/MinhaDoacaoPage'))
+const VerificarReciboPage = lazy(() => import('./pages/VerificarReciboPage'))
 const AdminApp = lazy(() => import('./pages/admin/AdminApp'))
 const VenderPage = lazy(() => import('./pages/VenderPage'))
 const LojistaApp = lazy(() => import('./pages/lojista/LojistaApp'))
@@ -79,6 +80,7 @@ export default function App() {
           <Route path="/apadrinhe" element={<ApadrinhePage />} />
           <Route path="/parceiros" element={<ParceirosPage />} />
           <Route path="/doe/minha-doacao" element={<MinhaDoacaoPage />} />
+          <Route path="/recibo" element={<VerificarReciboPage />} />
           <Route path="/quem-somos" element={<QuemSomosPage />} />
           <Route path="/loja" element={<Store />} />
           <Route path="/loja/produto/:id" element={<Product />} />

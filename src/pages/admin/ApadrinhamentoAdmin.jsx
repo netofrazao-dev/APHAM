@@ -8,6 +8,7 @@ import { dataBR } from '../../lib/doacoes'
 import { formatBRL } from '../../store/format'
 import { PageTitle, Card, inputCls } from './ui'
 import { ListaEditavel, BarraSalvar, useRascunho } from './ListaEditavel'
+import AssinaturaRecibo from './AssinaturaRecibo'
 
 // Admin → Apadrinhamento: padrinhos (pessoa física, /apadrinhe), Parceiros do Projeto
 // (empresas, /parceiros) e doações avulsas feitas pelo site. Métricas, quem está
@@ -76,7 +77,7 @@ export default function ApadrinhamentoAdmin() {
 
   const carregar = useCallback(async () => {
     if (!isSupabaseEnabled) return setLista([])
-    const { data, error } = await supabase.from('doacoes_online').select('data').order('created_at', { ascending: false })
+    const { data, error } = await supabase.from('doacoes_online').select('data').neq('id', 'config-recibo').order('created_at', { ascending: false })
     if (error) {
       setErro(/relation|does not exist|schema cache/i.test(error.message) ? 'Falta criar a tabela no Supabase: rode o arquivo supabase/apadrinhamento.sql (SQL Editor).' : error.message)
       setLista([])
@@ -508,6 +509,7 @@ export default function ApadrinhamentoAdmin() {
             Salvar
           </button>
         </div>
+        <AssinaturaRecibo responsavel={responsavel.trim()} />
         <label className="mt-5 flex items-start gap-2 text-sm font-medium text-navy-800">
           <input type="checkbox" checked={settings.lembretesDoacao !== false} onChange={(e) => updateSettings({ lembretesDoacao: e.target.checked })} className="mt-0.5 h-4 w-4 rounded border-navy-300 text-cyan-500" />
           <span>
