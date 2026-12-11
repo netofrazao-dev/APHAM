@@ -855,6 +855,18 @@ const slidesEscola = [
   return { titulo, src: `/midia/apresentacao-escola/slide-${n}.webp`, mini: `/midia/apresentacao-escola/mini-${n}.webp` }
 })
 
+// Conta Captação do projeto da Lei de Incentivo ao Esporte (aberta pelo
+// Ministério do Esporte em nome da APHAM). Usada nos blocos abaixo e na seção
+// "Doar como pessoa física" (src/components/DoacaoIncentivoPF.jsx).
+export const contaCaptacao = {
+  banco: 'Banco do Brasil',
+  codigoBanco: '001',
+  agencia: '0558-4',
+  conta: '66824-9',
+  titular: 'APHAM — Associação de Praticantes de Handebol do Marajó',
+  cnpj: '11.089.865/0001-92',
+}
+
 export const incentivoFolder = {
   eyebrow: 'Imposto de Renda',
   titulo: 'Lei de Incentivo ao Esporte',
@@ -939,9 +951,9 @@ export const incentivoFolder = {
       titulo: 'Conta oficial para doações',
       intro: 'Conta de captação aberta pelo Ministério do Esporte em nome da APHAM, exclusiva para doações e patrocínios ao projeto.',
       itens: [
-        { rotulo: 'Banco', valor: 'Banco do Brasil' },
-        { rotulo: 'Agência', valor: '0558-4' },
-        { rotulo: 'Conta Captação', valor: '66824-9' },
+        { rotulo: 'Banco', valor: contaCaptacao.banco },
+        { rotulo: 'Agência', valor: contaCaptacao.agencia },
+        { rotulo: 'Conta Captação', valor: contaCaptacao.conta },
         { rotulo: 'Titular', valor: 'APHAM' },
       ],
       nota: 'Depois de depositar, envie o comprovante para a APHAM pelo WhatsApp ou e-mail para emitirmos o recibo da doação.',
@@ -952,7 +964,7 @@ export const incentivoFolder = {
       icone: 'target',
       itens: [
         { titulo: '1. Calcule', texto: 'Veja quanto você pode destinar: até 7% do imposto devido (pessoa física) ou até 2% (empresas no Lucro Real).' },
-        { titulo: '2. Deposite', texto: 'Faça a doação ou o patrocínio na Conta Captação do projeto no Banco do Brasil (agência 0558-4, conta 66824-9).' },
+        { titulo: '2. Deposite', texto: `Faça a doação ou o patrocínio na Conta Captação do projeto no Banco do Brasil (agência ${contaCaptacao.agencia}, conta ${contaCaptacao.conta}).` },
         { titulo: '3. Envie o comprovante', texto: 'Mande o comprovante para a APHAM. Nós emitimos o recibo que comprova a destinação.' },
         { titulo: '4. Declare', texto: 'Na declaração do Imposto de Renda, informe a doação para que o valor seja abatido do imposto devido.' },
       ],

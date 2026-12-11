@@ -138,7 +138,7 @@ export default function Doacao() {
             </a>
             <p className="max-w-xl text-sm text-ink/60">
               Quer destinar parte do seu Imposto de Renda? Isso é feito por outra conta, a do projeto aprovado na{' '}
-              <Link to="/incentivo" className="inline-flex items-center gap-0.5 font-semibold text-cyan-700 hover:text-cyan-800">
+              <Link to="/incentivo#pessoa-fisica" className="inline-flex items-center gap-0.5 font-semibold text-cyan-700 hover:text-cyan-800">
                 Lei de Incentivo ao Esporte
                 <ArrowUpRight className="h-3.5 w-3.5" />
               </Link>

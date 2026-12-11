@@ -3,7 +3,7 @@ import Footer from './Footer'
 import BackToTop from './BackToTop'
 
 // Layout das subpáginas (abertas pelo sumário): navbar sólida + cabeçalho + conteúdo.
-export default function PageShell({ eyebrow, titulo, descricao, children }) {
+export default function PageShell({ eyebrow, titulo, descricao, acoes, children }) {
   return (
     <div className="min-h-screen bg-paper">
       <Navbar />
@@ -29,6 +29,7 @@ export default function PageShell({ eyebrow, titulo, descricao, children }) {
             {titulo}
           </h1>
           {descricao && <p className="mx-auto mt-4 max-w-2xl text-white/70">{descricao}</p>}
+          {acoes && <div className="mt-7 flex flex-wrap justify-center gap-3">{acoes}</div>}
         </div>
       </header>
 

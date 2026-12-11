@@ -516,7 +516,7 @@ function Secao({ alt, children }) {
 // nos navegadores que aceitam esse ajuste (Chrome, Edge).
 const verPdf = (url) => (url && !url.includes('#') ? `${url}#toolbar=0&navpanes=0` : url)
 
-export default function FolderPage({ dados: d, extra, depois }) {
+export default function FolderPage({ dados: d, topo, extra, depois }) {
   const blocos = d.blocos || []
   const numCols = d.numeros?.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-4'
   const rotuloDoc = d.rotuloDoc || 'Ver o folder'
@@ -526,7 +526,7 @@ export default function FolderPage({ dados: d, extra, depois }) {
   const altFinal = blocos.length % 2 === 0
 
   return (
-    <PageShell eyebrow={d.eyebrow} titulo={d.titulo} descricao={d.descricao}>
+    <PageShell eyebrow={d.eyebrow} titulo={d.titulo} descricao={d.descricao} acoes={topo}>
       {/* Apresentação + números */}
       <section className="section-pad py-16 lg:py-20">
         <div className="container-x grid grid-cols-1 items-center gap-10 lg:grid-cols-2">
