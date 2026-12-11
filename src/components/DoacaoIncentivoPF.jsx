@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Calculator, CalendarClock, Check, Copy, ExternalLink, Mail, MessageCircle, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowLeft, ArrowRight, Calculator, CalendarClock, Check, Copy, ExternalLink, Mail, MessageCircle, TriangleAlert } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
 import { formatBRL } from '../store/format'
 import { site } from '../data/content'
@@ -95,7 +96,7 @@ function Passo({ n, titulo, children }) {
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-navy-800 font-display text-sm font-extrabold text-white">
         {n}
       </span>
-      <h4 className="font-display text-lg font-extrabold leading-snug text-navy-900">{titulo}</h4>
+      <h3 className="font-display text-lg font-extrabold leading-snug text-navy-900">{titulo}</h3>
       <div className="col-span-2 mt-2 min-w-0 space-y-3 text-sm text-ink/75 sm:col-span-1 sm:col-start-2">{children}</div>
     </li>
   )
@@ -168,18 +169,14 @@ export default function DoacaoIncentivoPF() {
     prazo.faltam === 0 ? 'Hoje é o último dia' : prazo.faltam === 1 ? 'Falta 1 dia' : `Faltam ${prazo.faltam} dias`
 
   return (
-    <section id="pessoa-fisica" className="section-pad border-y border-navy-100 bg-white py-16 lg:py-20">
+    <section className="section-pad py-10 lg:py-14">
       <div className="container-x">
-        <Reveal className="mx-auto max-w-3xl text-center">
-          <span className="eyebrow flex justify-center">
-            <span className="h-px w-6 bg-cyan-400" />
-            Pessoa física
-            <span className="h-px w-6 bg-cyan-400" />
-          </span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
-            Seu Imposto de Renda pode levar mais jovens ao esporte
-          </h2>
-          <p className="mt-4 text-ink/70">
+        <Link to="/incentivo" className="inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-700 hover:underline">
+          <ArrowLeft className="h-4 w-4" />
+          Voltar para a Lei de Incentivo
+        </Link>
+        <Reveal className="mx-auto mt-6 max-w-3xl text-center">
+          <p className="text-ink/70">
             A Escola de Esportes — Aprendendo com Valores une handebol, reforço escolar e educação cidadã para adolescentes de Breves. Quem faz a
             declaração <strong className="text-navy-900">completa</strong> pode destinar até <strong className="text-navy-900">7% do imposto devido</strong>{' '}
             ao projeto, sem gastar nada a mais: você deposita agora e o valor volta na declaração, como imposto a menos ou restituição a mais.
@@ -196,12 +193,12 @@ export default function DoacaoIncentivoPF() {
         <div className="mx-auto mt-10 grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start lg:gap-8">
           {/* Calculadora */}
           <Reveal>
-            <div className="rounded-3xl border border-navy-100 bg-paper p-5 sm:p-7">
+            <div className="rounded-3xl border border-navy-100 bg-white p-5 shadow-lift sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <h3 className="flex items-center gap-2 font-display text-xl font-extrabold text-navy-900">
+                <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-navy-900">
                   <Calculator className="h-5 w-5 text-cyan-600" />
                   Quanto posso doar?
-                </h3>
+                </h2>
                 {exemplo ? (
                   <button type="button" onClick={limpar} className="rounded-full bg-cyan-100 px-3 py-1 text-xs font-bold text-cyan-800 hover:bg-cyan-200">
                     Exemplo · usar meus números
@@ -297,7 +294,7 @@ export default function DoacaoIncentivoPF() {
               </div>
 
               {c.abatido > 0 && (
-                <div className="mt-5 rounded-2xl bg-white p-4 ring-1 ring-navy-100" aria-live="polite">
+                <div className="mt-5 rounded-2xl bg-paper p-4 ring-1 ring-navy-100" aria-live="polite">
                   {c.resultado == null ? (
                     <p className="text-sm text-navy-900">
                       Doando {formatBRL(c.abatido)}, você paga <strong>{formatBRL(c.abatido)} a menos</strong> de imposto ou recebe{' '}
@@ -328,7 +325,7 @@ export default function DoacaoIncentivoPF() {
           {/* Como doar */}
           <Reveal delay={0.06}>
             <div className="rounded-3xl border border-navy-100 bg-white p-5 shadow-lift sm:p-7">
-              <h3 className="font-display text-xl font-extrabold text-navy-900">Como doar</h3>
+              <h2 className="font-display text-xl font-extrabold text-navy-900">Como doar</h2>
               <ol className="mt-5 space-y-6">
                 <Passo n={1} titulo={`Deposite até 31/12/${prazo.ano}`}>
                   <p>
@@ -396,6 +393,10 @@ export default function DoacaoIncentivoPF() {
           <p className="font-display text-lg font-extrabold text-navy-900 sm:text-xl">
             Doe pelo Imposto de Renda e ajude mais jovens a estudar, treinar e crescer no Marajó.
           </p>
+          <Link to="/incentivo" className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-700 hover:underline">
+            Conheça o projeto aprovado e o painel de doações
+            <ArrowRight className="h-4 w-4" />
+          </Link>
         </Reveal>
       </div>
     </section>
