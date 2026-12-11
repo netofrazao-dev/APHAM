@@ -224,7 +224,7 @@ export default function ApadrinhePage() {
               <p className="text-5xl">🎒</p>
               <Titulo>Apadrinhe um kit</Titulo>
               <p className="mt-3 text-ink/75">
-                <strong className="text-navy-900">{formatBRL(valor)} por mês</strong>, de janeiro a novembro ({formatBRL(total)} no total), garantem o Kit do Aluno Atleta de um dos
+                <strong className="text-navy-900">{formatBRL(valor)} por mês</strong>, de janeiro a novembro ({formatBRL(total)} no total), garantem o kit completo de um dos
                 nossos alunos atletas em 2027.
               </p>
               {!aberta && (
