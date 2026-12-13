@@ -880,7 +880,7 @@ export const incentivoFolder = {
   ],
   doc: '/midia/documentos/oficio-autorizacao-captacao.pdf',
   docNoTopo: false, // o ofício aparece só na seção "Ofício de aprovação do projeto", no fim
-  links: [{ to: '/contato', rotulo: 'Quero apoiar' }],
+  // O antigo botão "Quero apoiar" virou "Doar como pessoa jurídica", no topo da página (IncentivoPage).
   numeros: [
     { valor: 'Até 7%', label: 'do IR devido — pessoa física' },
     { valor: 'Até 2%', label: 'do IR devido — empresas no Lucro Real' },

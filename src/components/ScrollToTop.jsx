@@ -27,6 +27,7 @@ function tituloPara(pathname) {
   if (pathname.startsWith('/reconhecimentos/')) return 'Reconhecimento · APHAM'
   if (pathname.startsWith('/reconhecimentos')) return 'Prêmios e Certificações · APHAM'
   if (pathname.startsWith('/incentivo/pessoa-fisica')) return 'Doe pelo Imposto de Renda · Lei de Incentivo · APHAM'
+  if (pathname.startsWith('/incentivo/pessoa-juridica')) return 'Doe pela sua empresa · Lei de Incentivo · APHAM'
   if (pathname.startsWith('/incentivo')) return 'Lei de Incentivo ao Esporte · APHAM'
   if (pathname.startsWith('/cooperativa')) return 'Cooperativa Social · APHAM'
   if (pathname.startsWith('/documentario')) return 'Documentário · APHAM'

@@ -23,6 +23,7 @@ const ReconhecimentosPage = lazy(() => import('./pages/ReconhecimentosPage'))
 const ReconhecimentoPage = lazy(() => import('./pages/ReconhecimentoPage'))
 const IncentivoPage = lazy(() => import('./pages/IncentivoPage'))
 const IncentivoPFPage = lazy(() => import('./pages/IncentivoPFPage'))
+const IncentivoPJPage = lazy(() => import('./pages/IncentivoPJPage'))
 const CooperativaPage = lazy(() => import('./pages/CooperativaPage'))
 const DocumentarioPage = lazy(() => import('./pages/DocumentarioPage'))
 const LivesPage = lazy(() => import('./pages/LivesPage'))
@@ -70,6 +71,7 @@ export default function App() {
           <Route path="/reconhecimentos/:slug" element={<ReconhecimentoPage />} />
           <Route path="/incentivo" element={<IncentivoPage />} />
           <Route path="/incentivo/pessoa-fisica" element={<IncentivoPFPage />} />
+          <Route path="/incentivo/pessoa-juridica" element={<IncentivoPJPage />} />
           <Route path="/cooperativa" element={<CooperativaPage />} />
           <Route path="/documentario" element={<DocumentarioPage />} />
           <Route path="/lives" element={<LivesPage />} />

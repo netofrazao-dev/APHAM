@@ -58,3 +58,89 @@ export function prazoIncentivo(agora = new Date()) {
   const faltam = Math.round((fim - hoje) / 86400000)
   return { ano, declaracao: ano + 1, faltam, ultimoMes: mes === 12 }
 }
+
+// ---------------------------------------------------------------------------
+// Imposto de Renda pelo salário (estimativa para quem tem carteira assinada).
+// Tabelas de 2026 — ATUALIZAR a cada ano:
+//   • INSS: Portaria Interministerial MPS/MF nº 13/2026 (teto R$ 8.475,55)
+//   • IR mensal: Lei 15.191/2025 (isento até R$ 2.428,80) + redução da
+//     Lei 15.270/2025 (imposto zero até R$ 5.000 por mês)
+//   • Ajuste anual (declaração de 2027): tabela mensal × 12 e redução anual
+//     (imposto zero até R$ 60.000 no ano, redução parcial até R$ 88.200)
+// ---------------------------------------------------------------------------
+export const ANO_TABELAS = 2026
+
+const INSS = [
+  [1621.0, 0.075],
+  [2902.84, 0.09],
+  [4354.27, 0.12],
+  [8475.55, 0.14],
+]
+// [até, alíquota, parcela a deduzir] — valores mensais.
+const IR = [
+  [2428.8, 0, 0],
+  [2826.65, 0.075, 182.16],
+  [3751.05, 0.15, 394.16],
+  [4664.68, 0.225, 675.49],
+  [Infinity, 0.275, 908.73],
+]
+const DEPENDENTE_MES = 189.59
+const SIMPLIFICADO_MES = 607.2
+const SIMPLIFICADO_ANO_LIMITE = 16754.34
+
+export function inssMensal(salario) {
+  const s = Math.max(0, Number(salario) || 0)
+  let antes = 0
+  let total = 0
+  for (const [teto, aliquota] of INSS) {
+    if (s <= antes) break
+    total += (Math.min(s, teto) - antes) * aliquota
+    antes = teto
+  }
+  return centavos(total)
+}
+
+// meses = 1 → tabela mensal; meses = 12 → tabela anual.
+function tabelaIR(base, meses) {
+  for (const [ate, aliquota, deduzir] of IR) {
+    if (base <= ate * meses) return Math.max(0, base * aliquota - deduzir * meses)
+  }
+  return 0
+}
+
+// Redução da Lei 15.270/2025 sobre os rendimentos tributáveis (salário bruto).
+function reducaoMensal(rendimentos, imposto) {
+  if (rendimentos <= 5000) return Math.min(imposto, 312.89)
+  if (rendimentos <= 7350) return Math.max(0, 978.62 - 0.133145 * rendimentos)
+  return 0
+}
+function reducaoAnual(rendimentos, imposto) {
+  if (rendimentos <= 60000) return Math.min(imposto, 2694.15)
+  if (rendimentos <= 88200) return Math.max(0, 8429.73 - 0.095575 * rendimentos)
+  return 0
+}
+
+// salario: bruto mensal · dependentes · outras: outras deduções no ano
+// (saúde, educação, previdência privada). Sem 13º, que tem tributação separada.
+export function impostoPeloSalario({ salario, dependentes = 0, outras = 0 }) {
+  const s = Math.max(0, Number(salario) || 0)
+  const dep = Math.max(0, Math.floor(Number(dependentes) || 0))
+  const inss = inssMensal(s)
+
+  // Retido no contracheque: usa o que for maior entre as deduções e o desconto simplificado.
+  const deducoesMes = Math.max(inss + dep * DEPENDENTE_MES, SIMPLIFICADO_MES)
+  const brutoMes = tabelaIR(Math.max(0, s - deducoesMes), 1)
+  const retidoMes = centavos(Math.max(0, brutoMes - reducaoMensal(s, brutoMes)))
+
+  // Declaração anual.
+  const rendimentos = centavos(s * 12)
+  const anual = (deducoes) => {
+    const bruto = tabelaIR(Math.max(0, rendimentos - deducoes), 12)
+    return centavos(Math.max(0, bruto - reducaoAnual(rendimentos, bruto)))
+  }
+  const deducoesCompleta = centavos(inss * 12 + dep * DEPENDENTE_MES * 12 + Math.max(0, Number(outras) || 0))
+  const devidoCompleta = anual(deducoesCompleta)
+  const devidoSimplificada = anual(Math.min(rendimentos * 0.2, SIMPLIFICADO_ANO_LIMITE))
+
+  return { inss, retidoMes, rendimentos, deducoesCompleta, devidoCompleta, devidoSimplificada }
+}

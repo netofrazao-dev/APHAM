@@ -13,10 +13,20 @@ export default function IncentivoPage() {
     <FolderPage
       dados={incentivoFolder}
       topo={
-        <Link to="/incentivo/pessoa-fisica" className="btn-accent px-7 py-3.5 text-base">
-          Doar como pessoa física
-          <ArrowRight className="h-4 w-4" />
-        </Link>
+        <>
+          {/* No celular os dois botões ficam um embaixo do outro, com a mesma largura. */}
+          <Link to="/incentivo/pessoa-fisica" className="btn-accent w-full max-w-xs px-7 py-3.5 text-base sm:w-auto sm:max-w-none">
+            Doar como pessoa física
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+          <Link
+            to="/incentivo/pessoa-juridica"
+            className="btn w-full max-w-xs border border-white/30 bg-white/10 px-7 py-3.5 text-base text-white hover:bg-white/20 sm:w-auto sm:max-w-none"
+          >
+            Doar como pessoa jurídica
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
       }
       extra={<PainelDoacoes meta={incentivoFolder.metaCaptacao} />}
     />
