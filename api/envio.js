@@ -1,4 +1,4 @@
-import { supabaseOk, sb, lerPedido, usuarioAdmin } from './_lib/supabase.js'
+import { supabaseOk, sb, lerPedido, usuarioAdmin, gravarComTrava } from './_lib/supabase.js'
 import { freteConfigurado, melhorEnvio, SERVICOS_CORREIOS, comSeguro, CEP_ORIGEM_PADRAO } from './_lib/frete.js'
 
 // ============================================================================
@@ -26,10 +26,14 @@ function erroLegivel(e) {
   return m
 }
 
+// Grava só o que mudou na etiqueta, em cima da versão mais nova do pedido (com
+// trava: o aviso do Mercado Pago ou o painel podem ter gravado no meio).
 async function salvar(row, patch) {
-  const data = { ...row.data, ...patch, etiqueta: { ...(row.data.etiqueta || {}), ...(patch.etiqueta || {}), atualizadaEm: new Date().toISOString() } }
-  await sb(`pedidos?id=eq.${encodeURIComponent(row.id)}`, { method: 'PATCH', prefer: 'return=minimal', body: { data } })
-  return data
+  const { row: atual } = await gravarComTrava('pedidos', row, (r) => ({
+    data: { ...r.data, ...patch, etiqueta: { ...(r.data.etiqueta || {}), ...(patch.etiqueta || {}), atualizadaEm: new Date().toISOString() } },
+  }))
+  if (!atual) throw new Error('Pedido não encontrado.')
+  return atual.data
 }
 
 async function saldo() {

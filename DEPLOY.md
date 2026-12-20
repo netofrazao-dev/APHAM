@@ -62,7 +62,9 @@ O código já está pronto para o domínio (endereço oficial nas tags de compar
 2. Em **SQL Editor → New query**, cole TODO o conteúdo de [`supabase/schema.sql`](supabase/schema.sql)
    e clique em **Run**. Isso cria as tabelas e as permissões.
 3. Em **Authentication → Users → Add user**, crie o usuário admin (e-mail + senha). Esse
-   será o login do painel `/admin` (no lugar da senha simples atual).
+   será o login do painel `/admin`. Depois, no SQL Editor, coloque-o na lista de admins
+   (troque o e-mail): `insert into admins (user_id) select id from auth.users where email = 'email@exemplo.com';`
+   Só quem está nessa lista mexe no site: ter login não basta (lojistas também têm).
 4. Em **Project Settings → API**, copie **Project URL** e **anon public key**
    (são públicas) e me envie aqui — ou coloque você mesmo no Vercel como:
    - `VITE_SUPABASE_URL`
@@ -168,6 +170,19 @@ apague essa variável.
 > loja segue como antes: o frete para fora de Breves é calculado depois da compra e
 > cobrado à parte pelo WhatsApp.
 
+## 2.5) Segurança da loja e do contato (rodar uma vez)
+
+1. Depois do 2.1, abra **SQL Editor → New query**, cole TODO o conteúdo de
+   [`supabase/seguranca-loja.sql`](supabase/seguranca-loja.sql) e clique em **Run**.
+2. O resultado tem que aparecer **vazio** ("No rows returned"). Se aparecer alguma linha,
+   é uma regra antiga que ainda deixa qualquer login mexer no site: me mande o print.
+3. O que muda: visitantes não gravam mais pedidos e mensagens direto no banco. Quem grava
+   é o servidor do site (`/api/pedido` e `/api/mensagem`), que refaz os preços, limita as
+   tentativas por IP e manda o e-mail para a APHAM. Antes, dava para gravar um pedido
+   falso já marcado como pago.
+
+---
+
 ## 3) E-mail automático (Resend)
 
 1. Crie conta em **resend.com** e gere uma **API Key**.
@@ -176,8 +191,11 @@ apague essa variável.
    - `NOTIFY_EMAIL` = apham.cvmf@gmail.com (para onde chegam os avisos)
    - `NOTIFY_FROM` = `APHAM <onboarding@resend.dev>` (troque por um remetente do seu
      domínio depois de verificá-lo no Resend)
-3. Pronto: a cada **pedido** e **mensagem de contato**, o site chama `/api/notify` e a
-   APHAM recebe um e-mail. (Já está ligado no código; sem a chave, ele só não envia.)
+3. Pronto: a cada **pedido** (Pix pelo WhatsApp, ou pagamento aprovado pelo site) e
+   **mensagem de contato**, o servidor do site manda um e-mail para a APHAM. Na mensagem de
+   contato, é só clicar em "Responder" para falar com quem escreveu. Se chegar um
+   **pagamento em dobro** de um pedido, vem um e-mail com "ATENÇÃO" para devolver o valor
+   no Mercado Pago. (Já está ligado no código; sem a chave, ele só não envia.)
 
 ---
 

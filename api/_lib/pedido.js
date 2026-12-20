@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
-import { sb, emLista } from './supabase.js'
+import { sb, emLista, gravarComTrava } from './supabase.js'
+import { avisarApham } from './email.js'
 import { freteAtivo, cotarFrete } from './frete.js'
 
 // ============================================================================
@@ -61,7 +62,10 @@ function enderecoTexto(e) {
   return [linha1, linha2, cep].filter(Boolean).join(' — ')
 }
 
-export async function montarPedido(entrada) {
+// modo "online": pago pelo site (Mercado Pago). modo "whatsapp": Pix com
+// comprovante pelo WhatsApp (quando o pagamento automático está desligado).
+export async function montarPedido(entrada, { modo = 'online' } = {}) {
+  const online = modo === 'online'
   const itensIn = Array.isArray(entrada.itens) ? entrada.itens.slice(0, 50) : []
   if (!itensIn.length) return { erro: 'Carrinho vazio.' }
   const cliente = {
@@ -70,7 +74,9 @@ export async function montarPedido(entrada) {
     email: texto(entrada.cliente?.email, 160),
   }
   if (!cliente.nome || !cliente.telefone) return { erro: 'Informe nome e telefone.' }
-  if (!/^\S+@\S+\.\S+$/.test(cliente.email)) return { erro: 'Informe um e-mail válido para o pagamento.' }
+  const emailOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cliente.email)
+  if (online && !emailOk) return { erro: 'Informe um e-mail válido para o pagamento.' }
+  if (!emailOk) cliente.email = ''
 
   const ids = [...new Set(itensIn.map((i) => texto(i.id, 120)).filter(Boolean))]
   const [produtosRows, settingsRows, cuponsRows] = await Promise.all([
@@ -197,7 +203,7 @@ export async function montarPedido(entrada) {
   const descontoPix = entrada.forma === 'pix' ? descontoPixPedido(itens, subtotal, desconto, pctPix) : 0
   const forma = descontoPix > 0 ? 'pix' : ''
   const total = arred(Math.max(0, subtotal - desconto - descontoPix) + frete)
-  if (total < 1) return { erro: 'Valor do pedido muito baixo para pagamento online.' }
+  if (online && total < 1) return { erro: 'Valor do pedido muito baixo para pagamento online.' }
 
   const pedido = {
     id: crypto.randomUUID(),
@@ -217,8 +223,8 @@ export async function montarPedido(entrada) {
     ...(entrega === 'retirada' ? {} : { enderecoDetalhado: end }),
     ...(envio || {}),
     ...(entrega === 'envio' && !envio ? { freteACalcular: true } : {}),
-    pagamento: 'online',
-    pagamentoOnline: { status: 'aguardando' },
+    pagamento: online ? 'online' : 'pix',
+    ...(online ? { pagamentoOnline: { status: 'aguardando' } } : {}),
     obs: texto(entrada.obs, 1000),
     status: 'recebido',
   }
@@ -234,102 +240,140 @@ export async function salvarPedido(pedido, lojaIds = []) {
 }
 
 // Aplica uma order do Mercado Pago (já resumida por normalizarOrder) ao pedido.
-// Usado ao pagar, no aviso do Mercado Pago e na consulta de status.
+// Usado ao pagar, no aviso do Mercado Pago e na consulta de status, que podem
+// rodar ao mesmo tempo: a gravação é com trava (gravarComTrava), e só quem
+// gravou a aprovação baixa o estoque e manda o e-mail.
 // Pagamento aprovado → pedido "confirmado" (a mesma etapa que a APHAM marcava à
-// mão). Idempotente: o estoque só baixa uma vez.
-export async function aplicarPagamento(row, mp) {
-  const pedido = row.data
+// mão). `nova`: tentativa que /api/pagar acabou de criar (passa a ser a atual).
+export async function aplicarPagamento(row, mp, { nova = false } = {}) {
   if (mp.referencia !== row.id) return row
-  const status = mp.status
-  const anterior = pedido.pagamentoOnline || {}
-  // Não deixa uma tentativa recusada/antiga sobrescrever uma já aprovada.
-  if (anterior.status === 'aprovado' && String(anterior.id) !== String(mp.id)) return row
-  const valorOk = mp.valor >= Number(pedido.total) - 0.01
-  const aprovado = status === 'aprovado' && valorOk
+  const r = await gravarComTrava('pedidos', row, (atual) => mudancaDoPagamento(atual, mp, nova), { select: 'id,numero,status,data' })
+  const atual = r.row || row
+  if (r.mudanca?.efeito === 'aprovado') {
+    await baixarEstoque(atual.data.itens).catch((e) => console.error('baixar estoque', atual.id, e))
+    await avisarAprovado(atual.data).catch((e) => console.error('aviso aprovado', atual.id, e))
+  }
+  if (r.mudanca?.efeito === 'extra') await avisarPagamentoExtra(atual.data, mp).catch((e) => console.error('aviso pagamento extra', atual.id, e))
+  return atual
+}
 
+const mesmoId = (a, b) => a != null && b != null && String(a) === String(b)
+
+// O que muda no pedido com esta order (null = nada). Função pura: pode rodar
+// de novo em cima de uma versão mais nova do pedido.
+export function mudancaDoPagamento(row, mp, nova = false) {
+  const pedido = row.data
+  const anterior = pedido.pagamentoOnline || {}
+  const agora = new Date().toISOString()
+
+  // Já tem outro pagamento aprovado: este é um pagamento A MAIS (dois QR Codes
+  // pagos, cartão passado de novo). Fica registrado para a APHAM devolver.
+  if (anterior.status === 'aprovado' && !mesmoId(anterior.id, mp.id)) {
+    const extras = pedido.pagamentosExtras || []
+    const ja = extras.find((e) => mesmoId(e.id, mp.id))
+    if (!ja) {
+      if (mp.status !== 'aprovado') return null // tentativa recusada/expirada: não importa mais
+      const extra = { id: mp.id, valor: mp.pago || mp.valor, metodo: mp.metodo, status: 'aprovado', em: agora }
+      return { data: { ...pedido, pagamentosExtras: [...extras, extra] }, efeito: 'extra' }
+    }
+    if (ja.status === mp.status) return null
+    // Ex.: a APHAM estornou o pagamento a mais.
+    return { data: { ...pedido, pagamentosExtras: extras.map((e) => (e === ja ? { ...e, status: mp.status, atualizadoEm: agora } : e)) } }
+  }
+
+  // Aviso atrasado de uma tentativa antiga (cartão recusado, Pix expirado) não
+  // apaga a tentativa atual. Aprovação de qualquer tentativa sempre vale.
+  if (!nova && anterior.id != null && !mesmoId(anterior.id, mp.id) && mp.status !== 'aprovado') return null
+
+  const aprovado = mp.status === 'aprovado' && mp.valor >= Number(pedido.total) - 0.01
+  const status = aprovado || mp.status !== 'aprovado' ? mp.status : 'em_analise'
+  let statusPedido = row.status
+  if (aprovado && row.status === 'recebido') statusPedido = 'confirmado'
+  if (mp.status === 'estornado' && row.status !== 'cancelado') statusPedido = 'cancelado'
+
+  const igual =
+    mesmoId(anterior.id, mp.id) && anterior.status === status && anterior.metodo === mp.metodo && statusPedido === row.status && (!aprovado || pedido.estoqueBaixado)
+  if (igual) return null
+
+  const primeiraAprovacao = aprovado && !pedido.estoqueBaixado
   const novo = {
     ...pedido,
+    status: statusPedido,
     pagamentoOnline: {
       ...anterior,
       id: mp.id,
-      status: aprovado || status !== 'aprovado' ? status : 'em_analise',
+      status,
       metodo: mp.metodo,
       tipo: mp.tipo,
       parcelas: mp.parcelas,
-      atualizadoEm: new Date().toISOString(),
+      atualizadoEm: agora,
     },
+    ...(primeiraAprovacao ? { estoqueBaixado: true } : {}),
   }
-  let statusPedido = row.status
-  if (aprovado && row.status === 'recebido') statusPedido = 'confirmado'
-  if (status === 'estornado' && row.status !== 'cancelado') statusPedido = 'cancelado'
-  novo.status = statusPedido
-
-  const primeiraAprovacao = aprovado && !pedido.estoqueBaixado
-  if (primeiraAprovacao) novo.estoqueBaixado = true
-  await sb(`pedidos?id=eq.${encodeURIComponent(row.id)}`, {
-    method: 'PATCH',
-    prefer: 'return=minimal',
-    body: { status: statusPedido, data: novo },
-  })
-  if (primeiraAprovacao) {
-    await baixarEstoque(pedido.itens).catch(() => {})
-    await avisarAprovado(novo).catch(() => {})
-  }
-  return { ...row, status: statusPedido, data: novo }
+  return { data: novo, colunas: { status: statusPedido }, efeito: primeiraAprovacao ? 'aprovado' : null }
 }
 
+// Baixa o estoque de cada produto com trava (duas vendas aprovadas ao mesmo
+// tempo, ou o admin editando o produto, não apagam a baixa uma da outra).
 async function baixarEstoque(itens) {
   const qtd = {}
   for (const i of itens) qtd[i.id] = (qtd[i.id] || 0) + i.qtd
   const rows = await sb(`produtos?select=id,data&id=in.${emLista(Object.keys(qtd))}`)
   await Promise.all(
-    rows
-      .filter((r) => r.data.estoque != null)
-      .map((r) =>
-        sb(`produtos?id=eq.${encodeURIComponent(r.id)}`, {
-          method: 'PATCH',
-          prefer: 'return=minimal',
-          body: { data: { ...r.data, estoque: Math.max(0, Number(r.data.estoque) - qtd[r.id]) } },
-        })
+    rows.map((row) =>
+      gravarComTrava('produtos', row, (r) =>
+        r.data.estoque == null || r.data.estoque === '' ? null : { data: { ...r.data, estoque: Math.max(0, (Number(r.data.estoque) || 0) - qtd[r.id]) } }
       )
+    )
   )
+}
+
+const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+const variacoes = (i) => [i.tamanho, i.modelo, i.cor, ...Object.values(i.extras || {})].filter(Boolean).join(', ')
+
+// Texto do pedido para os e-mails da APHAM.
+export function textoPedido(p) {
+  return [
+    `Pedido: ${p.numero}`,
+    '',
+    ...p.itens.map((i) => `• ${i.qtd}x ${i.nome}${variacoes(i) ? ` (${variacoes(i)})` : ''}${i.lojaNome ? ` [Loja: ${i.lojaNome}]` : ''} — ${brl(i.preco * i.qtd)}`),
+    '',
+    `Subtotal: ${brl(p.subtotal)}`,
+    p.desconto > 0 ? `Cupom ${p.cupomCodigo}: -${brl(p.desconto)}` : null,
+    p.descontoPix > 0 ? `Desconto do Pix (${p.descontoPixPct}%): -${brl(p.descontoPix)}` : null,
+    `${p.entrega === 'envio' ? 'Frete' : 'Entrega'}: ${p.freteACalcular ? 'a calcular' : p.frete ? brl(p.frete) : p.entrega === 'entrega' ? 'grátis' : 'retirada'}`,
+    `Total: ${brl(p.total)}`,
+    '',
+    `Cliente: ${p.cliente.nome} · ${p.cliente.telefone}${p.cliente.email ? ` · ${p.cliente.email}` : ''}`,
+    `Entrega: ${rotuloEntrega(p)}${p.endereco ? ` — ${p.endereco}` : ''}`,
+    p.freteServico ? `Envio: ${p.freteServico} — a etiqueta sai em Admin → Pedidos (Melhor Envio)` : null,
+    p.obs ? `Obs: ${p.obs}` : null,
+  ]
+    .filter((l) => l !== null)
+    .join('\n')
 }
 
 // E-mail para a APHAM quando um pagamento é aprovado (se o Resend estiver configurado).
 async function avisarAprovado(p) {
-  const key = process.env.RESEND_API_KEY
-  const to = process.env.NOTIFY_EMAIL
-  if (!key || !to) return
-  const brl = (v) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-  const linhas = p.itens.map((i) => {
-    const v = [i.tamanho, i.modelo, i.cor, ...Object.values(i.extras || {})].filter(Boolean).join(', ')
-    return `• ${i.qtd}x ${i.nome}${v ? ` (${v})` : ''} — ${brl(i.preco * i.qtd)}`
-  })
-  await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      from: process.env.NOTIFY_FROM || 'APHAM <onboarding@resend.dev>',
-      to,
-      subject: `Pagamento aprovado — pedido ${p.numero} — ${brl(p.total)}`,
-      text: [
-        `Pagamento aprovado pelo Mercado Pago (${p.pagamentoOnline.metodo}).`,
-        `Pedido: ${p.numero}`,
-        '',
-        ...linhas,
-        '',
-        p.desconto > 0 ? `Cupom ${p.cupomCodigo}: -${brl(p.desconto)}` : '',
-        p.descontoPix > 0 ? `Desconto do Pix (${p.descontoPixPct}%): -${brl(p.descontoPix)}` : '',
-        `Total: ${brl(p.total)}`,
-        `Cliente: ${p.cliente.nome} · ${p.cliente.telefone} · ${p.cliente.email}`,
-        `Entrega: ${rotuloEntrega(p)}${p.endereco ? ` — ${p.endereco}` : ''}`,
-        p.freteServico ? `Frete: ${brl(p.frete)} — comprar a etiqueta (${p.freteServico}) no Melhor Envio` : '',
-        p.obs ? `Obs: ${p.obs}` : '',
-      ]
-        .filter(Boolean)
-        .join('\n'),
-    }),
-  })
+  const ok = await avisarApham(
+    `Pagamento aprovado — pedido ${p.numero} — ${brl(p.total)}`,
+    `Pagamento aprovado pelo Mercado Pago (${p.pagamentoOnline.metodo}).\n${textoPedido(p)}`
+  )
+  if (!ok) console.error('aviso de pagamento aprovado não saiu', p.numero)
+}
+
+async function avisarPagamentoExtra(p, mp) {
+  const ok = await avisarApham(
+    `ATENÇÃO: pagamento em dobro — pedido ${p.numero} — devolver ${brl(mp.pago || mp.valor)}`,
+    [
+      `O pedido ${p.numero} já estava pago (pagamento ${p.pagamentoOnline.id}, ${p.pagamentoOnline.metodo}) e chegou outro pagamento aprovado:`,
+      `Pagamento ${mp.id} — ${mp.metodo} — ${brl(mp.pago || mp.valor)}`,
+      '',
+      'Devolva esse valor ao cliente no painel do Mercado Pago (Atividade > o pagamento > Devolver).',
+      `Cliente: ${p.cliente.nome} · ${p.cliente.telefone} · ${p.cliente.email}`,
+    ].join('\n')
+  )
+  if (!ok) console.error('aviso de pagamento em dobro não saiu', p.numero, mp.id)
 }
 
 // O que o navegador pode saber do pedido (sem dados de outras pessoas).

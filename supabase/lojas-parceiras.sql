@@ -37,7 +37,8 @@ alter table pedidos    enable row level security;
 alter table mensagens  enable row level security;
 alter table settings   enable row level security;
 
--- Leitura pública e criação de pedido/mensagem pelos visitantes (recria igual).
+-- Leitura pública (recria igual). Pedidos e mensagens dos visitantes são gravados
+-- pelo servidor do site (/api/pedido e /api/mensagem), não direto no banco.
 drop policy if exists "ler produtos"   on produtos;   create policy "ler produtos"   on produtos   for select using (true);
 drop policy if exists "ler categorias" on categorias; create policy "ler categorias" on categorias for select using (true);
 drop policy if exists "ler cupons"     on cupons;     create policy "ler cupons"     on cupons     for select using (true);
@@ -45,8 +46,8 @@ drop policy if exists "ler novidades"  on novidades;  create policy "ler novidad
 drop policy if exists "ler stories"    on stories;    create policy "ler stories"    on stories    for select using (true);
 drop policy if exists "ler lives"      on lives;      create policy "ler lives"      on lives      for select using (true);
 drop policy if exists "ler settings"   on settings;   create policy "ler settings"   on settings   for select using (true);
-drop policy if exists "criar pedido"   on pedidos;    create policy "criar pedido"   on pedidos    for insert with check (true);
-drop policy if exists "criar mensagem" on mensagens;  create policy "criar mensagem" on mensagens  for insert with check (true);
+drop policy if exists "criar pedido"   on pedidos;
+drop policy if exists "criar mensagem" on mensagens;
 
 -- 1) Admins -------------------------------------------------------------------
 create table if not exists admins (

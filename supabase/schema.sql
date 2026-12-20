@@ -72,9 +72,12 @@ create table if not exists settings (
 -- ============================================================================
 --  SEGURANÇA (Row Level Security)
 --  - Qualquer visitante pode LER produtos, categorias, novidades, stories,
---    configurações (vitrine pública).
---  - Qualquer visitante pode CRIAR pedidos e mensagens (checkout / contato).
---  - Só quem está logado (admin, via Supabase Auth) pode alterar o resto.
+--    lives, cupons e configurações (vitrine pública).
+--  - Pedidos e mensagens dos visitantes são gravados pelo servidor do site
+--    (/api/pedido e /api/mensagem, com a chave service_role), nunca direto.
+--  - Só quem está na lista de ADMINS mexe no resto. Atenção: "estar logado"
+--    não basta, porque qualquer pessoa pode criar conta de lojista.
+--  Pode rodar de novo sem problema.
 -- ============================================================================
 alter table produtos   enable row level security;
 alter table categorias enable row level security;
@@ -86,29 +89,47 @@ alter table pedidos    enable row level security;
 alter table mensagens  enable row level security;
 alter table settings   enable row level security;
 
+-- Lista de admins (quem pode mexer no site pelo painel).
+create table if not exists admins (
+  user_id uuid primary key references auth.users on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table admins enable row level security;
+drop policy if exists "ver o proprio admin" on admins;
+create policy "ver o proprio admin" on admins for select using (user_id = auth.uid());
+
+create or replace function is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from admins where user_id = auth.uid())
+$$;
+grant execute on function is_admin() to anon, authenticated;
+
 -- Leitura pública
-create policy "ler produtos"   on produtos   for select using (true);
-create policy "ler categorias" on categorias for select using (true);
-create policy "ler novidades"  on novidades  for select using (true);
-create policy "ler stories"    on stories    for select using (true);
-create policy "ler settings"   on settings   for select using (true);
-create policy "ler cupons"     on cupons     for select using (true);
-create policy "ler lives"      on lives      for select using (true);
+drop policy if exists "ler produtos"   on produtos;   create policy "ler produtos"   on produtos   for select using (true);
+drop policy if exists "ler categorias" on categorias; create policy "ler categorias" on categorias for select using (true);
+drop policy if exists "ler novidades"  on novidades;  create policy "ler novidades"  on novidades  for select using (true);
+drop policy if exists "ler stories"    on stories;    create policy "ler stories"    on stories    for select using (true);
+drop policy if exists "ler settings"   on settings;   create policy "ler settings"   on settings   for select using (true);
+drop policy if exists "ler cupons"     on cupons;     create policy "ler cupons"     on cupons     for select using (true);
+drop policy if exists "ler lives"      on lives;      create policy "ler lives"      on lives      for select using (true);
 
--- Visitante pode criar pedido e mensagem
-create policy "criar pedido"   on pedidos   for insert with check (true);
-create policy "criar mensagem" on mensagens for insert with check (true);
+-- Visitante NÃO grava direto (o servidor grava pedidos e mensagens).
+drop policy if exists "criar pedido"   on pedidos;
+drop policy if exists "criar mensagem" on mensagens;
 
--- Admin (logado) faz tudo
-create policy "admin produtos"   on produtos   for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin categorias" on categorias for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin cupons"     on cupons     for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin novidades"  on novidades  for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin stories"    on stories    for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin lives"      on lives      for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin pedidos"    on pedidos    for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin mensagens"  on mensagens  for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-create policy "admin settings"   on settings   for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
+-- Admin (da lista acima) faz tudo
+drop policy if exists "admin produtos"   on produtos;   create policy "admin produtos"   on produtos   for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin categorias" on categorias; create policy "admin categorias" on categorias for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin cupons"     on cupons;     create policy "admin cupons"     on cupons     for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin novidades"  on novidades;  create policy "admin novidades"  on novidades  for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin stories"    on stories;    create policy "admin stories"    on stories    for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin lives"      on lives;      create policy "admin lives"      on lives      for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin pedidos"    on pedidos;    create policy "admin pedidos"    on pedidos    for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin mensagens"  on mensagens;  create policy "admin mensagens"  on mensagens  for all using (is_admin()) with check (is_admin());
+drop policy if exists "admin settings"   on settings;   create policy "admin settings"   on settings   for all using (is_admin()) with check (is_admin());
 
--- Pronto. Depois disto, crie um usuário admin em Authentication > Users e me
--- envie a URL do projeto e a chave anon public (essas são públicas).
+-- Pronto. Depois disto, crie o usuário admin em Authentication > Users e
+-- coloque-o na lista de admins (troque o e-mail):
+--   insert into admins (user_id) select id from auth.users where email = 'email@exemplo.com';
+-- Em seguida rode supabase/lojas-parceiras.sql, supabase/doacoes.sql,
+-- supabase/apadrinhamento.sql e supabase/seguranca-loja.sql.

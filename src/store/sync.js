@@ -1,4 +1,5 @@
 import { isSupabaseEnabled, supabase } from '../lib/supabaseClient'
+import { temFotoDeCache } from './cacheLocal'
 
 // ============================================================================
 //  Sincronização com o Supabase.
@@ -8,6 +9,14 @@ import { isSupabaseEnabled, supabase } from '../lib/supabaseClient'
 // ============================================================================
 
 const on = () => isSupabaseEnabled && supabase
+
+// A cópia local do catálogo não tem as fotos grandes (ver cacheLocal.js): o que
+// saiu dela nunca vai para o banco, senão as fotos de verdade seriam apagadas.
+function semFotoDeCache(item, onde) {
+  if (!temFotoDeCache(item)) return true
+  console.error(`Gravação recusada em ${onde}: dados sem as fotos (cópia local). Recarregue a página e tente de novo.`)
+  return false
+}
 
 // Lê todos os registros de uma tabela (retorna array de objetos) ou null em erro.
 // orderBy: coluna opcional para ordenar de forma estável (ex.: 'created_at').
@@ -39,9 +48,47 @@ export async function sbSelectSettings() {
 // a maioria das telas ignora o resultado (fire-and-forget).
 export async function sbUpsert(table, item, extra = {}) {
   if (!on()) return
+  if (!semFotoDeCache(item, table)) return false
   try {
     const { error } = await supabase.from(table).upsert({ id: item.id, data: item, ...extra })
     return !error
+  } catch {
+    return false
+  }
+}
+
+// Altera um registro com trava (igual a gravarComTrava, no servidor): lê a
+// versão atual do banco, aplica `fn` e grava só se ninguém gravou no meio (o
+// número `rev`, dentro de data, sobe a cada gravação); se alguém gravou, relê e
+// refaz. Assim o painel muda só o que o admin mexeu, sem devolver dados velhos
+// (um pagamento aprovado, o estoque que uma venda baixou) por cima dos novos.
+//   fn(atual) → objeto novo, ou null (nada a mudar)
+//   colunas(novo) → outras colunas da linha (ex.: { status } do pedido)
+// Devolve o objeto gravado; null se o registro não existe no banco; false se
+// não deu para gravar (sem permissão, sem conexão, fotos da cópia local).
+export async function sbAlterar(table, id, fn, { colunas } = {}) {
+  if (!on()) return undefined
+  try {
+    for (let tentativa = 0; tentativa < 6; tentativa++) {
+      const { data: row, error } = await supabase.from(table).select('data').eq('id', id).maybeSingle()
+      if (error) return false
+      if (!row) return null
+      const atual = row.data || {}
+      const novo = fn(atual)
+      if (!novo) return atual
+      if (!semFotoDeCache(novo, table)) return false
+      const rev = atual.rev
+      const data = { ...novo, rev: (Number(rev) || 0) + 1 }
+      let q = supabase
+        .from(table)
+        .update({ ...(colunas ? colunas(data) : {}), data })
+        .eq('id', id)
+      q = rev == null ? q.is('data->>rev', null) : q.eq('data->>rev', String(rev))
+      const { data: feitas, error: erro } = await q.select('id')
+      if (erro) return false
+      if (feitas?.length) return data
+    }
+    return false
   } catch {
     return false
   }
@@ -58,6 +105,7 @@ export async function sbDelete(table, id) {
 
 export async function sbUpsertSettings(settings) {
   if (!on()) return
+  if (!semFotoDeCache(settings, 'settings')) return
   try {
     await supabase.from('settings').upsert({ id: 1, data: settings })
   } catch {
@@ -70,15 +118,17 @@ export async function sbUpsertSettings(settings) {
 export async function sbSeedAll({ produtos, categorias, cupons, novidades, stories, lives, settings }) {
   if (!on()) return { ok: false }
   try {
-    const up = (table, arr) =>
-      arr && arr.length ? supabase.from(table).upsert(arr.map((x) => ({ id: x.id, data: x }))) : null
+    const up = (table, arr) => {
+      const ok = (arr || []).filter((x) => semFotoDeCache(x, table))
+      return ok.length ? supabase.from(table).upsert(ok.map((x) => ({ id: x.id, data: x }))) : null
+    }
     await up('produtos', produtos)
     await up('categorias', categorias)
     await up('cupons', cupons)
     await up('novidades', novidades)
     await up('stories', stories)
     await up('lives', lives)
-    if (settings) await supabase.from('settings').upsert({ id: 1, data: settings })
+    if (settings && semFotoDeCache(settings, 'settings')) await supabase.from('settings').upsert({ id: 1, data: settings })
     return { ok: true }
   } catch (e) {
     return { ok: false, error: String(e) }

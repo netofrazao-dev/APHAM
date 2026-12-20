@@ -4,14 +4,14 @@ import { MessageCircle, Check, ShoppingBag, Tag, X, CreditCard, Loader2, ArrowLe
 import { useStore, novoId } from '../store/StoreContext'
 import { site } from '../data/content'
 import { useToast } from '../components/Toast'
-import { notifyEmail } from '../lib/notify'
 import { formatBRL } from '../store/format'
 import StoreHeader from '../components/store/StoreHeader'
 import StoreFooter from '../components/store/StoreFooter'
 import OrderTimeline from '../components/store/OrderTimeline'
 import PixBox from '../components/store/PixBox'
 import PagamentoOnline from '../components/store/PagamentoOnline'
-import { pagamentoOnlineAtivo, pagamentoOnlineDisponivel, criarPedidoOnline } from '../lib/mercadopago'
+import { pagamentoOnlineAtivo, pagamentoOnlineDisponivel, criarPedidoOnline, criarPedidoWhatsApp } from '../lib/mercadopago'
+import { isSupabaseEnabled } from '../lib/supabaseClient'
 import { pixDaLoja } from '../store/pix'
 import { variacoesTexto, descontoPixPedido } from '../store/lojas'
 import { ENTREGAS, precisaEndereco, enderecoVazio, enderecoTexto, rotuloEntrega, formatarCep, buscarCep, ehBreves } from '../store/entrega'
@@ -27,7 +27,6 @@ export default function Checkout() {
     cart,
     cartTotal,
     settings,
-    addOrder,
     clearCart,
     aplicarCupom,
     baixarEstoque,
@@ -152,22 +151,24 @@ export default function Checkout() {
   const numeroPedido = (site.whatsappNumero || settings.whatsapp || '').replace(/\D/g, '')
   const linkWhatsApp = (order) => `https://wa.me/${numeroPedido}?text=${encodeURIComponent(montarTexto(order))}`
 
+  // O que o servidor precisa para montar o pedido (ele refaz todos os valores).
+  const dadosDoPedido = () => ({
+    itens: cart.map(({ id, qtd, tamanho, cor, modelo, extras }) => ({ id, qtd, tamanho, cor, modelo, extras })),
+    cliente: { nome: form.nome, telefone: form.telefone, email: form.email, ...(envio ? { cpf: form.cpf } : {}) },
+    entrega: form.entrega,
+    endereco: form.end,
+    freteServico: opcaoFrete?.id || '',
+    obs: form.obs,
+    cupom: cupom?.codigo || '',
+    totalEsperado: total,
+  })
+
   // Pagamento automático (Mercado Pago): o servidor registra o pedido e refaz os
   // valores; depois o cliente paga na própria página.
   const iniciarPagamentoOnline = async () => {
     setEnviando(true)
     try {
-      const { pedido: p } = await criarPedidoOnline({
-        itens: cart.map(({ id, qtd, tamanho, cor, modelo, extras }) => ({ id, qtd, tamanho, cor, modelo, extras })),
-        cliente: { nome: form.nome, telefone: form.telefone, email: form.email, ...(envio ? { cpf: form.cpf } : {}) },
-        entrega: form.entrega,
-        endereco: form.end,
-        freteServico: opcaoFrete?.id || '',
-        obs: form.obs,
-        cupom: cupom?.codigo || '',
-        forma: descontoPixPossivel > 0 ? form.forma : '',
-        totalEsperado: total,
-      })
+      const { pedido: p } = await criarPedidoOnline({ ...dadosDoPedido(), forma: descontoPixPossivel > 0 ? form.forma : '' })
       registrarPedidoLocal(p)
       setOnline(p)
       window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -187,13 +188,40 @@ export default function Checkout() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleSubmit = (e) => {
+  // Pedido com Pix e comprovante pelo WhatsApp. Com o banco ligado, o servidor
+  // registra o pedido (refaz os valores) e avisa a APHAM por e-mail. Se a
+  // conexão falhar, o pedido segue só pelo WhatsApp, que é por onde a APHAM
+  // confirma o pagamento.
+  const registrarPedidoWhatsApp = async () => {
+    if (!isSupabaseEnabled) return null
+    setEnviando(true)
+    try {
+      const { pedido: p } = await criarPedidoWhatsApp({ ...dadosDoPedido(), forma: descontoPix > 0 ? 'pix' : '' })
+      return p
+    } catch (err) {
+      // Dados recusados (valores mudaram, estoque, limite): o cliente corrige.
+      if (err.status && err.status < 500) throw err
+      return null
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  const handleSubmit = async (e) => {
     e.preventDefault()
     if (e.target.website && e.target.website.value) return // honeypot anti-spam
-    if (!cart.length) return
+    if (!cart.length || enviando) return
     if (comEndereco) salvarEnderecoEntrega(form.end) // lembra para a próxima compra
     if (form.pagamento === 'online') return iniciarPagamentoOnline()
-    const order = {
+    let doServidor = null
+    try {
+      doServidor = await registrarPedidoWhatsApp()
+    } catch (err) {
+      toast(err.message, 'erro')
+      if (envio) cotacao.recarregar()
+      return
+    }
+    const order = doServidor || {
       id: novoId('order'),
       numero: 'APHAM-' + Date.now().toString().slice(-6),
       data: new Date().toISOString(),
@@ -214,9 +242,8 @@ export default function Checkout() {
       obs: form.obs,
       status: 'recebido',
     }
-    addOrder(order)
+    registrarPedidoLocal(order)
     baixarEstoque(cart)
-    notifyEmail({ assunto: `Novo pedido ${order.numero} — ${formatBRL(order.total)}`, texto: montarTexto(order) })
     const url = linkWhatsApp(order)
     setPedido({ ...order, url })
     clearCart()
