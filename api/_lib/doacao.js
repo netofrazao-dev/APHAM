@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { sb } from './supabase.js'
+import { lerOrder, normalizarOrder } from './mercadopago.js'
 import { reciboDoPagamento } from './recibo.js'
 
 // ============================================================================
@@ -44,9 +45,11 @@ export const KIT = 'tênis, meias, mochila e cadernos'
 export const LIMITES = { avulsa: { min: 10, max: 50000 }, parceiro: { min: 50, max: 50000 } }
 export const METODOS_MENSAL = ['pix', 'boleto', 'cartao_parcelado', 'cartao']
 export const MAX_PARCELAS_CARTAO = 10
-// Proteção contra teste de cartão roubado e robôs, por IP (guardado só como hash).
-export const LIMITE_TENTATIVAS_HORA = 8
-export const LIMITE_RECUSAS_HORA = 3
+// Proteção contra teste de cartão roubado e robôs, por IP (guardado só como hash),
+// olhando a última hora. Doações pagas não contam: muita gente doa pela mesma
+// internet (Wi-Fi de um evento, provedor que põe vários clientes no mesmo IP).
+export const LIMITE_TENTATIVAS_HORA = 30 // tentativas que ainda não viraram pagamento
+export const LIMITE_RECUSAS_HORA = 5 // cartões recusados (só trava nova tentativa com cartão)
 
 // ----- calendário da campanha -----
 // Ano: o das Configurações (campanhaAno) ou, em dezembro, o ano seguinte.
@@ -103,11 +106,16 @@ export function hashIp(req) {
   if (!ip) return ''
   return crypto.createHash('sha256').update(`apham-doacao:${process.env.SUPABASE_SERVICE_ROLE_KEY || ''}:${ip}`).digest('hex').slice(0, 24)
 }
+// Status de doação já paga (única aprovada; padrinho ou parceiro com parcela paga).
+const PAGAS = ['aprovada', 'ativa', 'atrasada', 'concluida']
 export async function tentativasRecentes(ipHash) {
-  if (!ipHash) return { total: 0, recusas: 0 }
+  if (!ipHash) return { semPagamento: 0, recusas: 0 }
   const desde = new Date(Date.now() - 3600e3).toISOString()
   const rows = (await sb(`doacoes_online?select=status:data->>status&data->>ipHash=eq.${ipHash}&created_at=gte.${encodeURIComponent(desde)}`)) || []
-  return { total: rows.length, recusas: rows.filter((r) => r.status === 'recusada').length }
+  return {
+    semPagamento: rows.filter((r) => !PAGAS.includes(r.status)).length,
+    recusas: rows.filter((r) => r.status === 'recusada').length,
+  }
 }
 
 // CPF válido (dígitos verificadores). O boleto registrado exige CPF.
@@ -306,16 +314,20 @@ async function aplicarOrderParcela(row, mp) {
   const item = { id: mp.id, status: 'aprovado', valor: valorPago, data: new Date().toISOString(), parcela: parcial ? pagas : `1 a ${total}`, metodo: mp.metodo }
   const pagamentos = juntarPagamento(d.pagamentos, item)
   const concluida = pagas >= total
+  // Cancelada pela rotina diária (a 1ª parcela não apareceu a tempo) e o pagamento
+  // chegou depois (boleto que demorou a compensar): a adesão volta a valer.
+  const reativar = d.status === 'cancelada' && d.canceladoPor === 'sistema'
   const { row: atual, antes } = await atualizar(row, {
     pagamentos,
     totalPago: totalAprovado(pagamentos),
     parcelasPagas: pagas,
-    status: d.status === 'cancelada' ? 'cancelada' : concluida ? 'concluida' : 'ativa',
+    status: d.status === 'cancelada' && !reativar ? 'cancelada' : concluida ? 'concluida' : 'ativa',
     proximaCobranca: concluida ? null : proxima,
     cobrancaAberta: null,
     ultimoPagamento: item,
     lembretes: { ...(d.lembretes || {}), atraso: [] },
     ...(concluida ? { concluidaEm: new Date().toISOString() } : {}),
+    ...(reativar ? { canceladoEm: null, canceladoPor: null, motivoCancelamento: null, reativadaEm: new Date().toISOString() } : {}),
   })
   const jaTinha = (antes?.pagamentos || []).some((p) => p.id === mp.id && p.status === 'aprovado')
   if (!jaTinha) {
@@ -326,6 +338,44 @@ async function aplicarOrderParcela(row, mp) {
     if (primeiro) await avisarApham(ehParceiro(dd) ? `Novo parceiro: ${dd.empresa} — ${brl(dd.valor)}/mês` : `Novo padrinho: ${dd.nome}`, resumoPadrinho(dd))
   }
   return atual
+}
+
+// ----- conferência direta no Mercado Pago (quando o aviso automático não chega) -----
+// Por quantos dias, depois de gerada, uma cobrança ainda pode virar pagamento:
+// boleto vence em 3 dias e compensa em até 3 dias úteis depois de pago; Pix vence
+// em 30 minutos; cartão em análise pode levar alguns dias; doação única (Pix ou
+// cartão em análise). Depois disso ela não muda mais e não precisa ser conferida.
+const DIAS_PARA_COMPENSAR = { boleto: 10, pix: 1, cartao_parcelado: 10, avulsa: 3 }
+const diasDesde = (iso, hoje) => diasEntre(String(iso || '').slice(0, 10), hoje)
+
+// A cobrança em aberto da doação mensal ainda pode ser paga ou estar compensando?
+export function cobrancaPodeCompensar(d, hoje = hojeBelem()) {
+  const c = d.cobrancaAberta
+  return Boolean(c?.orderId && c.criadoEm && diasDesde(c.criadoEm, hoje) <= (DIAS_PARA_COMPENSAR[c.metodo] ?? 1))
+}
+
+// Id da order que vale conferir no Mercado Pago, ou null.
+export function orderEmAberto(d, hoje = hojeBelem()) {
+  if (d?.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(d.status) && cobrancaPodeCompensar(d, hoje)) return d.cobrancaAberta.orderId
+  if (d?.tipo === 'avulsa' && ['aguardando', 'em_analise'].includes(d.status) && d.pagamento?.id && diasDesde(d.criadoEm, hoje) <= DIAS_PARA_COMPENSAR.avulsa) return d.pagamento.id
+  return null
+}
+
+const jaRegistrado = (d, id) => (d.tipo === 'avulsa' ? d.status === 'aprovada' : (d.pagamentos || []).some((p) => p.id === id && p.status === 'aprovado'))
+
+// Consulta a order em aberto e aplica o resultado (pago, recusado, expirado), igual
+// ao aviso automático faria: registra a parcela, manda o e-mail com o recibo etc.
+// recuperado = pagamento que só foi registrado por esta conferência.
+export async function conferirOrder(row, hoje = hojeBelem()) {
+  const orderId = orderEmAberto(row.data, hoje)
+  if (!orderId) return { row, conferida: false, recuperado: false }
+  const mp = normalizarOrder(await lerOrder(orderId))
+  if (['aguardando', 'em_analise'].includes(mp.status)) return { row, conferida: true, recuperado: false }
+  const recuperado = mp.status === 'aprovado' && !jaRegistrado(row.data, mp.id)
+  let atual = await aplicarOrder(row, mp)
+  // Já tinha sido aplicada (o aviso chegou), mas a cobrança ficou marcada como aberta.
+  if (atual.data.cobrancaAberta?.orderId === mp.id) atual = (await atualizar(atual, { cobrancaAberta: null })).row
+  return { row: atual, conferida: true, recuperado }
 }
 
 export const NOME_METODO = { pix: 'Pix mensal', boleto: 'boleto mensal', cartao_parcelado: 'cartão de crédito parcelado', cartao: 'cartão de crédito (mensal)' }
@@ -348,36 +398,64 @@ export const ultimoErroEmail = () => ultimoErro
 export const remetenteConfigurado = () => String(process.env.NOTIFY_FROM || '').trim().replace(/^(["'])(.*)\1$/, '$2').trim()
 export const remetenteEmail = () => remetenteConfigurado() || 'APHAM <onboarding@resend.dev>'
 
+// Cota do Resend esgotada (do dia ou do mês, no último erro): não adianta insistir agora.
+export const cotaEmailEsgotada = () => Boolean(ultimoErro) && /quota/i.test(`${ultimoErro.nome || ''} ${ultimoErro.msg || ''}`)
+
+// O Resend aceita cerca de 2 envios por segundo. Os e-mails de uma mesma execução
+// saem em fila, um a cada INTERVALO_EMAIL; se mesmo assim vier o limite por
+// segundo (outra parte do site enviando ao mesmo tempo), espera e tenta de novo.
+const INTERVALO_EMAIL = 550
+const TENTATIVAS_EMAIL = 3
+let proximaVaga = 0
+async function aguardarVaga() {
+  const agora = Date.now()
+  if (proximaVaga - agora > 60e3) proximaVaga = agora // relógio do servidor acertado para trás
+  const vaga = Math.max(agora, proximaVaga)
+  proximaVaga = vaga + INTERVALO_EMAIL
+  if (vaga > agora) await new Promise((res) => setTimeout(res, vaga - agora))
+}
+
+// Devolve true só se o Resend aceitou o e-mail.
 export async function enviarEmail({ para, assunto, texto, anexos }) {
   const key = process.env.RESEND_API_KEY
   if (!key || !para) return false
-  try {
-    const r = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: remetenteEmail(),
-        to: para,
-        subject: assunto,
-        text: texto,
-        ...(anexos?.length ? { attachments: anexos.map((a) => ({ filename: a.arquivo, content: a.base64 })) } : {}),
-      }),
-      signal: AbortSignal.timeout(anexos?.length ? 15000 : 8000),
-    })
-    if (!r.ok) {
-      const corpo = (await r.text()).slice(0, 300)
-      let msg = corpo
-      try {
-        msg = JSON.parse(corpo).message || corpo
-      } catch {}
-      ultimoErro = { status: r.status, msg: String(msg).slice(0, 200) }
-      console.error('email', r.status, corpo)
+  for (let tentativa = 1; ; tentativa++) {
+    await aguardarVaga()
+    let r
+    try {
+      r = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          from: remetenteEmail(),
+          to: para,
+          subject: assunto,
+          text: texto,
+          ...(anexos?.length ? { attachments: anexos.map((a) => ({ filename: a.arquivo, content: a.base64 })) } : {}),
+        }),
+        signal: AbortSignal.timeout(anexos?.length ? 15000 : 8000),
+      })
+    } catch (e) {
+      // Sem resposta (internet, tempo esgotado): não repete, porque o e-mail pode ter saído.
+      ultimoErro = { status: 0, msg: String(e.message || e).slice(0, 200) }
+      console.error('email', String(e))
+      return false
     }
-    return r.ok
-  } catch (e) {
-    ultimoErro = { status: 0, msg: String(e.message || e).slice(0, 200) }
-    console.error('email', String(e))
-    return false
+    if (r.ok) return true
+    const corpo = (await r.text()).slice(0, 300)
+    let msg = corpo
+    let nome = ''
+    try {
+      const j = JSON.parse(corpo)
+      msg = j.message || corpo
+      nome = j.name || ''
+    } catch {}
+    ultimoErro = { status: r.status, msg: String(msg).slice(0, 200), nome: String(nome).slice(0, 60) }
+    console.error('email', r.status, corpo)
+    const limitePorSegundo = r.status === 429 && !cotaEmailEsgotada()
+    if (!limitePorSegundo || tentativa >= TENTATIVAS_EMAIL) return false
+    const segundos = Math.min(Math.max(Number(r.headers.get('retry-after')) || 1, 1), 5)
+    await new Promise((res) => setTimeout(res, segundos * 1000))
   }
 }
 export const avisarApham = (assunto, texto) => enviarEmail({ para: process.env.NOTIFY_EMAIL, assunto, texto })
