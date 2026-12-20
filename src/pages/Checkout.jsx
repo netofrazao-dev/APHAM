@@ -29,7 +29,6 @@ export default function Checkout() {
     settings,
     clearCart,
     aplicarCupom,
-    baixarEstoque,
     registrarPedidoLocal,
     atualizarPedidoLocal,
     enderecoEntrega,
@@ -106,8 +105,12 @@ export default function Checkout() {
   const descontoPix = comPix ? descontoPixPossivel : 0
   const total = Math.max(0, subtotal - desconto - descontoPix) + frete
 
-  const aplicar = () => {
-    const r = aplicarCupom(cupomInput, subtotal)
+  const [conferindoCupom, setConferindoCupom] = useState(false)
+  const aplicar = async () => {
+    if (!cupomInput.trim() || conferindoCupom) return
+    setConferindoCupom(true)
+    const r = await aplicarCupom(cupomInput, subtotal)
+    setConferindoCupom(false)
     if (r.ok) {
       setCupom({ codigo: r.cupom.codigo, desconto: r.desconto })
       toast('Cupom aplicado!')
@@ -243,7 +246,6 @@ export default function Checkout() {
       status: 'recebido',
     }
     registrarPedidoLocal(order)
-    baixarEstoque(cart)
     const url = linkWhatsApp(order)
     setPedido({ ...order, url })
     clearCart()
@@ -615,8 +617,21 @@ export default function Checkout() {
                   </div>
                 ) : (
                   <div className="flex gap-2">
-                    <input value={cupomInput} onChange={(e) => setCupomInput(e.target.value)} placeholder="Cupom de desconto" className="min-w-0 flex-1 rounded-lg border border-navy-200 bg-paper px-3 py-2 text-sm outline-none focus:border-cyan-500" />
-                    <button type="button" onClick={aplicar} className="rounded-lg bg-navy-800 px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900">Aplicar</button>
+                    <input
+                      value={cupomInput}
+                      onChange={(e) => setCupomInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          aplicar()
+                        }
+                      }}
+                      placeholder="Cupom de desconto"
+                      className="min-w-0 flex-1 rounded-lg border border-navy-200 bg-paper px-3 py-2 text-sm outline-none focus:border-cyan-500"
+                    />
+                    <button type="button" onClick={aplicar} disabled={conferindoCupom} className="rounded-lg bg-navy-800 px-3 py-2 text-sm font-semibold text-white hover:bg-navy-900 disabled:opacity-60">
+                      {conferindoCupom ? 'Conferindo…' : 'Aplicar'}
+                    </button>
                   </div>
                 )}
               </div>

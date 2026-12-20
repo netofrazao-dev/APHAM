@@ -41,7 +41,7 @@ alter table settings   enable row level security;
 -- pelo servidor do site (/api/pedido e /api/mensagem), não direto no banco.
 drop policy if exists "ler produtos"   on produtos;   create policy "ler produtos"   on produtos   for select using (true);
 drop policy if exists "ler categorias" on categorias; create policy "ler categorias" on categorias for select using (true);
-drop policy if exists "ler cupons"     on cupons;     create policy "ler cupons"     on cupons     for select using (true);
+drop policy if exists "ler cupons"     on cupons;     -- cupons: só o admin lê (o site confere no servidor)
 drop policy if exists "ler novidades"  on novidades;  create policy "ler novidades"  on novidades  for select using (true);
 drop policy if exists "ler stories"    on stories;    create policy "ler stories"    on stories    for select using (true);
 drop policy if exists "ler lives"      on lives;      create policy "ler lives"      on lives      for select using (true);

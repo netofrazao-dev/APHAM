@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Save, Download, Upload, RotateCcw, Check, Database, UploadCloud, Truck } from 'lucide-react'
+import { Save, Download, Upload, RotateCcw, Check, Database, Truck } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
+import { sbBackupCompleto } from '../../store/sync'
 import { formatarCep } from '../../store/entrega'
 import { buscarFrete, prazoTexto } from '../../store/frete'
 import { formatBRL } from '../../store/format'
@@ -119,47 +120,53 @@ function StatusMelhorEnvio() {
 }
 
 export default function SettingsAdmin() {
-  const { settings, updateSettings, exportData, importData, resetData, supabaseAtivo, migrarParaSupabase } = useStore()
+  const { settings, updateSettings, exportData, importData, resetData, supabaseAtivo } = useStore()
   const [form, setForm] = useState(settings)
   const [base, setBase] = useState(settings) // como estava quando a tela abriu (ou no último salvar)
   const [salvo, setSalvo] = useState(false)
-  const [migrando, setMigrando] = useState(false)
-  const [migrado, setMigrado] = useState(false)
+  const [backup, setBackup] = useState(null) // { lendo } | { ok, resumo, faltaram } | { erro }
   const fileRef = useRef(null)
-
-  const migrar = async () => {
-    setMigrando(true)
-    const r = await migrarParaSupabase()
-    setMigrando(false)
-    if (r?.ok) {
-      setMigrado(true)
-      setTimeout(() => setMigrado(false), 2500)
-    } else {
-      alert('Não consegui enviar ao Supabase. Confira se você está logado como admin.')
-    }
-  }
 
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
 
   // Grava só os campos que o admin mudou nesta tela: o que outra tela, aba ou
   // aparelho mudou nesse meio-tempo (campanha, logos dos parceiros) não se perde.
-  const salvar = (e) => {
+  const salvar = async (e) => {
     e.preventDefault()
     const mudou = Object.fromEntries(Object.entries(form).filter(([k, v]) => JSON.stringify(v ?? null) !== JSON.stringify(base[k] ?? null)))
-    if (Object.keys(mudou).length) updateSettings(mudou)
+    // Se não gravou no banco, o aviso vermelho aparece no topo e o "base" fica
+    // como estava (salvar de novo manda as mesmas mudanças).
+    if (Object.keys(mudou).length && !(await updateSettings(mudou))) return
     setBase(form)
     setSalvo(true)
     setTimeout(() => setSalvo(false), 1800)
   }
 
-  const exportar = () => {
-    const blob = new Blob([JSON.stringify(exportData(), null, 2)], { type: 'application/json' })
+  const baixarArquivo = (dados, nome) => {
+    const blob = new Blob([JSON.stringify(dados, null, 2)], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `apham-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `${nome}-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
-    URL.revokeObjectURL(url)
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  const exportar = () => baixarArquivo(exportData(), 'apham-backup')
+
+  // Com o banco ligado: todas as tabelas, lidas direto do banco.
+  const backupCompleto = async () => {
+    setBackup({ lendo: 'começando' })
+    try {
+      const dados = await sbBackupCompleto((tabela) => setBackup({ lendo: tabela }))
+      if (!dados) throw new Error('banco desligado')
+      const lidas = Object.entries(dados.tabelas)
+      if (!lidas.length) throw new Error(Object.values(dados.faltaram)[0] || 'nenhuma tabela lida')
+      baixarArquivo(dados, 'apham-backup-completo')
+      setBackup({ ok: true, resumo: lidas.map(([t, l]) => `${t}: ${l.length}`).join(' · '), faltaram: Object.keys(dados.faltaram) })
+    } catch (err) {
+      setBackup({ erro: String(err?.message || err) })
+    }
   }
 
   const importar = (file) => {
@@ -377,32 +384,49 @@ export default function SettingsAdmin() {
         </div>
         <p className="mt-2 text-sm text-navy-500">
           {supabaseAtivo
-            ? 'Conectado. Os dados do painel são salvos no banco e aparecem em qualquer dispositivo. Use o botão abaixo para reenviar os dados atuais ao banco, se precisar.'
+            ? 'Conectado. Os dados do painel são salvos no banco e aparecem em qualquer dispositivo.'
             : 'Ainda não conectado (rodando só neste navegador). As variáveis do Supabase são configuradas no deploy.'}
         </p>
-        {supabaseAtivo && (
-          <button type="button" onClick={migrar} disabled={migrando} className={`${btnGhost} mt-4`}>
-            {migrado ? <Check className="h-4 w-4" /> : <UploadCloud className="h-4 w-4" />}
-            {migrando ? 'Enviando...' : migrado ? 'Enviado!' : 'Enviar dados ao Supabase'}
-          </button>
-        )}
       </Card>
 
-      <Card className="mt-6">
-        <h2 className="mb-1 font-display font-bold text-navy-900">Backup dos dados</h2>
-        <p className="mb-4 text-sm text-navy-500">
-          Os dados ficam salvos neste navegador. Exporte um backup de vez em quando (e antes de trocar
-          de computador). Quando ligarmos o banco de dados, importamos esse arquivo.
-        </p>
-        <div className="flex flex-wrap gap-3">
-          <button type="button" onClick={exportar} className={btnGhost}><Download className="h-4 w-4" />Exportar backup</button>
-          <button type="button" onClick={() => fileRef.current?.click()} className={btnGhost}><Upload className="h-4 w-4" />Importar backup</button>
-          <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => importar(e.target.files?.[0])} />
-          <button type="button" onClick={restaurar} className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50">
-            <RotateCcw className="h-4 w-4" />Restaurar exemplo
+      {supabaseAtivo ? (
+        <Card className="mt-6">
+          <h2 className="mb-1 font-display font-bold text-navy-900">Backup completo</h2>
+          <p className="mb-4 text-sm text-navy-500">
+            O plano grátis do Supabase não guarda cópias para baixar. Baixe o backup completo de vez em quando (uma vez por
+            mês, e antes de mudanças grandes): ele traz todas as tabelas do banco, inclusive padrinhos e doações, lojas
+            parceiras, repasses, alunos atletas e a assinatura do recibo. Guarde o arquivo em lugar seguro: ele tem dados
+            pessoais de clientes e doadores (nome, telefone, CPF).
+          </p>
+          <button type="button" onClick={backupCompleto} disabled={Boolean(backup?.lendo)} className={btnGhost}>
+            <Download className="h-4 w-4" />
+            {backup?.lendo ? `Lendo ${backup.lendo}…` : 'Baixar backup completo'}
           </button>
-        </div>
-      </Card>
+          {backup?.ok && (
+            <p className="mt-3 text-xs text-emerald-700">
+              Backup baixado. {backup.resumo}
+              {backup.faltaram.length > 0 && <span className="text-amber-700"> · Não deu para ler: {backup.faltaram.join(', ')} (tabela ainda não criada?)</span>}
+            </p>
+          )}
+          {backup?.erro && <p className="mt-3 text-xs text-red-600">Não consegui fazer o backup: {backup.erro}. Saia, entre de novo e tente outra vez.</p>}
+        </Card>
+      ) : (
+        <Card className="mt-6">
+          <h2 className="mb-1 font-display font-bold text-navy-900">Backup dos dados</h2>
+          <p className="mb-4 text-sm text-navy-500">
+            Sem o banco ligado, os dados ficam salvos só neste navegador. Exporte um backup de vez em quando (e antes de
+            trocar de computador).
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={exportar} className={btnGhost}><Download className="h-4 w-4" />Exportar backup</button>
+            <button type="button" onClick={() => fileRef.current?.click()} className={btnGhost}><Upload className="h-4 w-4" />Importar backup</button>
+            <input ref={fileRef} type="file" accept="application/json" className="hidden" onChange={(e) => importar(e.target.files?.[0])} />
+            <button type="button" onClick={restaurar} className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50">
+              <RotateCcw className="h-4 w-4" />Restaurar exemplo
+            </button>
+          </div>
+        </Card>
+      )}
     </div>
   )
 }

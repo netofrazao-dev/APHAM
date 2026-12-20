@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Search, PackageSearch } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
 import { formatBRL } from '../store/format'
@@ -15,12 +15,39 @@ export default function OrderTracking() {
   const { orders, atualizarPedidoLocal } = useStore()
   const [busca, setBusca] = useState('')
 
-  const order = numero ? orders.find((o) => o.numero.toLowerCase() === numero.toLowerCase()) : null
+  const local = numero ? orders.find((o) => o.numero.toLowerCase() === numero.toLowerCase()) : null
+
+  // Link do e-mail de confirmação (/pedido/NUMERO?c=CODIGO): abre em qualquer
+  // aparelho, com o andamento do pedido (os itens e valores estão no e-mail).
+  const [params] = useSearchParams()
+  const codigo = params.get('c')
+  const [remoto, setRemoto] = useState(null) // null | 'carregando' | 'erro' | { numero, status, ... }
+  useEffect(() => {
+    if (local || !codigo || !numero) return
+    let vivo = true
+    setRemoto('carregando')
+    statusPedido(codigo, numero)
+      .then((r) => vivo && setRemoto(r))
+      .catch(() => vivo && setRemoto('erro'))
+    return () => {
+      vivo = false
+    }
+  }, [local, codigo, numero])
+  const doLink =
+    remoto && typeof remoto === 'object'
+      ? {
+          numero: remoto.numero,
+          status: remoto.status,
+          rastreio: remoto.rastreio,
+          ...(remoto.pagamento ? { pagamento: 'online', pagamentoOnline: { status: remoto.pagamento } } : {}),
+        }
+      : null
+  const order = local || doLink
 
   // Pedido salvo neste aparelho: busca o status atual no servidor (a APHAM ou o
   // Mercado Pago podem ter atualizado). Sem servidor configurado, fica o local.
-  const orderId = order?.id
-  const orderNumero = order?.numero
+  const orderId = local?.id
+  const orderNumero = local?.numero
   useEffect(() => {
     if (!orderId) return
     statusPedido(orderId, orderNumero)
@@ -53,13 +80,16 @@ export default function OrderTracking() {
           <button type="submit" className="rounded-full bg-navy-800 px-5 text-sm font-semibold text-white hover:bg-navy-900">Buscar</button>
         </form>
 
-        {numero && !order && (
+        {numero && !order && remoto === 'carregando' && <p className="mt-8 text-sm text-navy-500">Buscando o pedido…</p>}
+
+        {numero && !order && remoto !== 'carregando' && (
           <div className="mt-8 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-navy-200 py-16 text-center">
             <PackageSearch className="h-10 w-10 text-navy-300" />
             <p className="text-navy-600">Pedido <strong>{numero}</strong> não encontrado neste dispositivo.</p>
             <p className="max-w-md text-sm text-navy-400">
-              O acompanhamento fica salvo no navegador em que o pedido foi feito. (Com o banco de
-              dados, poderá ser consultado de qualquer aparelho.)
+              {codigo
+                ? 'Não consegui abrir este pedido agora. Confira a internet e tente de novo, ou fale com a APHAM pelo WhatsApp.'
+                : 'O acompanhamento fica salvo no navegador em que o pedido foi feito. De outro aparelho, use o link do e-mail de confirmação.'}
             </p>
           </div>
         )}
@@ -71,7 +101,7 @@ export default function OrderTracking() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <p className="font-display text-lg font-extrabold text-navy-900">{order.numero}</p>
-                    <p className="text-xs text-navy-500">{new Date(order.data).toLocaleString('pt-BR')}</p>
+                    {order.data && <p className="text-xs text-navy-500">{new Date(order.data).toLocaleString('pt-BR')}</p>}
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {order.pagamento === 'online' && order.status === 'recebido' && (
@@ -104,18 +134,24 @@ export default function OrderTracking() {
             <div className="lg:col-span-1">
               <div className="rounded-2xl border border-navy-100 bg-white p-6">
                 <h2 className="font-display font-bold text-navy-900">Resumo</h2>
-                <ul className="mt-4 space-y-2 text-sm text-navy-700">
-                  {order.itens?.map((i, idx) => (
-                    <li key={idx} className="flex justify-between gap-3">
-                      <span>{i.qtd}x {i.nome}</span>
-                      <span className="font-medium">{formatBRL(i.preco * i.qtd)}</span>
-                    </li>
-                  ))}
-                </ul>
-                <div className="mt-4 flex items-center justify-between border-t border-navy-100 pt-4">
-                  <span className="font-display font-bold text-navy-900">Total</span>
-                  <span className="font-display text-lg font-extrabold text-navy-900">{formatBRL(order.total)}</span>
-                </div>
+                {local ? (
+                  <>
+                    <ul className="mt-4 space-y-2 text-sm text-navy-700">
+                      {order.itens?.map((i, idx) => (
+                        <li key={idx} className="flex justify-between gap-3">
+                          <span>{i.qtd}x {i.nome}</span>
+                          <span className="font-medium">{formatBRL(i.preco * i.qtd)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <div className="mt-4 flex items-center justify-between border-t border-navy-100 pt-4">
+                      <span className="font-display font-bold text-navy-900">Total</span>
+                      <span className="font-display text-lg font-extrabold text-navy-900">{formatBRL(order.total)}</span>
+                    </div>
+                  </>
+                ) : (
+                  <p className="mt-4 text-sm text-navy-600">Os itens e os valores do pedido estão no e-mail de confirmação.</p>
+                )}
               </div>
             </div>
           </div>

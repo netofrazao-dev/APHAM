@@ -1,6 +1,6 @@
 import crypto from 'node:crypto'
 import { sb, emLista, gravarComTrava } from './supabase.js'
-import { avisarApham } from './email.js'
+import { avisarApham, enviarEmail } from './email.js'
 import { freteAtivo, cotarFrete } from './frete.js'
 
 // ============================================================================
@@ -62,6 +62,23 @@ function enderecoTexto(e) {
   return [linha1, linha2, cep].filter(Boolean).join(' — ')
 }
 
+// ----------------------------------------------------------------------------
+//  Cupons. A tabela não é pública (os códigos dos parceiros não aparecem para
+//  qualquer visitante): o site confere o código aqui, pelo /api/pedido.
+// ----------------------------------------------------------------------------
+export const lerCupons = () => sb('cupons?select=data')
+
+// Desconto do cupom num subtotal: { cupom, desconto } ou { erro }.
+export function aplicarCupom(cuponsRows, codigo, subtotal) {
+  const alvo = texto(codigo, 40).toLowerCase()
+  const c = alvo && (cuponsRows || []).map((r) => r.data || {}).find((x) => x.ativo && String(x.codigo || '').trim().toLowerCase() === alvo)
+  if (!c) return { erro: 'Cupom inválido ou inativo.' }
+  if (!(subtotal >= (Number(c.minimo) || 0))) return { erro: 'Pedido mínimo não atingido para este cupom.' }
+  const desconto = arred(c.tipo === 'percent' ? (subtotal * Number(c.valor)) / 100 : Math.min(Number(c.valor), subtotal))
+  return { cupom: { codigo: c.codigo, tipo: c.tipo, valor: Number(c.valor), minimo: Number(c.minimo) || 0 }, desconto: Math.max(0, desconto || 0) }
+}
+
+
 // modo "online": pago pelo site (Mercado Pago). modo "whatsapp": Pix com
 // comprovante pelo WhatsApp (quando o pagamento automático está desligado).
 export async function montarPedido(entrada, { modo = 'online' } = {}) {
@@ -82,7 +99,7 @@ export async function montarPedido(entrada, { modo = 'online' } = {}) {
   const [produtosRows, settingsRows, cuponsRows] = await Promise.all([
     sb(`produtos?select=id,data&id=in.${emLista(ids)}`),
     sb('settings?select=data&id=eq.1'),
-    entrada.cupom ? sb('cupons?select=data') : Promise.resolve([]),
+    entrada.cupom ? lerCupons() : Promise.resolve([]),
   ])
   const settings = settingsRows?.[0]?.data || {}
   const produtos = Object.fromEntries(produtosRows.map((r) => [r.id, { ...r.data, id: r.id }]))
@@ -142,13 +159,10 @@ export async function montarPedido(entrada, { modo = 'online' } = {}) {
   let desconto = 0
   let cupomCodigo = ''
   if (entrada.cupom) {
-    const c = cuponsRows
-      .map((r) => r.data)
-      .find((x) => x.ativo && (x.codigo || '').toLowerCase() === texto(entrada.cupom, 40).toLowerCase())
-    if (!c) return { erro: 'Cupom inválido ou inativo.' }
-    if (subtotal < (Number(c.minimo) || 0)) return { erro: 'Pedido mínimo não atingido para este cupom.' }
-    desconto = arred(c.tipo === 'percent' ? (subtotal * Number(c.valor)) / 100 : Math.min(Number(c.valor), subtotal))
-    cupomCodigo = c.codigo
+    const r = aplicarCupom(cuponsRows, entrada.cupom, subtotal)
+    if (r.erro) return r
+    desconto = r.desconto
+    cupomCodigo = r.cupom.codigo
   }
   // retirada | entrega (Breves, com taxa) | envio (todo o Brasil, frete pelo Melhor Envio
   // ou, sem cotação, calculado depois pela APHAM)
@@ -331,18 +345,25 @@ async function baixarEstoque(itens) {
 const brl = (v) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const variacoes = (i) => [i.tamanho, i.modelo, i.cor, ...Object.values(i.extras || {})].filter(Boolean).join(', ')
 
-// Texto do pedido para os e-mails da APHAM.
-export function textoPedido(p) {
+// Itens e valores do pedido (e-mails da APHAM e do cliente).
+function itensEValores(p, { lojas = true } = {}) {
   return [
-    `Pedido: ${p.numero}`,
-    '',
-    ...p.itens.map((i) => `• ${i.qtd}x ${i.nome}${variacoes(i) ? ` (${variacoes(i)})` : ''}${i.lojaNome ? ` [Loja: ${i.lojaNome}]` : ''} — ${brl(i.preco * i.qtd)}`),
+    ...p.itens.map((i) => `• ${i.qtd}x ${i.nome}${variacoes(i) ? ` (${variacoes(i)})` : ''}${lojas && i.lojaNome ? ` [Loja: ${i.lojaNome}]` : ''} — ${brl(i.preco * i.qtd)}`),
     '',
     `Subtotal: ${brl(p.subtotal)}`,
     p.desconto > 0 ? `Cupom ${p.cupomCodigo}: -${brl(p.desconto)}` : null,
     p.descontoPix > 0 ? `Desconto do Pix (${p.descontoPixPct}%): -${brl(p.descontoPix)}` : null,
     `${p.entrega === 'envio' ? 'Frete' : 'Entrega'}: ${p.freteACalcular ? 'a calcular' : p.frete ? brl(p.frete) : p.entrega === 'entrega' ? 'grátis' : 'retirada'}`,
     `Total: ${brl(p.total)}`,
+  ].filter((l) => l !== null)
+}
+
+// Texto do pedido para os e-mails da APHAM.
+export function textoPedido(p) {
+  return [
+    `Pedido: ${p.numero}`,
+    '',
+    ...itensEValores(p),
     '',
     `Cliente: ${p.cliente.nome} · ${p.cliente.telefone}${p.cliente.email ? ` · ${p.cliente.email}` : ''}`,
     `Entrega: ${rotuloEntrega(p)}${p.endereco ? ` — ${p.endereco}` : ''}`,
@@ -353,11 +374,53 @@ export function textoPedido(p) {
     .join('\n')
 }
 
-// E-mail para a APHAM quando um pagamento é aprovado (se o Resend estiver configurado).
+const SITE = () => (process.env.SITE_URL || 'https://www.handebolmarajo.org').replace(/\/$/, '')
+// Página do pedido que abre em qualquer aparelho (o código é o id do pedido;
+// sem ele, só o número não basta para ver o pedido).
+export const linkDoPedido = (p) => `${SITE()}/pedido/${encodeURIComponent(p.numero)}?c=${encodeURIComponent(p.id)}`
+
+// E-mail de confirmação para quem comprou (pagamento aprovado).
+export function emailDoCliente(p) {
+  const nome = String(p.cliente?.nome || '').trim().split(/\s+/)[0]
+  const proximo =
+    p.entrega === 'envio'
+      ? 'Vamos separar e postar seu pedido. Quando sair, o código de rastreio aparece na página do pedido.'
+      : p.entrega === 'entrega'
+        ? 'Vamos separar seu pedido e combinar a entrega com você pelo WhatsApp.'
+        : 'Vamos separar seu pedido e avisar pelo WhatsApp quando puder ser retirado.'
+  return {
+    assunto: `Pagamento aprovado — pedido ${p.numero} — Loja APHAM`,
+    texto: [
+      `Olá${nome ? `, ${nome}` : ''}!`,
+      '',
+      `Recebemos o pagamento do seu pedido ${p.numero} na loja da APHAM. Obrigado por apoiar o handebol do Marajó!`,
+      '',
+      ...itensEValores(p, { lojas: false }),
+      '',
+      `Entrega: ${rotuloEntrega(p)}${p.endereco ? ` — ${p.endereco}` : ''}`,
+      proximo,
+      '',
+      `Acompanhe o pedido: ${linkDoPedido(p)}`,
+      '',
+      'Alguma dúvida? É só responder este e-mail.',
+      'APHAM — Associação de Praticantes de Handebol do Marajó',
+    ].join('\n'),
+  }
+}
+
+// Pagamento aprovado: confirmação para o cliente e aviso para a APHAM (se o
+// Resend estiver configurado). O aviso da APHAM diz se o cliente recebeu.
 async function avisarAprovado(p) {
+  let cliente = 'o cliente não informou e-mail'
+  if (p.cliente?.email) {
+    const { assunto, texto } = emailDoCliente(p)
+    const foi = await enviarEmail({ para: p.cliente.email, assunto, texto, responderPara: process.env.NOTIFY_EMAIL || undefined })
+    cliente = foi ? `enviado para ${p.cliente.email}` : `NÃO saiu para ${p.cliente.email} — avise o cliente pelo WhatsApp`
+    if (!foi) console.error('confirmação ao cliente não saiu', p.numero)
+  }
   const ok = await avisarApham(
     `Pagamento aprovado — pedido ${p.numero} — ${brl(p.total)}`,
-    `Pagamento aprovado pelo Mercado Pago (${p.pagamentoOnline.metodo}).\n${textoPedido(p)}`
+    `Pagamento aprovado pelo Mercado Pago (${p.pagamentoOnline.metodo}).\nE-mail de confirmação ao cliente: ${cliente}.\n\n${textoPedido(p)}`
   )
   if (!ok) console.error('aviso de pagamento aprovado não saiu', p.numero)
 }

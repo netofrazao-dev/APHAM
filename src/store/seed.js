@@ -205,7 +205,7 @@ export const settingsSeed = {
 }
 
 export const cuponsSeed = [
-  { id: 'cup-apham10', codigo: 'APHAM10', tipo: 'percent', valor: 10, minimo: 0, ativo: true },
+  { id: 'cup-exemplo', codigo: 'EXEMPLO10', tipo: 'percent', valor: 10, minimo: 0, ativo: true }, // só no modo sem banco
 ]
 
 // Novidades/stories começam a partir do conteúdo que já existe no site.

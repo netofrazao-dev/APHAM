@@ -10,11 +10,60 @@ import { temFotoDeCache } from './cacheLocal'
 
 const on = () => isSupabaseEnabled && supabase
 
+// ----------------------------------------------------------------------------
+//  Aviso de gravação que falhou. O painel mostra uma faixa vermelha (ver
+//  AvisoFalhaGravacao.jsx) em vez de fingir que salvou: sem isso, a mudança
+//  ficava só no navegador de quem mexeu e sumia ao recarregar.
+// ----------------------------------------------------------------------------
+const NOMES = {
+  produtos: 'o produto',
+  categorias: 'a categoria',
+  cupons: 'o cupom',
+  novidades: 'a novidade',
+  stories: 'o story',
+  lives: 'a live',
+  pedidos: 'o pedido',
+  mensagens: 'a mensagem',
+  settings: 'as configurações',
+  doacoes: 'a doação',
+  doacoes_online: 'a doação',
+}
+let ouvinteFalha = null
+export function quandoFalharGravacao(fn) {
+  ouvinteFalha = fn
+  return () => {
+    if (ouvinteFalha === fn) ouvinteFalha = null
+  }
+}
+
+// Explica em português o que deu errado, a partir da resposta do Supabase.
+export function motivoDaFalha(resp) {
+  const err = resp?.error || resp || {}
+  const status = resp?.status
+  const msg = String(err.message || '')
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'Sem conexão com a internet.'
+  if (status === 0 || /Failed to fetch|NetworkError|Load failed|FetchError/i.test(msg)) return 'Sem conexão com o banco (internet instável?).'
+  if (status === 401 || err.code === 'PGRST301' || /JWT/i.test(msg)) return 'Seu login expirou. Clique em Sair e entre de novo.'
+  if (status === 413 || /too large|payload/i.test(msg)) return 'A foto ou o texto ficou grande demais. Use uma foto menor.'
+  if (status === 403 || err.code === '42501') return 'Esta conta não tem permissão para gravar isso.'
+  return msg ? `O banco recusou: ${msg}` : 'O banco não confirmou a gravação.'
+}
+
+function avisarFalha(table, motivo, acao = 'salvar') {
+  const texto = `Não deu para ${acao} ${NOMES[table] || table} no banco. ${motivo}`
+  console.error(texto)
+  try {
+    ouvinteFalha?.({ texto, table, quando: Date.now() })
+  } catch {
+    /* o aviso nunca derruba a gravação */
+  }
+}
+
 // A cópia local do catálogo não tem as fotos grandes (ver cacheLocal.js): o que
 // saiu dela nunca vai para o banco, senão as fotos de verdade seriam apagadas.
 function semFotoDeCache(item, onde) {
   if (!temFotoDeCache(item)) return true
-  console.error(`Gravação recusada em ${onde}: dados sem as fotos (cópia local). Recarregue a página e tente de novo.`)
+  avisarFalha(onde, 'Os dados desta tela estavam sem as fotos (cópia guardada no navegador). Recarregue a página e faça a mudança de novo.')
   return false
 }
 
@@ -50,9 +99,11 @@ export async function sbUpsert(table, item, extra = {}) {
   if (!on()) return
   if (!semFotoDeCache(item, table)) return false
   try {
-    const { error } = await supabase.from(table).upsert({ id: item.id, data: item, ...extra })
-    return !error
-  } catch {
+    const resp = await supabase.from(table).upsert({ id: item.id, data: item, ...extra })
+    if (resp.error) avisarFalha(table, motivoDaFalha(resp))
+    return !resp.error
+  } catch (e) {
+    avisarFalha(table, motivoDaFalha(e))
     return false
   }
 }
@@ -68,10 +119,15 @@ export async function sbUpsert(table, item, extra = {}) {
 // não deu para gravar (sem permissão, sem conexão, fotos da cópia local).
 export async function sbAlterar(table, id, fn, { colunas } = {}) {
   if (!on()) return undefined
+  const falhou = (resp) => {
+    avisarFalha(table, motivoDaFalha(resp))
+    return false
+  }
   try {
     for (let tentativa = 0; tentativa < 6; tentativa++) {
-      const { data: row, error } = await supabase.from(table).select('data').eq('id', id).maybeSingle()
-      if (error) return false
+      const lido = await supabase.from(table).select('data').eq('id', id).maybeSingle()
+      if (lido.error) return falhou(lido)
+      const row = lido.data
       if (!row) return null
       const atual = row.data || {}
       const novo = fn(atual)
@@ -84,32 +140,41 @@ export async function sbAlterar(table, id, fn, { colunas } = {}) {
         .update({ ...(colunas ? colunas(data) : {}), data })
         .eq('id', id)
       q = rev == null ? q.is('data->>rev', null) : q.eq('data->>rev', String(rev))
-      const { data: feitas, error: erro } = await q.select('id')
-      if (erro) return false
-      if (feitas?.length) return data
+      const gravou = await q.select('id')
+      if (gravou.error) return falhou(gravou)
+      if (gravou.data?.length) return data
     }
+    // Seis tentativas sem gravar: ou a linha muda o tempo todo, ou o banco
+    // recusou em silêncio (conta sem permissão de alterar).
+    avisarFalha(table, 'O banco não aceitou a mudança. Confira se você entrou com a conta de admin e tente de novo.')
     return false
-  } catch {
-    return false
+  } catch (e) {
+    return falhou(e)
   }
 }
 
 export async function sbDelete(table, id) {
   if (!on()) return
   try {
-    await supabase.from(table).delete().eq('id', id)
-  } catch {
-    /* ignora */
+    const resp = await supabase.from(table).delete().eq('id', id)
+    if (resp.error) avisarFalha(table, motivoDaFalha(resp), 'apagar')
+    return !resp.error
+  } catch (e) {
+    avisarFalha(table, motivoDaFalha(e), 'apagar')
+    return false
   }
 }
 
 export async function sbUpsertSettings(settings) {
   if (!on()) return
-  if (!semFotoDeCache(settings, 'settings')) return
+  if (!semFotoDeCache(settings, 'settings')) return false
   try {
-    await supabase.from('settings').upsert({ id: 1, data: settings })
-  } catch {
-    /* ignora */
+    const resp = await supabase.from('settings').upsert({ id: 1, data: settings })
+    if (resp.error) avisarFalha('settings', motivoDaFalha(resp))
+    return !resp.error
+  } catch (e) {
+    avisarFalha('settings', motivoDaFalha(e))
+    return false
   }
 }
 
@@ -118,9 +183,16 @@ export async function sbUpsertSettings(settings) {
 export async function sbSeedAll({ produtos, categorias, cupons, novidades, stories, lives, settings }) {
   if (!on()) return { ok: false }
   try {
-    const up = (table, arr) => {
+    let falhas = 0
+    const up = async (table, arr) => {
       const ok = (arr || []).filter((x) => semFotoDeCache(x, table))
-      return ok.length ? supabase.from(table).upsert(ok.map((x) => ({ id: x.id, data: x }))) : null
+      falhas += (arr || []).length - ok.length
+      if (!ok.length) return
+      const resp = await supabase.from(table).upsert(ok.map((x) => ({ id: x.id, data: x })))
+      if (resp.error) {
+        falhas++
+        avisarFalha(table, motivoDaFalha(resp), 'enviar')
+      }
     }
     await up('produtos', produtos)
     await up('categorias', categorias)
@@ -128,9 +200,10 @@ export async function sbSeedAll({ produtos, categorias, cupons, novidades, stori
     await up('novidades', novidades)
     await up('stories', stories)
     await up('lives', lives)
-    if (settings && semFotoDeCache(settings, 'settings')) await supabase.from('settings').upsert({ id: 1, data: settings })
-    return { ok: true }
+    if (settings && (await sbUpsertSettings(settings)) === false) falhas++
+    return { ok: falhas === 0 }
   } catch (e) {
+    avisarFalha('produtos', motivoDaFalha(e), 'enviar')
     return { ok: false, error: String(e) }
   }
 }
@@ -225,4 +298,58 @@ export async function sbDoacoesPublicas() {
   } catch {
     return null
   }
+}
+
+// ----------------------------------------------------------------------------
+//  Backup completo (Configurações → Backup). Lê TODAS as tabelas do site direto
+//  do banco, de 1000 em 1000 linhas, com todas as colunas — inclusive padrinhos
+//  e doações (doacoes_online), lojas, repasses, alunos atletas e a assinatura do
+//  recibo. Só o admin consegue ler tudo (as regras do banco garantem).
+// ----------------------------------------------------------------------------
+export const TABELAS_BACKUP = [
+  'produtos',
+  'categorias',
+  'cupons',
+  'novidades',
+  'stories',
+  'lives',
+  'settings',
+  'pedidos',
+  'mensagens',
+  'lojas',
+  'repasses',
+  'doacoes',
+  'doacoes_online',
+  'alunos_atletas',
+]
+const POR_PAGINA = 1000
+
+async function lerTabelaInteira(table) {
+  const linhas = []
+  for (let de = 0; ; de += POR_PAGINA) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('*')
+      .order('id', { ascending: true })
+      .range(de, de + POR_PAGINA - 1)
+    if (error) throw error
+    linhas.push(...(data || []))
+    if (!data || data.length < POR_PAGINA) return linhas
+  }
+}
+
+// { versao, tipo, geradoEm, tabelas: { nome: [linhas] }, faltaram: { nome: motivo } }
+export async function sbBackupCompleto(aoAvancar) {
+  if (!on()) return null
+  const tabelas = {}
+  const faltaram = {}
+  for (const [i, t] of TABELAS_BACKUP.entries()) {
+    aoAvancar?.(t, i, TABELAS_BACKUP.length)
+    try {
+      tabelas[t] = await lerTabelaInteira(t)
+    } catch (e) {
+      faltaram[t] = String(e?.message || e)
+    }
+  }
+  return { versao: 3, tipo: 'backup-completo', geradoEm: new Date().toISOString(), tabelas, faltaram }
 }

@@ -1,6 +1,6 @@
 import { supabaseOk, hashIp, criadosDesde } from './_lib/supabase.js'
 import { mpOk } from './_lib/mercadopago.js'
-import { montarPedido, salvarPedido, textoPedido } from './_lib/pedido.js'
+import { montarPedido, salvarPedido, textoPedido, lerCupons, aplicarCupom } from './_lib/pedido.js'
 import { avisarApham } from './_lib/email.js'
 
 // Pedidos por IP em uma hora (online e WhatsApp juntos). Folgado, porque em
@@ -17,6 +17,7 @@ const LIMITE_EMAILS_DIA = 40
 // O visitante não grava pedidos direto no banco: só este endpoint grava.
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, erro: 'Método não permitido' })
+  if (req.body?.acao === 'cupom') return conferirCupom(req, res)
   const modo = req.body?.modo === 'whatsapp' ? 'whatsapp' : 'online'
   if (!supabaseOk() || (modo === 'online' && !mpOk())) {
     return res.status(503).json({ ok: false, erro: modo === 'online' ? 'Pagamento online ainda não configurado.' : 'Loja indisponível agora.' })
@@ -48,6 +49,32 @@ export default async function handler(req, res) {
   } catch (e) {
     console.error('pedido', e)
     return res.status(500).json({ ok: false, erro: 'Não foi possível registrar o pedido. Tente de novo.' })
+  }
+}
+
+// Confere um cupom no checkout: { codigo, subtotal } → { cupom, desconto }. O
+// pedido confere de novo ao ser criado. Tentativas por IP limitadas (na memória
+// da função: segura quem tenta adivinhar códigos em sequência).
+const TENTATIVAS_CUPOM = 20
+const JANELA_CUPOM = 10 * 60e3
+const tentativasCupom = new Map()
+async function conferirCupom(req, res) {
+  if (!supabaseOk()) return res.status(503).json({ ok: false, erro: 'Cupons indisponíveis agora.' })
+  const ip = hashIp(req, 'cupom') || 'sem-ip'
+  const agora = Date.now()
+  const t = tentativasCupom.get(ip)
+  const atual = t && agora - t.desde < JANELA_CUPOM ? t : { desde: agora, n: 0 }
+  if (atual.n >= TENTATIVAS_CUPOM) return res.status(429).json({ ok: false, erro: 'Muitas tentativas de cupom. Espere alguns minutos.' })
+  tentativasCupom.set(ip, { ...atual, n: atual.n + 1 })
+  if (tentativasCupom.size > 5000) tentativasCupom.clear()
+  try {
+    const subtotal = Number(req.body?.subtotal)
+    const r = aplicarCupom(await lerCupons(), req.body?.codigo, Number.isFinite(subtotal) ? subtotal : 0)
+    if (r.erro) return res.status(400).json({ ok: false, erro: r.erro })
+    return res.status(200).json({ ok: true, ...r })
+  } catch (e) {
+    console.error('cupom', e)
+    return res.status(500).json({ ok: false, erro: 'Não consegui conferir o cupom agora. Tente de novo.' })
   }
 }
 

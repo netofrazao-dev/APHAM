@@ -180,6 +180,9 @@ apague essa variável.
    é o servidor do site (`/api/pedido` e `/api/mensagem`), que refaz os preços, limita as
    tentativas por IP e manda o e-mail para a APHAM. Antes, dava para gravar um pedido
    falso já marcado como pago.
+4. Os **cupons** deixam de ser públicos: o site confere o código no servidor, e só o painel
+   vê a lista. Rode o script **depois** de publicar o site novo (o site antigo lia os cupons
+   direto do banco). Rodar de novo não tem problema.
 
 ---
 
@@ -196,6 +199,11 @@ apague essa variável.
    contato, é só clicar em "Responder" para falar com quem escreveu. Se chegar um
    **pagamento em dobro** de um pedido, vem um e-mail com "ATENÇÃO" para devolver o valor
    no Mercado Pago. (Já está ligado no código; sem a chave, ele só não envia.)
+4. Quando o pagamento online é aprovado, o **cliente** também recebe um e-mail de confirmação
+   (itens, total, entrega e o link do pedido, que abre em qualquer aparelho). Para sair para
+   qualquer e-mail, o `NOTIFY_FROM` precisa ser de um domínio verificado no Resend (o mesmo
+   usado nos recibos dos padrinhos). Se não sair, o e-mail da APHAM avisa: "NÃO saiu para…
+   avise o cliente pelo WhatsApp".
 
 ---
 

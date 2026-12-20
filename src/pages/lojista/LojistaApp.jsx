@@ -8,6 +8,7 @@ import { STATUS_LOJA, saldoDaLoja, urlLoja, variacoesTexto } from '../../store/l
 import { statusInfo, statusCor } from '../../store/constants'
 import { rotuloEntrega } from '../../store/entrega'
 import ProductsAdmin from '../admin/ProductsAdmin'
+import AvisoFalhaGravacao from '../admin/AvisoFalhaGravacao'
 import { Card, Field, inputCls, btnPrimary, btnGhost, PageTitle } from '../admin/ui'
 
 // Área do lojista parceiro (/lojista): login, situação do cadastro e, com a loja
@@ -379,6 +380,7 @@ export default function LojistaApp() {
         </nav>
       </header>
       <main className="section-pad container-x py-8">
+        <AvisoFalhaGravacao />
         {aba === 'resumo' && <Resumo irPara={setAba} />}
         {aba === 'loja' && <MinhaLoja />}
         {aba === 'produtos' && <ProductsAdmin loja={minhaLoja} />}

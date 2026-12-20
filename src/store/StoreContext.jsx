@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import {
   produtosSeed,
   categoriasSeed,
@@ -12,8 +12,11 @@ import { livesNovas } from '../data/content'
 import { isSupabaseEnabled, supabase } from '../lib/supabaseClient'
 import * as sb from './sync'
 import { tituloYoutube } from '../lib/youtube'
+import { conferirCupom } from '../lib/mercadopago'
 import { limparNovidade, limparSettings } from './limpeza'
 import { enxugar } from './cacheLocal'
+import { mudancaNoPedido, produtoComEstoque, qtdPorProduto } from './estoque'
+import { pagamentoNaoConcluido } from './constants'
 import { arred, comissaoPct, descontoPixPct, fatorCartao, precoVitrine, slugLoja } from './lojas'
 import { precoFinal } from './format'
 import { resumoPublico, hojeISO } from '../lib/doacoes'
@@ -69,6 +72,9 @@ function usePersistent(key, seed) {
   return [state, setState]
 }
 const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+// Pedidos e mensagens: mais novos primeiro (o banco devolve em qualquer ordem).
+const quando = (x) => Date.parse(x?.data) || 0
+const maisNovosPrimeiro = (lista) => [...lista].sort((a, b) => quando(b) - quando(a))
 
 // Migração de seed: ao atualizar o conteúdo base do código (novidades, stories,
 // lives), limpamos o cache antigo dessas coleções no navegador para o site
@@ -124,7 +130,8 @@ export function StoreProvider({ children }) {
   const [lives, setLives] = usePersistent('lives', [...livesNovas, ...livesSeed])
   const [orders, setOrders] = usePersistent('orders', [])
   const [cart, setCart] = usePersistent('cart', [])
-  const [cupons, setCupons] = usePersistent('cupons', cuponsSeed)
+  // Com o banco, os cupons vêm só para o admin; o visitante não recebe a lista.
+  const [cupons, setCupons] = usePersistent('cupons', isSupabaseEnabled ? [] : cuponsSeed)
   const [favoritos, setFavoritos] = usePersistent('favoritos', [])
   const [mensagens, setMensagens] = usePersistent('mensagens', [])
   const [recentes, setRecentes] = usePersistent('recentes', [])
@@ -152,6 +159,10 @@ export function StoreProvider({ children }) {
     }
   })
 
+  // Situação da conferência "é admin?" depois do login: null (nada a dizer),
+  // 'verificando', 'erro' (não deu para saber) ou 'nao' (conta sem acesso).
+  const [checagemAdmin, setChecagemAdmin] = useState(null)
+  const aplicarSessaoRef = useRef(null)
   const [isAdmin, setIsAdmin] = useState(() => {
     if (isSupabaseEnabled) return false
     try {
@@ -160,6 +171,11 @@ export function StoreProvider({ children }) {
       return false
     }
   })
+
+  // Última gravação no banco que falhou (o painel mostra uma faixa vermelha).
+  const [falhaGravacao, setFalhaGravacao] = useState(null)
+  useEffect(() => sb.quandoFalharGravacao(setFalhaGravacao), [])
+  const limparFalhaGravacao = useCallback(() => setFalhaGravacao(null), [])
 
   // ----- Supabase: hidrata o conteúdo público ao abrir -----
   useEffect(() => {
@@ -174,9 +190,8 @@ export function StoreProvider({ children }) {
       const prod = await sb.sbSelectProdutos()
       if (!alive || !prod || prod.length === 0) return // banco ainda vazio: mantém o seed
       setProdutos(prod)
-      const [cat, cup, nov, sto, liv, setg] = await Promise.all([
+      const [cat, nov, sto, liv, setg] = await Promise.all([
         sb.sbSelect('categorias'),
-        sb.sbSelect('cupons'),
         sb.sbSelect('novidades', 'created_at'),
         sb.sbSelect('stories'),
         sb.sbSelect('lives'),
@@ -184,7 +199,6 @@ export function StoreProvider({ children }) {
       ])
       if (!alive) return
       if (cat && cat.length) setCategorias(cat)
-      if (cup) setCupons(cup)
       // Só troca pelo banco se houver conteúdo lá (senão mantém o seed do site).
       if (nov && nov.length) setNovidades(nov.map(limparNovidade))
       if (sto && sto.length) setStories(sto)
@@ -199,7 +213,7 @@ export function StoreProvider({ children }) {
     return () => {
       alive = false
     }
-  }, [setProdutos, setCategorias, setCupons, setNovidades, setStories, setLives, setSettings])
+  }, [setProdutos, setCategorias, setNovidades, setStories, setLives, setSettings])
 
   // ----- Supabase: sessão (admin ou lojista) -----
   useEffect(() => {
@@ -210,13 +224,22 @@ export function StoreProvider({ children }) {
       setUsuario(u ? { id: u.id, email: u.email, meta: u.user_metadata || {} } : null)
       if (!u) {
         setIsAdmin(false)
+        setChecagemAdmin(null)
         return
       }
-      const r = await sb.sbIsAdmin()
+      setChecagemAdmin('verificando')
+      // Tenta algumas vezes (internet instável); na dúvida, não abre o painel.
+      let r = null
+      for (let i = 0; i < 3 && r === null; i++) {
+        if (i) await new Promise((ok) => setTimeout(ok, 800 * i))
+        if (!alive) return
+        r = await sb.sbIsAdmin()
+      }
       if (!alive) return
-      // null = script das lojas ainda não rodado: vale a regra antiga (login = admin).
-      setIsAdmin(r === null ? true : r)
+      setIsAdmin(r === true)
+      setChecagemAdmin(r === null ? 'erro' : r ? null : 'nao')
     }
+    aplicarSessaoRef.current = aplicar
     supabase.auth.getSession().then(({ data }) => aplicar(data.session))
     // setTimeout: não chamar o Supabase de dentro do próprio aviso de login.
     const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setTimeout(() => aplicar(session), 0))
@@ -263,14 +286,16 @@ export function StoreProvider({ children }) {
     if (!isSupabaseEnabled || !isAdmin) return
     let alive = true
     ;(async () => {
-      const [ped, msg, prod] = await Promise.all([
+      const [ped, msg, prod, cup] = await Promise.all([
         sb.sbSelect('pedidos'),
         sb.sbSelect('mensagens'),
         sb.sbSelectProdutos(),
+        sb.sbSelect('cupons'), // só o admin lê os cupons (o site confere no servidor)
       ])
       if (!alive) return
       if (ped) setOrders(ped)
       if (msg) setMensagens(msg)
+      if (cup) setCupons(cup)
       if (!prod) return // o banco não respondeu: não mexe em nada
       if (prod.length === 0) {
         // Primeira vez (banco vazio): envia os dados atuais para o banco.
@@ -380,16 +405,25 @@ export function StoreProvider({ children }) {
     },
     [setCupons]
   )
+  // Confere o cupom no checkout. Com o banco ligado, quem confere é o servidor
+  // (a lista de cupons não é pública); sem banco, a lista deste navegador.
   const aplicarCupom = useCallback(
-    (codigo, subtotal) => {
+    async (codigo, subtotal) => {
+      if (isSupabaseEnabled) {
+        try {
+          const r = await conferirCupom((codigo || '').trim(), subtotal)
+          return { ok: true, desconto: r.desconto, cupom: r.cupom }
+        } catch (e) {
+          return { ok: false, motivo: e.status ? e.message : 'Não consegui conferir o cupom agora. Tente de novo.', desconto: 0 }
+        }
+      }
       const c = cupons.find(
         (x) => x.ativo && (x.codigo || '').toLowerCase() === (codigo || '').trim().toLowerCase()
       )
       if (!c) return { ok: false, motivo: 'Cupom inválido ou inativo.', desconto: 0 }
       if (subtotal < (Number(c.minimo) || 0))
         return { ok: false, motivo: 'Pedido mínimo não atingido para este cupom.', desconto: 0 }
-      const desconto =
-        c.tipo === 'percent' ? (subtotal * Number(c.valor)) / 100 : Math.min(Number(c.valor), subtotal)
+      const desconto = arred(c.tipo === 'percent' ? (subtotal * Number(c.valor)) / 100 : Math.min(Number(c.valor), subtotal))
       return { ok: true, desconto, cupom: c }
     },
     [cupons]
@@ -551,23 +585,59 @@ export function StoreProvider({ children }) {
     (id, patch) => setOrders((l) => l.map((o) => (o.id === id ? { ...o, ...patch } : o))),
     [setOrders]
   )
-  // Muda só os campos do patch, em cima da versão do banco (o pagamento pode ter
-  // sido aprovado, ou a etiqueta gerada, depois que o painel abriu).
-  const updateOrder = useCallback(
-    async (id, patch) => {
-      setOrders((l) => l.map((o) => (o.id === id ? { ...o, ...patch } : o)))
+  // Baixa (sinal -1) ou devolve (+1) ao estoque os itens de um pedido, produto
+  // por produto e com trava (uma venda online aprovada no meio não se perde).
+  const moverEstoque = useCallback(
+    async (itens, sinal) => {
+      const qtd = qtdPorProduto(itens)
+      const ids = Object.keys(qtd)
+      if (!ids.length) return true
+      setProdutos((list) => list.map((p) => produtoComEstoque(p, qtd, sinal) || p))
       if (!isSupabaseEnabled) return true
-      const gravado = await sb.sbAlterar('pedidos', id, (atual) => ({ ...atual, ...patch }), {
-        colunas: (n) => ({ status: n.status, numero: n.numero }),
-      })
+      const feitos = await Promise.all(ids.map((pid) => sb.sbAlterar('produtos', pid, (atual) => produtoComEstoque({ ...atual, id: pid }, qtd, sinal))))
+      // Acerta a tela com o estoque que ficou no banco.
+      const doBanco = Object.fromEntries(ids.map((pid, i) => [pid, feitos[i]]).filter(([, r]) => r && typeof r === 'object'))
+      setProdutos((list) => list.map((p) => (doBanco[p.id] && doBanco[p.id].estoque !== p.estoque ? { ...p, estoque: doBanco[p.id].estoque } : p)))
+      return feitos.every((r) => r !== false)
+    },
+    [setProdutos]
+  )
+
+  // Muda só os campos do patch, em cima da versão do banco (o pagamento pode ter
+  // sido aprovado, ou a etiqueta gerada, depois que o painel abriu). Ao confirmar
+  // um pedido fechado pelo WhatsApp, baixa o estoque; ao cancelar, devolve se o
+  // admin pediu (opcoes.devolverEstoque). Ver estoque.js.
+  const updateOrder = useCallback(
+    async (id, patch, opcoes = {}) => {
+      if (!isSupabaseEnabled) {
+        const local = orders.find((o) => o.id === id)
+        if (!local) return false
+        const { pedido, sinal } = mudancaNoPedido(local, patch, opcoes)
+        setOrders((l) => l.map((o) => (o.id === id ? pedido : o)))
+        if (sinal) await moverEstoque(pedido.itens, sinal)
+        return true
+      }
+      setOrders((l) => l.map((o) => (o.id === id ? { ...o, ...patch } : o)))
+      let sinal = 0
+      const gravado = await sb.sbAlterar(
+        'pedidos',
+        id,
+        (atual) => {
+          const r = mudancaNoPedido(atual, patch, opcoes)
+          sinal = r.sinal // vale o da tentativa que gravou (a última)
+          return r.pedido
+        },
+        { colunas: (n) => ({ status: n.status, numero: n.numero }) }
+      )
       if (!gravado) {
         console.error('Não foi possível salvar o pedido', id)
         return false
       }
       setOrders((l) => l.map((o) => (o.id === id ? gravado : o)))
+      if (sinal) return moverEstoque(gravado.itens, sinal)
       return true
     },
-    [setOrders]
+    [orders, setOrders, moverEstoque]
   )
   const deleteOrder = useCallback(
     (id) => {
@@ -606,21 +676,6 @@ export function StoreProvider({ children }) {
     [setMensagens]
   )
 
-  // ----- Estoque -----
-  // Só na tela de quem comprou (o visitante não grava produtos no banco). No
-  // pagamento online, quem baixa o estoque no banco é o servidor, na aprovação.
-  const baixarEstoque = useCallback(
-    (itens) =>
-      setProdutos((list) =>
-        list.map((p) => {
-          const comprado = itens.filter((i) => i.id === p.id).reduce((s, i) => s + i.qtd, 0)
-          if (!comprado || p.estoque == null || p.estoque === '') return p
-          return { ...p, estoque: Math.max(0, (Number(p.estoque) || 0) - comprado) }
-        })
-      ),
-    [setProdutos]
-  )
-
   // ----- Configurações -----
   // `patch`: só os campos que mudaram (ou uma função das configurações atuais
   // que devolve esses campos). Vai por cima da versão do banco, então o que
@@ -636,7 +691,7 @@ export function StoreProvider({ children }) {
       if (!isSupabaseEnabled) return true
       let gravado = await sb.sbAlterar('settings', 1, aplicar)
       // Banco ainda sem a linha de configurações: grava a primeira.
-      if (gravado === null) gravado = await sb.sbUpsertSettings(aplicar(settings)).then(() => true)
+      if (gravado === null) gravado = await sb.sbUpsertSettings(aplicar(settings))
       return Boolean(gravado)
     },
     [setSettings, settings]
@@ -653,6 +708,11 @@ export function StoreProvider({ children }) {
     } catch {
       return false
     }
+  }, [])
+  const conferirAdminDeNovo = useCallback(async () => {
+    if (!isSupabaseEnabled) return
+    const { data } = await supabase.auth.getSession()
+    await aplicarSessaoRef.current?.(data.session)
   }, [])
   const logout = useCallback(async () => {
     if (isSupabaseEnabled) {
@@ -720,8 +780,11 @@ export function StoreProvider({ children }) {
   const pedidosDaMinhaLoja = useMemo(() => {
     if (!minhaLoja) return []
     const base = isSupabaseEnabled ? pedidosLoja : orders
-    return base.filter((o) => (o.itens || []).some((i) => i.lojaId === minhaLoja.id))
+    // Sem os pedidos online abandonados (o cliente não pagou).
+    return maisNovosPrimeiro(base.filter((o) => !pagamentoNaoConcluido(o) && (o.itens || []).some((i) => i.lojaId === minhaLoja.id)))
   }, [minhaLoja, pedidosLoja, orders])
+  const pedidosEmOrdem = useMemo(() => maisNovosPrimeiro(orders), [orders])
+  const mensagensEmOrdem = useMemo(() => maisNovosPrimeiro(mensagens), [mensagens])
 
   const dadosLoja = ({ id, dono, status, criadaEm, ...resto }) => resto
 
@@ -858,12 +921,6 @@ export function StoreProvider({ children }) {
     [setRepasses]
   )
 
-  // Migração manual para o Supabase (botão nas configurações).
-  const migrarParaSupabase = useCallback(
-    () => sb.sbSeedAll({ produtos, categorias, cupons, novidades, stories, lives, settings }),
-    [produtos, categorias, cupons, novidades, stories, lives, settings]
-  )
-
   // ----- Export / Import / Reset -----
   const exportData = useCallback(
     () => ({ versao: 2, produtos, categorias, settings, novidades, stories, lives, orders, cupons, mensagens, doacoes }),
@@ -912,17 +969,21 @@ export function StoreProvider({ children }) {
     novidades,
     stories,
     lives,
-    orders,
+    orders: pedidosEmOrdem,
     cart,
     cupons,
     favoritos,
-    mensagens,
+    mensagens: mensagensEmOrdem,
     recentes,
     enderecoEntrega,
     salvarEnderecoEntrega,
     cartCount,
     cartTotal,
     isAdmin,
+    checagemAdmin,
+    falhaGravacao,
+    limparFalhaGravacao,
+    conferirAdminDeNovo,
     supabaseAtivo: isSupabaseEnabled,
     // Lojas parceiras
     comissao: pct,
@@ -981,10 +1042,8 @@ export function StoreProvider({ children }) {
     markMensagem,
     deleteMensagem,
     addRecente,
-    baixarEstoque,
     login,
     logout,
-    migrarParaSupabase,
     exportData,
     importData,
     resetData,
