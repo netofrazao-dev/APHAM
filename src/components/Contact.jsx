@@ -3,7 +3,8 @@ import { MapPin, Mail, Phone, Send, Check } from 'lucide-react'
 import { contato, site, mapaEmbed } from '../data/content'
 import { useStore } from '../store/StoreContext'
 import { useToast } from './Toast'
-import { notifyEmail } from '../lib/notify'
+import { isSupabaseEnabled } from '../lib/supabaseClient'
+import { postarApi } from '../lib/api'
 import Reveal from './Reveal'
 import Icon from './Icon'
 
@@ -15,19 +16,29 @@ export default function Contact() {
   const toast = useToast()
   const [form, setForm] = useState({ nome: '', email: '', mensagem: '' })
   const [enviado, setEnviado] = useState(false)
+  const [enviando, setEnviando] = useState(false)
 
   const onChange = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }))
 
-  const onSubmit = (e) => {
+  const onSubmit = async (e) => {
     e.preventDefault()
     if (e.target.website && e.target.website.value) return // honeypot anti-spam
-    // Salva a mensagem na caixa de entrada do painel (admin). Quando ligarmos o
-    // e-mail automático, também disparamos um e-mail para a associação.
-    addMensagem({ nome: form.nome, email: form.email, mensagem: form.mensagem })
-    notifyEmail({
-      assunto: `Nova mensagem de ${form.nome} — site APHAM`,
-      texto: `${form.mensagem}\n\n— ${form.nome} (${form.email})`,
-    })
+    if (enviando) return
+    // Com o banco ligado, o servidor grava a mensagem na caixa de entrada do
+    // painel e avisa a APHAM por e-mail. Sem banco (testes), fica no navegador.
+    if (isSupabaseEnabled) {
+      setEnviando(true)
+      try {
+        await postarApi('/api/mensagem', { nome: form.nome, email: form.email, mensagem: form.mensagem })
+      } catch (err) {
+        toast(err.message, 'erro')
+        return
+      } finally {
+        setEnviando(false)
+      }
+    } else {
+      addMensagem({ nome: form.nome, email: form.email, mensagem: form.mensagem })
+    }
     setForm({ nome: '', email: '', mensagem: '' })
     setEnviado(true)
     toast('Mensagem enviada! 🙌')
@@ -127,8 +138,8 @@ export default function Contact() {
                 <label htmlFor="mensagem" className="mb-1.5 block text-sm font-semibold text-navy-800">Mensagem</label>
                 <textarea id="mensagem" name="mensagem" rows={4} required value={form.mensagem} onChange={onChange} placeholder="Como podemos ajudar?" className="w-full resize-none rounded-xl border border-navy-200 bg-paper px-4 py-3 text-ink outline-none transition-colors focus:border-cyan-500 focus:bg-white focus:ring-2 focus:ring-cyan-100" />
               </div>
-              <button type="submit" className="btn-primary w-full">
-                Enviar mensagem
+              <button type="submit" disabled={enviando} className="btn-primary w-full disabled:opacity-70">
+                {enviando ? 'Enviando…' : 'Enviar mensagem'}
                 <Send className="h-4 w-4" />
               </button>
             </div>

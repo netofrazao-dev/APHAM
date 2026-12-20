@@ -49,10 +49,15 @@ export default function ProductsAdmin({ loja = null }) {
     ? todos.filter((p) => p.lojaId === loja.id)
     : todos.filter((p) => filtroLoja === 'todas' || (filtroLoja === 'apham' ? !p.lojaId : p.lojaId === filtroLoja))
   const [form, setForm] = useState(null) // objeto em edição ou null
+  const [original, setOriginal] = useState(null) // o produto como estava ao abrir o formulário
   const [enviando, setEnviando] = useState(false)
 
-  const abrirNovo = () => setForm(vazio())
-  const abrirEdicao = (p) =>
+  const abrirNovo = () => {
+    setOriginal(null)
+    setForm(vazio())
+  }
+  const abrirEdicao = (p) => {
+    setOriginal(p)
     setForm({
       ...p,
       precoPromo: p.precoPromo ?? '',
@@ -63,6 +68,7 @@ export default function ProductsAdmin({ loja = null }) {
       fotoDe: p.fotoDe || {},
       ...Object.fromEntries(MEDIDAS_ENVIO.map(([k]) => [k, p[k] ?? ''])),
     })
+  }
 
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
 
@@ -142,8 +148,10 @@ export default function ProductsAdmin({ loja = null }) {
       ...Object.fromEntries(MEDIDAS_ENVIO.map(([k]) => [k, numeroOuNulo(form[k])])),
       ...(loja ? { lojaId: loja.id } : form.lojaId ? { lojaId: form.lojaId } : {}),
     }
-    const ok = await saveProduto(produto)
-    if (ok === false) return alert('Não foi possível salvar o produto. Verifique a conexão e tente de novo.')
+    // Só o que mudou no formulário vai para o banco (o estoque baixado por uma
+    // venda enquanto o formulário estava aberto continua certo).
+    const ok = await saveProduto(produto, original)
+    if (ok === false) return alert('Não foi possível salvar o produto. Verifique a conexão (e se o login não expirou) e tente de novo.')
     setForm(null)
   }
 

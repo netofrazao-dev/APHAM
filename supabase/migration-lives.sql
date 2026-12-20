@@ -1,7 +1,9 @@
 -- ============================================================================
 --  MIGRAÇÃO — tabela "lives" (Lives APHAM)
---  Rode isto UMA VEZ no Supabase: projeto > SQL Editor > New query > Run.
---  (Já existe o schema.sql principal; este arquivo só acrescenta as lives.)
+--  ANTIGO: não precisa mais ser rodado, porque o supabase/lojas-parceiras.sql
+--  já cria esta tabela com as permissões certas. Se rodar mesmo assim, não faz
+--  mal (pode rodar de novo), mas precisa da função is_admin(), que vem do
+--  supabase/schema.sql ou do supabase/lojas-parceiras.sql.
 -- ============================================================================
 
 create table if not exists lives (
@@ -13,11 +15,9 @@ create table if not exists lives (
 alter table lives enable row level security;
 
 -- Leitura pública (qualquer visitante vê os jogos no site).
+drop policy if exists "ler lives" on lives;
 create policy "ler lives" on lives for select using (true);
 
--- Só o admin (logado via Supabase Auth) pode adicionar/editar/remover.
-create policy "admin lives" on lives
-  for all using (auth.role() = 'authenticated') with check (auth.role() = 'authenticated');
-
--- Depois de rodar isto: entre no painel do site como admin e, nas Configurações,
--- clique em "Enviar dados ao Supabase" uma vez para enviar os jogos já cadastrados.
+-- Só admin (lista de admins, não qualquer login) adiciona/edita/remove.
+drop policy if exists "admin lives" on lives;
+create policy "admin lives" on lives for all using (is_admin()) with check (is_admin());

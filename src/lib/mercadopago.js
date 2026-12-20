@@ -1,4 +1,5 @@
 import { site } from '../data/content'
+import { chamarApi, postarApi } from './api'
 
 // Pagamento automático pelo Mercado Pago (Checkout Transparente / Payment Brick).
 // Só a Public Key fica no navegador; o Access Token fica no servidor (Vercel).
@@ -26,17 +27,12 @@ export function carregarMercadoPago() {
   return carregando
 }
 
-async function api(caminho, opcoes) {
-  const r = await fetch(caminho, opcoes)
-  const data = await r.json().catch(() => ({}))
-  if (!r.ok || data.ok === false) throw Object.assign(new Error(data.erro || 'Erro de conexão. Tente de novo.'), { data })
-  return data
-}
-
-const post = (caminho, body) =>
-  api(caminho, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+const api = chamarApi
+const post = postarApi
 
 export const criarPedidoOnline = (dados) => post('/api/pedido', dados)
+// Pedido com Pix e comprovante pelo WhatsApp (pagamento automático desligado).
+export const criarPedidoWhatsApp = (dados) => post('/api/pedido', { ...dados, modo: 'whatsapp' })
 export const pagarPedido = (dados) => post('/api/pagar', dados)
 export const statusPedido = (id, numero) =>
   api(`/api/pedido-status?id=${encodeURIComponent(id)}&numero=${encodeURIComponent(numero)}`)

@@ -121,6 +121,7 @@ function StatusMelhorEnvio() {
 export default function SettingsAdmin() {
   const { settings, updateSettings, exportData, importData, resetData, supabaseAtivo, migrarParaSupabase } = useStore()
   const [form, setForm] = useState(settings)
+  const [base, setBase] = useState(settings) // como estava quando a tela abriu (ou no último salvar)
   const [salvo, setSalvo] = useState(false)
   const [migrando, setMigrando] = useState(false)
   const [migrado, setMigrado] = useState(false)
@@ -140,9 +141,13 @@ export default function SettingsAdmin() {
 
   const set = (campo, valor) => setForm((f) => ({ ...f, [campo]: valor }))
 
+  // Grava só os campos que o admin mudou nesta tela: o que outra tela, aba ou
+  // aparelho mudou nesse meio-tempo (campanha, logos dos parceiros) não se perde.
   const salvar = (e) => {
     e.preventDefault()
-    updateSettings(form)
+    const mudou = Object.fromEntries(Object.entries(form).filter(([k, v]) => JSON.stringify(v ?? null) !== JSON.stringify(base[k] ?? null)))
+    if (Object.keys(mudou).length) updateSettings(mudou)
+    setBase(form)
     setSalvo(true)
     setTimeout(() => setSalvo(false), 1800)
   }

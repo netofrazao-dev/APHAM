@@ -1,8 +1,33 @@
+import crypto from 'node:crypto'
 import { supabaseOk, lerPedido } from './_lib/supabase.js'
-import { mpOk, criarOrder, normalizarOrder } from './_lib/mercadopago.js'
+import { mpOk, criarOrder, lerOrder, normalizarOrder } from './_lib/mercadopago.js'
 import { aplicarPagamento, resumoPublico } from './_lib/pedido.js'
 
 const reais = (v) => Number(v).toFixed(2)
+const FINAIS = ['aprovado', 'recusado', 'cancelado', 'estornado']
+
+// Chave de idempotência fixa: o mesmo envio repetido (clique duplo, internet que
+// caiu e o cliente tentou de novo com o mesmo cartão) não cobra duas vezes.
+// Cartão: pedido + token do cartão (cada token só vale para uma cobrança).
+// Pix: pedido + janela de 2 minutos (dois cliques seguidos geram o mesmo Pix).
+function chavePagamento(pedidoId, pix, token) {
+  if (pix) return `loja-${pedidoId}-pix-${Math.floor(Date.now() / 120e3)}`
+  if (!token) return undefined
+  return `loja-${pedidoId}-${crypto.createHash('sha256').update(String(token)).digest('hex').slice(0, 16)}`
+}
+
+// A tentativa anterior (que ainda não terminou), conferida direto no Mercado Pago.
+async function tentativaAnterior(row) {
+  const pg = row.data.pagamentoOnline
+  if (!pg?.id || FINAIS.includes(pg.status)) return null
+  try {
+    const mp = normalizarOrder(await lerOrder(pg.id))
+    return { mp, row: await aplicarPagamento(row, mp) }
+  } catch (e) {
+    console.error('pagar: conferir tentativa anterior', pg.id, e.status || e)
+    return null
+  }
+}
 
 // Paga um pedido já criado em /api/pedido, com os dados do formulário do
 // Mercado Pago (Payment Brick), pela API de Orders. O valor cobrado é sempre o
@@ -23,9 +48,20 @@ export default async function handler(req, res) {
     if (p.forma === 'pix' && !pix) {
       return res.status(400).json({ ok: false, erro: 'Este pedido tem o desconto do Pix. Pague com Pix ou volte e escolha cartão.' })
     }
+    // Antes de cobrar de novo: a tentativa anterior pode ter sido aprovada sem o
+    // aviso ter chegado. E um Pix ainda em aberto é reaproveitado (o mesmo QR
+    // Code), para o cliente não acabar pagando dois.
+    const ant = await tentativaAnterior(row)
+    if (ant) {
+      if (ant.row.data.pagamentoOnline?.status === 'aprovado') return res.status(200).json({ ok: true, ...resumoPublico(ant.row) })
+      const expira = Date.parse(ant.mp.pix?.expira || '') || 0
+      if (pix && ant.mp.status === 'aguardando' && ant.mp.pix && (!expira || expira - Date.now() > 3 * 60e3)) {
+        return res.status(200).json({ ok: true, ...resumoPublico(ant.row), statusDetalhe: ant.mp.detalhe, pix: ant.mp.pix })
+      }
+    }
     const [nome, ...sobrenome] = p.cliente.nome.split(' ')
     const identificacao = formData.payer?.identification
-    const order = await criarOrder({
+    const corpo = {
       type: 'online',
       processing_mode: 'automatic',
       total_amount: reais(p.total),
@@ -60,9 +96,10 @@ export default async function handler(req, res) {
           },
         ],
       },
-    })
+    }
+    const order = await criarOrder(corpo, chavePagamento(row.id, pix, formData.token))
     const mp = normalizarOrder(order)
-    const atual = await aplicarPagamento(row, mp)
+    const atual = await aplicarPagamento(ant?.row || row, mp, { nova: true })
     return res.status(200).json({ ok: true, ...resumoPublico(atual), statusDetalhe: mp.detalhe, pix: pix ? mp.pix : null })
   } catch (e) {
     console.error('pagar', e.status, JSON.stringify(e.detalhe || String(e)))

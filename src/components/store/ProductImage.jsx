@@ -1,9 +1,11 @@
 import { Shirt } from 'lucide-react'
+import { ehFotoDeCache } from '../../store/cacheLocal'
 
 // Mostra a 1ª imagem do produto; se não houver, um placeholder com a marca.
 export default function ProductImage({ produto, className = '' }) {
   const src = produto?.imagens?.[0]
-  if (src) {
+  // Foto ainda não carregada do banco (cópia local sem fotos): mostra o placeholder.
+  if (src && !ehFotoDeCache(src)) {
     return (
       <img
         src={src}

@@ -13,6 +13,7 @@ import { isSupabaseEnabled, supabase } from '../lib/supabaseClient'
 import * as sb from './sync'
 import { tituloYoutube } from '../lib/youtube'
 import { limparNovidade, limparSettings } from './limpeza'
+import { enxugar } from './cacheLocal'
 import { arred, comissaoPct, descontoPixPct, fatorCartao, precoVitrine, slugLoja } from './lojas'
 import { precoFinal } from './format'
 import { resumoPublico, hojeISO } from '../lib/doacoes'
@@ -39,11 +40,25 @@ function load(key, fallback) {
     return fallback
   }
 }
+// Com o banco ligado, o catálogo vem dele a cada visita: a cópia local fica sem
+// as fotos grandes (cacheLocal.js) para não encher a memória do navegador.
+// Os pedidos também (as fotos dos itens não aparecem em lugar nenhum), mas
+// esses não são apagados quando a memória enche: são o histórico do cliente.
+const CATALOGO = ['produtos', 'categorias', 'settings', 'novidades', 'stories', 'lives', 'cupons', 'lojas']
+const SEM_FOTOS = [...CATALOGO, 'orders']
 function save(key, value) {
+  const guardar = () => localStorage.setItem(PREFIX + key, JSON.stringify(isSupabaseEnabled && SEM_FOTOS.includes(key) ? enxugar(value) : value))
   try {
-    localStorage.setItem(PREFIX + key, JSON.stringify(value))
+    guardar()
   } catch {
-    /* modo privado / cheio */
+    // Memória cheia (cópia antiga do catálogo, com fotos): libera o catálogo,
+    // que volta do banco, para o carrinho e os pedidos do cliente caberem.
+    try {
+      if (isSupabaseEnabled) CATALOGO.filter((k) => k !== key).forEach((k) => localStorage.removeItem(PREFIX + k))
+      guardar()
+    } catch {
+      /* modo privado / cheio mesmo assim */
+    }
   }
 }
 function usePersistent(key, seed) {
@@ -53,6 +68,7 @@ function usePersistent(key, seed) {
   }, [key, state])
   return [state, setState]
 }
+const igual = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
 
 // Migração de seed: ao atualizar o conteúdo base do código (novidades, stories,
 // lives), limpamos o cache antigo dessas coleções no navegador para o site
@@ -255,8 +271,9 @@ export function StoreProvider({ children }) {
       if (!alive) return
       if (ped) setOrders(ped)
       if (msg) setMensagens(msg)
-      if (!prod || prod.length === 0) {
-        // Primeira vez: envia os dados atuais para o banco.
+      if (!prod) return // o banco não respondeu: não mexe em nada
+      if (prod.length === 0) {
+        // Primeira vez (banco vazio): envia os dados atuais para o banco.
         await sb.sbSeedAll({ produtos, categorias, cupons, novidades, stories, settings })
         return
       }
@@ -267,8 +284,12 @@ export function StoreProvider({ children }) {
         const limpa = limparNovidade(n)
         if (limpa !== n) await sb.sbUpsert('novidades', limpa)
       }
-      const setgLimpo = limparSettings(setg)
-      if (setg && setgLimpo !== setg) await sb.sbUpsertSettings(setgLimpo)
+      if (setg && limparSettings(setg) !== setg) {
+        await sb.sbAlterar('settings', 1, (atual) => {
+          const limpo = limparSettings(atual)
+          return limpo !== atual ? limpo : null
+        })
+      }
     })()
     return () => {
       alive = false
@@ -299,12 +320,24 @@ export function StoreProvider({ children }) {
   const clearCart = useCallback(() => setCart([]), [setCart])
 
   // ----- Produtos -----
+  // `original`: o produto como estava quando o formulário abriu. Só o que o
+  // admin mudou vai por cima da versão do banco: o estoque que uma venda baixou
+  // nesse meio-tempo (e o resto que ele não mexeu) continua certo.
   const saveProduto = useCallback(
-    (produto) => {
+    async (produto, original = null) => {
       const { lojaNome, ...p } = produto // lojaNome é só para a vitrine
-      setProdutos((l) => upsert(l, p))
+      if (!isSupabaseEnabled) {
+        setProdutos((l) => upsert(l, p))
+        return
+      }
       // loja_id só vai junto em produto de loja parceira (o banco usa para as permissões).
-      return sb.sbUpsert('produtos', p, p.lojaId ? { loja_id: p.lojaId } : {})
+      const extra = p.lojaId ? { loja_id: p.lojaId } : {}
+      const mudou = original ? Object.fromEntries(Object.entries(p).filter(([k, v]) => !igual(v, original[k]))) : p
+      let gravado = await sb.sbAlterar('produtos', p.id, (atual) => ({ ...atual, ...mudou }), { colunas: () => extra })
+      if (gravado === null) gravado = (await sb.sbUpsert('produtos', p, extra)) ? p : false // produto novo
+      if (!gravado) return false
+      setProdutos((l) => upsert(l, { ...gravado, lojaId: gravado.lojaId || p.lojaId || null }))
+      return true
     },
     [setProdutos]
   )
@@ -440,12 +473,11 @@ export function StoreProvider({ children }) {
       setLives((l) => l.filter((x) => x.id !== id))
       sb.sbDelete('lives', id)
       // Jogo novo do código: lembra que foi removido para não voltar.
-      if (livesNovas.some((n) => n.id === id))
-        setSettings((s) => {
-          const n = { ...s, livesRemovidas: [...new Set([...(s.livesRemovidas || []), id])] }
-          sb.sbUpsertSettings(n)
-          return n
-        })
+      if (livesNovas.some((n) => n.id === id)) {
+        const marcar = (s) => ({ ...s, livesRemovidas: [...new Set([...(s.livesRemovidas || []), id])] })
+        setSettings(marcar)
+        sb.sbAlterar('settings', 1, marcar)
+      }
     },
     [setLives, setSettings]
   )
@@ -509,17 +541,8 @@ export function StoreProvider({ children }) {
   )
 
   // ----- Pedidos -----
-  const addOrder = useCallback(
-    (o) => {
-      setOrders((l) => [o, ...l])
-      // Lojas parceiras com produtos no pedido (para cada lojista ver os seus).
-      const ids = [...new Set((o.itens || []).map((i) => i.lojaId).filter(Boolean))]
-      sb.sbUpsert('pedidos', o, { numero: o.numero, status: o.status, ...(ids.length ? { lojas: ids } : {}) })
-    },
-    [setOrders]
-  )
-  // Pedido pago pelo site: já foi gravado no banco pelo servidor (/api/pedido),
-  // aqui só fica salvo no navegador para o cliente acompanhar.
+  // Os pedidos são gravados no banco pelo servidor (/api/pedido), que refaz os
+  // valores; aqui o pedido só fica salvo no navegador para o cliente acompanhar.
   const registrarPedidoLocal = useCallback(
     (o) => setOrders((l) => [o, ...l.filter((x) => x.id !== o.id)]),
     [setOrders]
@@ -528,16 +551,22 @@ export function StoreProvider({ children }) {
     (id, patch) => setOrders((l) => l.map((o) => (o.id === id ? { ...o, ...patch } : o))),
     [setOrders]
   )
+  // Muda só os campos do patch, em cima da versão do banco (o pagamento pode ter
+  // sido aprovado, ou a etiqueta gerada, depois que o painel abriu).
   const updateOrder = useCallback(
-    (id, patch) =>
-      setOrders((l) =>
-        l.map((o) => {
-          if (o.id !== id) return o
-          const n = { ...o, ...patch }
-          sb.sbUpsert('pedidos', n, { numero: n.numero, status: n.status })
-          return n
-        })
-      ),
+    async (id, patch) => {
+      setOrders((l) => l.map((o) => (o.id === id ? { ...o, ...patch } : o)))
+      if (!isSupabaseEnabled) return true
+      const gravado = await sb.sbAlterar('pedidos', id, (atual) => ({ ...atual, ...patch }), {
+        colunas: (n) => ({ status: n.status, numero: n.numero }),
+      })
+      if (!gravado) {
+        console.error('Não foi possível salvar o pedido', id)
+        return false
+      }
+      setOrders((l) => l.map((o) => (o.id === id ? gravado : o)))
+      return true
+    },
     [setOrders]
   )
   const deleteOrder = useCallback(
@@ -578,31 +607,39 @@ export function StoreProvider({ children }) {
   )
 
   // ----- Estoque -----
+  // Só na tela de quem comprou (o visitante não grava produtos no banco). No
+  // pagamento online, quem baixa o estoque no banco é o servidor, na aprovação.
   const baixarEstoque = useCallback(
     (itens) =>
       setProdutos((list) =>
         list.map((p) => {
           const comprado = itens.filter((i) => i.id === p.id).reduce((s, i) => s + i.qtd, 0)
-          if (!comprado) return p
-          const np = { ...p, estoque: Math.max(0, Number(p.estoque) - comprado) }
-          sb.sbUpsert('produtos', np)
-          return np
+          if (!comprado || p.estoque == null || p.estoque === '') return p
+          return { ...p, estoque: Math.max(0, (Number(p.estoque) || 0) - comprado) }
         })
       ),
     [setProdutos]
   )
 
   // ----- Configurações -----
+  // `patch`: só os campos que mudaram (ou uma função das configurações atuais
+  // que devolve esses campos). Vai por cima da versão do banco, então o que
+  // outra tela, aba ou aparelho mudou nesse meio-tempo não se perde.
   const updateSettings = useCallback(
-    (patch) =>
-      setSettings((s) => {
-        const n = { ...s, ...patch }
-        // Garante que a antiga senha local não fica mais salva (segurança).
-        delete n.senhaAdmin
-        sb.sbUpsertSettings(n)
+    async (patch) => {
+      const aplicar = (s) => {
+        const n = { ...s, ...(typeof patch === 'function' ? patch(s) : patch) }
+        delete n.senhaAdmin // a antiga senha local não fica mais salva (segurança)
         return n
-      }),
-    [setSettings]
+      }
+      setSettings(aplicar)
+      if (!isSupabaseEnabled) return true
+      let gravado = await sb.sbAlterar('settings', 1, aplicar)
+      // Banco ainda sem a linha de configurações: grava a primeira.
+      if (gravado === null) gravado = await sb.sbUpsertSettings(aplicar(settings)).then(() => true)
+      return Boolean(gravado)
+    },
+    [setSettings, settings]
   )
 
   // ----- Admin -----
@@ -930,7 +967,6 @@ export function StoreProvider({ children }) {
     deleteStory,
     saveLive,
     deleteLive,
-    addOrder,
     registrarPedidoLocal,
     atualizarPedidoLocal,
     updateOrder,
