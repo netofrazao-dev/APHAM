@@ -12,6 +12,7 @@
 //  - Loja: pedidos pagos (online aprovado; Pix/a combinar já confirmados pela
 //    APHAM) e não cancelados. Pedidos em aberto aparecem à parte.
 // ============================================================================
+import { kitsDaCampanha, valorPadrinho } from './doacao'
 
 export const SERIES_DOACAO = [
   { id: 'padrinho', nome: 'Padrinhos (kits)', cor: '#257de0' },
@@ -365,6 +366,9 @@ export function relatorioDoacoes({ online = [], lei = [], periodo: p, settings =
     adesoes,
     ativos: {
       padrinhos: ativosPad,
+      // Kits contados como no site: cada padrinho vale as parcelas que tem
+      // no ano (de 11), e as doações lançadas à mão para padrinho entram pelo valor.
+      kits: kitsDaCampanha(online, valorPadrinho(settings)),
       parceiros: ativosPar,
       meta: Number(settings.metaPadrinhos) || 150,
       metaParceiros: Number(settings.metaParceiros) || 30,

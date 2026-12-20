@@ -1,4 +1,4 @@
-import { supabaseOk, sb, usuarioAdmin } from './_lib/supabase.js'
+import { supabaseOk, sb, usuarioAdmin, lerTudo } from './_lib/supabase.js'
 import {
   mpOk,
   criarOrder,
@@ -17,6 +17,7 @@ import {
   LIMITE_TENTATIVAS_HORA,
   LIMITE_RECUSAS_HORA,
   PADRINHO_ATIVO,
+  kitsDaCampanha,
   arred,
   brl,
   campanha,
@@ -166,12 +167,16 @@ async function exigirLiberado({ adesao = false, req = null } = {}) {
 }
 
 async function dadosPublicos() {
-  const todas = (await sb('doacoes_online?select=tipo:data->>tipo,perfil:data->>perfil,status:data->>status,teste:data->>teste')) || []
+  const todas = await lerTudo(
+    'doacoes_online?select=id,tipo:data->>tipo,perfil:data->>perfil,status:data->>status,teste:data->>teste,parcelasTotal:data->>parcelasTotal,destino:data->>destino,valor:data->>valor&order=id'
+  )
   const rows = todas.filter((r) => r.teste !== 'true') // adesões de teste do admin não contam
   const s = await settings()
   const c = campanha(s)
   return {
     padrinhos: rows.filter((r) => r.tipo === 'mensal' && r.perfil !== 'parceiro' && PADRINHO_ATIVO.includes(r.status)).length,
+    // Kits proporcionais às parcelas, com as doações de padrinho lançadas à mão.
+    kits: kitsDaCampanha(rows, c.valor),
     parceiros: rows.filter((r) => r.tipo === 'mensal' && r.perfil === 'parceiro' && PADRINHO_ATIVO.includes(r.status)).length,
     metaParceiros: Number(s.metaParceiros) || 30,
     meta: Number(s.metaPadrinhos) || 150,
@@ -488,7 +493,7 @@ async function gestao(acao, b) {
     return { doacao: publicoDoacao(row) }
   }
 
-  if (acao === 'alterarValor') falha(400, ehParceiro(d) ? 'Para mudar o valor da parceria, fale com a APHAM pelo WhatsApp.' : 'O valor da campanha é fixo (R$ 30,00 por mês).')
+  if (acao === 'alterarValor') falha(400, ehParceiro(d) ? 'Para mudar o valor da parceria, fale com a APHAM pelo WhatsApp.' : `O valor da campanha é fixo (${brl(d.valor)} por mês).`)
 
   if (acao === 'cancelar') {
     if (d.metodo === 'cartao_parcelado' || d.status === 'concluida') falha(400, `A ${programa(d)} já está paga. Para qualquer ajuste, fale com a APHAM pelo WhatsApp.`)
@@ -628,12 +633,12 @@ export default async function handler(req, res) {
     try {
       res.setHeader('Cache-Control', 's-maxage=30, stale-while-revalidate=120')
       const p = await dadosPublicos()
-      return res.status(200).json({ ok: true, configurado: mpOk() && !p.pausadas, padrinhos: p.padrinhos, meta: p.meta, parceiros: p.parceiros, metaParceiros: p.metaParceiros, campanha: p.campanha })
+      return res.status(200).json({ ok: true, configurado: mpOk() && !p.pausadas, padrinhos: p.padrinhos, kits: p.kits, meta: p.meta, parceiros: p.parceiros, metaParceiros: p.metaParceiros, campanha: p.campanha })
     } catch (e) {
       // Tabelas ainda não criadas (supabase/apadrinhamento.sql): a página mostra só o Pix direto.
       console.error('doacao publico', String(e))
       res.setHeader('Cache-Control', 'no-store')
-      return res.status(200).json({ ok: true, configurado: false, padrinhos: 0, meta: 150, parceiros: 0, metaParceiros: 30 })
+      return res.status(200).json({ ok: true, configurado: false, padrinhos: 0, kits: 0, meta: 150, parceiros: 0, metaParceiros: 30 })
     }
   }
   if (req.method !== 'POST') return res.status(405).json({ ok: false, erro: 'Método não permitido' })

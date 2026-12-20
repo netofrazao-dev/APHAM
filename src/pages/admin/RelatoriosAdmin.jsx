@@ -42,7 +42,7 @@ async function carregarDoacoesOnline() {
   if (!isSupabaseEnabled) return []
   const lista = []
   for (let de = 0; de < 20000; de += 1000) {
-    const { data, error } = await supabase.from('doacoes_online').select('data').neq('id', 'config-recibo').order('created_at', { ascending: true }).range(de, de + 999)
+    const { data, error } = await supabase.from('doacoes_online').select('data').neq('id', 'config-recibo').order('created_at', { ascending: true }).order('id').range(de, de + 999)
     if (error) throw new Error(/relation|does not exist|schema cache/i.test(error.message) ? 'A tabela de doações online ainda não existe no Supabase.' : error.message)
     lista.push(...(data || []).map((r) => r.data))
     if (!data || data.length < 1000) break
@@ -370,7 +370,7 @@ function RelatorioDoacoes({ r, editar, excluir, manuais }) {
   const juntos = d === 'todos'
   const campanha = ['todos', 'padrinho', 'parceiro'].includes(d)
   const totais = Object.fromEntries(r.porFonte.map((f) => [f.id, f.valor]))
-  const pctMeta = r.ativos.meta ? r.ativos.padrinhos / r.ativos.meta : 0
+  const pctMeta = r.ativos.meta ? r.ativos.kits / r.ativos.meta : 0
   const prefixo = juntos ? '' : `${filtroDestino(d).nome} · `
   const quem = d === 'padrinho' ? 'Padrinhos' : d === 'parceiro' ? 'Empresas parceiras' : 'Padrinhos e parceiros'
 
@@ -436,14 +436,14 @@ function RelatorioDoacoes({ r, editar, excluir, manuais }) {
     campanha && (
       <Cartao key="campanha" titulo={d === 'parceiro' ? 'Parceiros do Projeto hoje' : 'Campanha Apadrinhe hoje'} subtitulo={`Situação em ${dataBRdia(hojeBelem())}, não depende do período escolhido.`}>
         <div className="space-y-5">
-          {d !== 'parceiro' && <Medidor rotulo="Kits garantidos (padrinhos)" valor={r.ativos.padrinhos} meta={r.ativos.meta} unidade="kits" />}
+          {d !== 'parceiro' && <Medidor rotulo="Kits garantidos (padrinhos)" valor={r.ativos.kits} meta={r.ativos.meta} unidade="kits" formato={fmt.dec1} />}
           {d !== 'padrinho' && <Medidor rotulo="Empresas parceiras" valor={r.ativos.parceiros} meta={r.ativos.metaParceiros} unidade="empresas" />}
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3 border-t border-navy-50 pt-4 text-sm">
           <div>
             <p className="text-xs text-navy-500">Faltam para a meta</p>
             <p className="font-bold text-navy-900">
-              {d === 'parceiro' ? `${fmt.int(Math.max(0, r.ativos.metaParceiros - r.ativos.parceiros))} empresas` : `${fmt.int(Math.max(0, r.ativos.meta - r.ativos.padrinhos))} kits`}
+              {d === 'parceiro' ? `${fmt.int(Math.max(0, r.ativos.metaParceiros - r.ativos.parceiros))} empresas` : `${fmt.dec1(Math.max(0, r.ativos.meta - r.ativos.kits))} kits`}
             </p>
           </div>
           <div>

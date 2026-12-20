@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { Check, Copy, Landmark, MessageCircle, ArrowUpRight, Zap } from 'lucide-react'
 import { doacao, site } from '../data/content'
 import Reveal from './Reveal'
+import { useStore } from '../store/StoreContext'
+import { formatBRL } from '../store/format'
+import { valorPadrinho } from '../lib/doacao'
 
 // Dados da conta para doações (página Apoie), com botão de copiar cada dado.
 function useCopiar(texto) {
@@ -78,6 +81,7 @@ function Dado({ rotulo, valor, copiar }) {
 }
 
 export default function Doacao() {
+  const { settings } = useStore()
   return (
     <section id="doacao" className="section-pad scroll-mt-24 pb-24 lg:pb-28">
       <div className="container-x max-w-4xl">
@@ -121,7 +125,7 @@ export default function Doacao() {
             <span className="text-4xl">💛</span>
             <span className="flex-1">
               <span className="block font-display text-lg font-extrabold text-navy-900">Apadrinhe o Kit do Aluno Atleta!</span>
-              <span className="block text-sm text-ink/70">Com R$ 30,00 por mês você garante o Kit do Aluno Atleta: tênis, meias, mochila e cadernos.</span>
+              <span className="block text-sm text-ink/70">Com {formatBRL(valorPadrinho(settings))} por mês você garante o Kit do Aluno Atleta: tênis, meias, mochila e cadernos.</span>
             </span>
             <span className="inline-flex items-center gap-1 text-sm font-bold text-cyan-700">
               Conhecer a campanha

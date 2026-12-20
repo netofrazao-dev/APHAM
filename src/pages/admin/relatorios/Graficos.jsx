@@ -32,6 +32,7 @@ const nf1 = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 export const fmt = {
   brl: (v) => formatBRL(Number(v) || 0),
   int: (v) => nf0.format(Number(v) || 0),
+  dec1: (v) => nf1.format(Number(v) || 0),
   pct: (v) => `${nf1.format((Number(v) || 0) * 100)}%`,
 }
 // Eixo: por extenso abaixo de 10 mil (R$ 2.000), compacto acima (R$ 10 mil).
@@ -674,14 +675,14 @@ export function EntradasSaidas({ rotulos, titulos = rotulos, entradas, saidas, d
 // ============================================================================
 //  Medidor (valor contra uma meta) — trilho no tom claro da mesma cor
 // ============================================================================
-export function Medidor({ rotulo, valor, meta, unidade }) {
+export function Medidor({ rotulo, valor, meta, unidade, formato = fmt.int }) {
   const pct = meta > 0 ? Math.min(1, valor / meta) : 0
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
         <span className="text-navy-800">{rotulo}</span>
         <span className="tabular-nums text-navy-900">
-          <strong>{fmt.int(valor)}</strong>
+          <strong>{formato(valor)}</strong>
           <span style={{ color: COR.texto2 }}>
             {' '}
             de {fmt.int(meta)} {unidade} · {fmt.pct(meta > 0 ? valor / meta : 0)}
