@@ -1,5 +1,6 @@
 import crypto from 'node:crypto'
 import { sb } from './supabase.js'
+import { lerOrder, normalizarOrder } from './mercadopago.js'
 import { reciboDoPagamento } from './recibo.js'
 
 // ============================================================================
@@ -313,16 +314,20 @@ async function aplicarOrderParcela(row, mp) {
   const item = { id: mp.id, status: 'aprovado', valor: valorPago, data: new Date().toISOString(), parcela: parcial ? pagas : `1 a ${total}`, metodo: mp.metodo }
   const pagamentos = juntarPagamento(d.pagamentos, item)
   const concluida = pagas >= total
+  // Cancelada pela rotina diária (a 1ª parcela não apareceu a tempo) e o pagamento
+  // chegou depois (boleto que demorou a compensar): a adesão volta a valer.
+  const reativar = d.status === 'cancelada' && d.canceladoPor === 'sistema'
   const { row: atual, antes } = await atualizar(row, {
     pagamentos,
     totalPago: totalAprovado(pagamentos),
     parcelasPagas: pagas,
-    status: d.status === 'cancelada' ? 'cancelada' : concluida ? 'concluida' : 'ativa',
+    status: d.status === 'cancelada' && !reativar ? 'cancelada' : concluida ? 'concluida' : 'ativa',
     proximaCobranca: concluida ? null : proxima,
     cobrancaAberta: null,
     ultimoPagamento: item,
     lembretes: { ...(d.lembretes || {}), atraso: [] },
     ...(concluida ? { concluidaEm: new Date().toISOString() } : {}),
+    ...(reativar ? { canceladoEm: null, canceladoPor: null, motivoCancelamento: null, reativadaEm: new Date().toISOString() } : {}),
   })
   const jaTinha = (antes?.pagamentos || []).some((p) => p.id === mp.id && p.status === 'aprovado')
   if (!jaTinha) {
@@ -333,6 +338,44 @@ async function aplicarOrderParcela(row, mp) {
     if (primeiro) await avisarApham(ehParceiro(dd) ? `Novo parceiro: ${dd.empresa} — ${brl(dd.valor)}/mês` : `Novo padrinho: ${dd.nome}`, resumoPadrinho(dd))
   }
   return atual
+}
+
+// ----- conferência direta no Mercado Pago (quando o aviso automático não chega) -----
+// Por quantos dias, depois de gerada, uma cobrança ainda pode virar pagamento:
+// boleto vence em 3 dias e compensa em até 3 dias úteis depois de pago; Pix vence
+// em 30 minutos; cartão em análise pode levar alguns dias; doação única (Pix ou
+// cartão em análise). Depois disso ela não muda mais e não precisa ser conferida.
+const DIAS_PARA_COMPENSAR = { boleto: 10, pix: 1, cartao_parcelado: 10, avulsa: 3 }
+const diasDesde = (iso, hoje) => diasEntre(String(iso || '').slice(0, 10), hoje)
+
+// A cobrança em aberto da doação mensal ainda pode ser paga ou estar compensando?
+export function cobrancaPodeCompensar(d, hoje = hojeBelem()) {
+  const c = d.cobrancaAberta
+  return Boolean(c?.orderId && c.criadoEm && diasDesde(c.criadoEm, hoje) <= (DIAS_PARA_COMPENSAR[c.metodo] ?? 1))
+}
+
+// Id da order que vale conferir no Mercado Pago, ou null.
+export function orderEmAberto(d, hoje = hojeBelem()) {
+  if (d?.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(d.status) && cobrancaPodeCompensar(d, hoje)) return d.cobrancaAberta.orderId
+  if (d?.tipo === 'avulsa' && ['aguardando', 'em_analise'].includes(d.status) && d.pagamento?.id && diasDesde(d.criadoEm, hoje) <= DIAS_PARA_COMPENSAR.avulsa) return d.pagamento.id
+  return null
+}
+
+const jaRegistrado = (d, id) => (d.tipo === 'avulsa' ? d.status === 'aprovada' : (d.pagamentos || []).some((p) => p.id === id && p.status === 'aprovado'))
+
+// Consulta a order em aberto e aplica o resultado (pago, recusado, expirado), igual
+// ao aviso automático faria: registra a parcela, manda o e-mail com o recibo etc.
+// recuperado = pagamento que só foi registrado por esta conferência.
+export async function conferirOrder(row, hoje = hojeBelem()) {
+  const orderId = orderEmAberto(row.data, hoje)
+  if (!orderId) return { row, conferida: false, recuperado: false }
+  const mp = normalizarOrder(await lerOrder(orderId))
+  if (['aguardando', 'em_analise'].includes(mp.status)) return { row, conferida: true, recuperado: false }
+  const recuperado = mp.status === 'aprovado' && !jaRegistrado(row.data, mp.id)
+  let atual = await aplicarOrder(row, mp)
+  // Já tinha sido aplicada (o aviso chegou), mas a cobrança ficou marcada como aberta.
+  if (atual.data.cobrancaAberta?.orderId === mp.id) atual = (await atualizar(atual, { cobrancaAberta: null })).row
+  return { row: atual, conferida: true, recuperado }
 }
 
 export const NOME_METODO = { pix: 'Pix mensal', boleto: 'boleto mensal', cartao_parcelado: 'cartão de crédito parcelado', cartao: 'cartão de crédito (mensal)' }
@@ -366,6 +409,7 @@ const TENTATIVAS_EMAIL = 3
 let proximaVaga = 0
 async function aguardarVaga() {
   const agora = Date.now()
+  if (proximaVaga - agora > 60e3) proximaVaga = agora // relógio do servidor acertado para trás
   const vaga = Math.max(agora, proximaVaga)
   proximaVaga = vaga + INTERVALO_EMAIL
   if (vaga > agora) await new Promise((res) => setTimeout(res, vaga - agora))

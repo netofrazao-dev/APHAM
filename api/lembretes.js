@@ -1,9 +1,15 @@
 import { supabaseOk, sb } from './_lib/supabase.js'
 import { mpOk, lerAssinatura, normalizarAssinatura } from './_lib/mercadopago.js'
-import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, cotaEmailEsgotada, emails, hojeBelem, diasEntre } from './_lib/doacao.js'
+import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, cotaEmailEsgotada, avisarApham, orderEmAberto, conferirOrder, cobrancaPodeCompensar, ehParceiro, brl, emails, hojeBelem, diasEntre } from './_lib/doacao.js'
 
 // ============================================================================
 //  Rotina diária da doação mensal (vercel.json → crons, 9h de Belém).
+//
+//  Antes de tudo, confere direto no Mercado Pago as cobranças em aberto (boleto,
+//  Pix, cartão em análise e doação única esperando o pagamento). Se alguma foi
+//  paga e o aviso automático (webhook) não chegou, registra agora, manda o e-mail
+//  com o recibo e avisa a APHAM (sinal de que o webhook precisa ser conferido).
+//  Assim ninguém que pagou recebe aviso de atraso nem tem a adesão cancelada.
 //
 //  Cartão (assinatura do Mercado Pago, que cobra sozinho):
 //   - confere a assinatura quando está perto da cobrança, em atraso ou há mais
@@ -14,8 +20,9 @@ import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, cotaEmailEsgota
 //  Pix ou boleto mensal (campanha; o site controla os vencimentos de jan a nov):
 //   - lembrete entre 3 dias e 1 dia antes e no dia do vencimento, com o link do Pix/boleto;
 //   - vencido: marca "em atraso" e manda até 3 avisos, a cada 3 dias;
-//   - adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias.
-//     Vale também para cartão parcelado nunca aprovado.
+//   - adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias (se o
+//     boleto ainda pode compensar, espera). Se o pagamento chegar depois, a
+//     adesão volta a valer sozinha. Vale também para cartão parcelado.
 //
 //  E-mails: todo padrinho vence no mesmo dia, então muitos lembretes saem juntos.
 //  O envio é espaçado (o Resend aceita ~2 por segundo) e um lembrete só conta
@@ -101,12 +108,13 @@ async function rotinaCartao(row, ctx) {
   if (mudou) await atualizar(row, { lembretes })
 }
 
-// Adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias.
+// Adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias, mas não
+// enquanto o boleto (ou o cartão em análise) ainda pode compensar.
 async function abandonada(row, ctx) {
   const d = row.data
   const pagou = (d.pagamentos || []).some((p) => p.status === 'aprovado')
   if (d.status !== 'pendente' || pagou) return false
-  if (diasEntre(String(d.criadoEm).slice(0, 10), ctx.hoje) >= 7) {
+  if (diasEntre(String(d.criadoEm).slice(0, 10), ctx.hoje) >= 7 && !cobrancaPodeCompensar(d, ctx.hoje)) {
     await atualizar(row, { status: 'cancelada', canceladoEm: new Date().toISOString(), canceladoPor: 'sistema', motivoCancelamento: 'A primeira parcela não foi paga.', cobrancaAberta: null })
     ctx.resumo.abandonados++
   }
@@ -142,6 +150,39 @@ async function rotinaManual(row, ctx) {
   if (Object.keys(patch).length) await atualizar(row, patch)
 }
 
+// Confere no Mercado Pago as cobranças em aberto e devolve a lista atualizada.
+async function conferirPagamentos(rows, ctx) {
+  if (!mpOk()) return rows
+  const atualizadas = new Map()
+  const recuperados = []
+  await emLotes(
+    rows.filter((r) => orderEmAberto(r.data, ctx.hoje)),
+    async (row) => {
+      try {
+        const r = await conferirOrder(row, ctx.hoje)
+        ctx.resumo.cobrancasConferidas++
+        if (r.row !== row) atualizadas.set(row.id, r.row)
+        if (r.recuperado) recuperados.push(r.row.data)
+      } catch (e) {
+        ctx.resumo.erros++
+        console.error('lembretes conferir', row.id, e.status || String(e))
+      }
+    }
+  )
+  ctx.resumo.pagamentosRecuperados = recuperados.length
+  if (recuperados.length) {
+    const lista = recuperados
+      .map((d) => `- ${ehParceiro(d) ? d.empresa : d.nome}: ${brl(d.tipo === 'avulsa' ? d.pagamento?.valor || d.valor : d.ultimoPagamento?.valor || d.valor)} (${d.tipo === 'avulsa' ? 'doação única' : `${ehParceiro(d) ? 'parceiro' : 'padrinho'}, parcela ${d.ultimoPagamento?.parcela ?? ''}`})`)
+      .join('\n')
+    await avisarApham(
+      `${recuperados.length} pagamento(s) registrado(s) pela conferência diária`,
+      `O aviso automático do Mercado Pago (webhook) não chegou para estes pagamentos. A rotina diária conferiu direto no Mercado Pago, registrou no painel e mandou a confirmação ao doador:\n\n${lista}\n\n` +
+        'Se isso se repetir, confira no Mercado Pago (Suas integrações → a aplicação → Webhooks) se a URL https://www.handebolmarajo.org/api/mp-webhook está com o evento "Order" ligado.'
+    )
+  }
+  return rows.map((r) => atualizadas.get(r.id) || r)
+}
+
 // Vencimento mais perto (ou já vencido) primeiro; sem vencimento, por último.
 const ordemVencimento = (a, b) => String(a.data.proximaCobranca || '9999').localeCompare(String(b.data.proximaCobranca || '9999'))
 
@@ -158,11 +199,11 @@ export default async function handler(req, res) {
     semEmailHoje: false,
     falhasSeguidas: 0,
     // lembretes e avisosAtraso: só os e-mails que o Resend aceitou. adiados: ficaram para amanhã.
-    resumo: { conferidos: 0, lembretes: 0, avisosAtraso: 0, falhasEmail: 0, adiados: 0, abandonados: 0, erros: 0 },
+    // cobrancasConferidas / pagamentosRecuperados: conferência no Mercado Pago.
+    resumo: { cobrancasConferidas: 0, pagamentosRecuperados: 0, conferidos: 0, lembretes: 0, avisosAtraso: 0, falhasEmail: 0, adiados: 0, abandonados: 0, erros: 0 },
   }
-  const rows = (await listarDoacoes())
-    .filter((r) => r.data.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(r.data.status))
-    .sort(ordemVencimento)
+  const todas = await conferirPagamentos(await listarDoacoes(), ctx)
+  const rows = todas.filter((r) => r.data.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(r.data.status)).sort(ordemVencimento)
   await emLotes(rows, async (row) => {
     try {
       const m = row.data.metodo

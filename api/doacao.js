@@ -37,6 +37,8 @@ import {
   podePagarParcela,
   patchAssinatura,
   aplicarOrder,
+  orderEmAberto,
+  conferirOrder,
   resumoPadrinho,
   enviarEmail,
   enviarComRecibo,
@@ -353,6 +355,11 @@ async function adesao(req, b) {
       throw erroMp(e, 'O cartão não foi aceito. Confira os dados ou use outro cartão de crédito.')
     }
     ;({ row } = { row: await aplicarOrder(row, mp) })
+    // Cartão em análise: guarda a order para a tela de pagamento e a rotina diária
+    // confirmarem depois (e a adesão não ser cancelada enquanto isso).
+    if (row.data.status === 'pendente' && ['em_analise', 'aguardando'].includes(mp.status)) {
+      ;({ row } = await atualizar(row, { cobrancaAberta: { orderId: mp.id, metodo: 'cartao_parcelado', parcela: 1, valor: total, criadoEm: new Date().toISOString() } }))
+    }
     return { ...base, status: row.data.status, pagamento: mp.status, statusDetalhe: mp.detalhe }
   }
 
@@ -440,6 +447,15 @@ async function gestao(acao, b) {
   if (acao === 'recibo') return await recibo(row, b.pagamentoId)
 
   if (acao === 'minha') {
+    // Pagou e o aviso do Mercado Pago ainda não chegou (boleto compensado, Pix pago
+    // com a página fechada): confere agora, para a página já mostrar a parcela paga.
+    if (mpOk() && orderEmAberto(d)) {
+      try {
+        ;({ row } = await conferirOrder(row))
+      } catch (e) {
+        console.error('doacao minha conferir', e.status || String(e))
+      }
+    }
     if (d.tipo === 'mensal' && d.metodo === 'cartao' && d.mpId && mpOk()) {
       try {
         ;({ row } = await atualizar(row, patchAssinatura(row, normalizarAssinatura(await lerAssinatura(d.mpId)))))
