@@ -5,7 +5,7 @@ import { useStore } from '../../store/StoreContext'
 import { inputCls, btnPrimary } from './ui'
 
 export default function AdminLogin() {
-  const { login, supabaseAtivo } = useStore()
+  const { login, logout, supabaseAtivo, usuario, checagemAdmin, conferirAdminDeNovo } = useStore()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState(false)
@@ -35,6 +35,39 @@ export default function AdminLogin() {
           <h1 className="mt-4 font-display text-xl font-extrabold text-navy-900">Painel da APHAM</h1>
           <p className="mt-1 text-sm text-navy-500">Entre para gerenciar o site e a loja.</p>
         </div>
+
+        {usuario && checagemAdmin && (
+          <div
+            className={`mt-6 rounded-xl p-4 text-sm ${
+              checagemAdmin === 'verificando' ? 'bg-navy-50 text-navy-700' : 'bg-amber-50 text-amber-900'
+            }`}
+          >
+            {checagemAdmin === 'verificando' && <p>Conferindo o acesso de {usuario.email}…</p>}
+            {checagemAdmin === 'erro' && (
+              <>
+                <p>
+                  Não consegui confirmar se {usuario.email} tem acesso ao painel. Confira a internet e tente de novo.
+                </p>
+                <button type="button" onClick={conferirAdminDeNovo} className="mt-2 font-semibold text-cyan-700 hover:underline">
+                  Tentar de novo
+                </button>
+              </>
+            )}
+            {checagemAdmin === 'nao' && (
+              <>
+                <p>A conta {usuario.email} não tem acesso ao painel da APHAM.</p>
+                <p className="mt-1">
+                  Lojista parceiro? Use a <Link to="/lojista" className="font-semibold text-cyan-700 hover:underline">área do lojista</Link>.
+                </p>
+              </>
+            )}
+            {checagemAdmin !== 'verificando' && (
+              <button type="button" onClick={logout} className="mt-2 block font-semibold text-navy-600 hover:underline">
+                Entrar com outra conta
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="mt-6 space-y-4">
           {supabaseAtivo && (

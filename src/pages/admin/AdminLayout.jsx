@@ -22,6 +22,8 @@ import {
   HeartHandshake,
 } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
+import AvisoFalhaGravacao from './AvisoFalhaGravacao'
+import { pagamentoNaoConcluido } from '../../store/constants'
 
 // Menu em grupos: primeiro as informações da APHAM (o que mais se edita),
 // depois a loja. `grupo` abre um título no menu do computador.
@@ -48,7 +50,7 @@ const links = [
 
 export default function AdminLayout() {
   const { logout, orders, mensagens } = useStore()
-  const pendentes = orders.filter((o) => o.status === 'recebido').length
+  const pendentes = orders.filter((o) => o.status === 'recebido' && !pagamentoNaoConcluido(o)).length
   const naoLidas = mensagens.filter((m) => !m.lida).length
   const badge = (to) => (to === '/admin/pedidos' ? pendentes : to === '/admin/mensagens' ? naoLidas : 0)
 
@@ -101,6 +103,7 @@ export default function AdminLayout() {
       {/* Conteúdo */}
       <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10 print:p-0">
         <div className="mx-auto max-w-5xl">
+          <AvisoFalhaGravacao />
           <Outlet />
         </div>
       </main>

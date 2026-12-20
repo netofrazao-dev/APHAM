@@ -72,7 +72,7 @@ export default function CouponsAdmin() {
               <button type="button" onClick={() => setForm(null)} className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-navy-500 hover:bg-navy-100"><X className="h-5 w-5" /></button>
             </div>
             <div className="space-y-4">
-              <Field label="Código *"><input required value={form.codigo} onChange={(e) => set('codigo', e.target.value.toUpperCase())} className={inputCls} placeholder="APHAM10" /></Field>
+              <Field label="Código *"><input required value={form.codigo} onChange={(e) => set('codigo', e.target.value.toUpperCase())} className={inputCls} placeholder="PARCEIRO10" /></Field>
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Tipo">
                   <select value={form.tipo} onChange={(e) => set('tipo', e.target.value)} className={inputCls}>

@@ -72,7 +72,8 @@ create table if not exists settings (
 -- ============================================================================
 --  SEGURANÇA (Row Level Security)
 --  - Qualquer visitante pode LER produtos, categorias, novidades, stories,
---    lives, cupons e configurações (vitrine pública).
+--    lives e configurações (vitrine pública). Os cupons não: o site confere o
+--    código no servidor (/api/pedido), para os códigos dos parceiros não vazarem.
 --  - Pedidos e mensagens dos visitantes são gravados pelo servidor do site
 --    (/api/pedido e /api/mensagem, com a chave service_role), nunca direto.
 --  - Só quem está na lista de ADMINS mexe no resto. Atenção: "estar logado"
@@ -110,7 +111,7 @@ drop policy if exists "ler categorias" on categorias; create policy "ler categor
 drop policy if exists "ler novidades"  on novidades;  create policy "ler novidades"  on novidades  for select using (true);
 drop policy if exists "ler stories"    on stories;    create policy "ler stories"    on stories    for select using (true);
 drop policy if exists "ler settings"   on settings;   create policy "ler settings"   on settings   for select using (true);
-drop policy if exists "ler cupons"     on cupons;     create policy "ler cupons"     on cupons     for select using (true);
+drop policy if exists "ler cupons"     on cupons;     -- cupons: só o admin lê
 drop policy if exists "ler lives"      on lives;      create policy "ler lives"      on lives      for select using (true);
 
 -- Visitante NÃO grava direto (o servidor grava pedidos e mensagens).

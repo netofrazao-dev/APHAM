@@ -5,12 +5,14 @@ import { listarClubes } from '../../lib/clubes'
 import { calendario } from '../../data/content'
 import { useStore } from '../../store/StoreContext'
 import { formatBRL } from '../../store/format'
-import { statusInfo } from '../../store/constants'
+import { statusInfo, pagamentoNaoConcluido } from '../../store/constants'
 import { saldoDaLoja } from '../../store/lojas'
 import { PageTitle, Card, btnAccent, btnGhost } from './ui'
 
 export default function Dashboard() {
-  const { produtos, orders, novidades, lojas, repasses, settings } = useStore()
+  const { produtos, orders: todosPedidos, novidades, lojas, repasses, settings } = useStore()
+  // Pedidos online abandonados (sem pagamento há horas) não contam aqui.
+  const orders = todosPedidos.filter((o) => !pagamentoNaoConcluido(o))
   const ativos = produtos.filter((p) => p.ativo !== false).length
   const novos = orders.filter((o) => o.status === 'recebido').length
   const faturamento = orders
@@ -21,7 +23,7 @@ export default function Dashboard() {
     { label: 'Produtos', valor: produtos.length, sub: `${ativos} ativos`, icon: Package, to: '/admin/produtos' },
     { label: 'Pedidos', valor: orders.length, sub: `${novos} novos`, icon: ClipboardList, to: '/admin/pedidos' },
     { label: 'Novidades', valor: novidades.length, sub: 'publicadas', icon: Newspaper, to: '/admin/novidades' },
-    { label: 'Pedidos (R$)', valor: formatBRL(faturamento), sub: 'exceto cancelados', icon: Store, to: '/admin/pedidos' },
+    { label: 'Pedidos (R$)', valor: formatBRL(faturamento), sub: 'exceto cancelados e não pagos', icon: Store, to: '/admin/pedidos' },
   ]
 
   // O que pede ação da APHAM. Com a loja só de pronta entrega, basta olhar isto

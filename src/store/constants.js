@@ -32,3 +32,14 @@ export const PAGAMENTO_ONLINE = {
   cancelado: 'cancelado/expirado',
   estornado: 'estornado',
 }
+
+// Pedido online que o cliente abriu e não pagou (desistiu, Pix expirou, cartão
+// recusado). Depois de algumas horas sai da lista principal e das contas do
+// painel; fica num grupo à parte em Pedidos.
+export const HORAS_SEM_PAGAMENTO = 2
+export function pagamentoNaoConcluido(o, agora = Date.now()) {
+  if (o?.pagamento !== 'online' || o.status !== 'recebido') return false
+  const st = o.pagamentoOnline?.status
+  if (st === 'aprovado' || st === 'em_analise') return false
+  return agora - (Date.parse(o.data) || 0) > HORAS_SEM_PAGAMENTO * 3600e3
+}

@@ -13,6 +13,10 @@
 --     regra antiga "logado = admin" que tenha voltado, por exemplo por rodar o
 --     schema.sql antigo de novo).
 --  3. Cria índices para as consultas novas (pedidos e mensagens recentes).
+--  4. (dez/2026, 2ª parte) Os cupons deixam de ser públicos: o site confere o código no
+--     servidor (/api/pedido). Antes, qualquer visitante baixava a lista inteira,
+--     inclusive os códigos feitos só para parceiros. Rode DEPOIS de publicar a
+--     versão do site que confere o cupom no servidor.
 --  No fim, mostra as regras que ainda dão poder a qualquer login: o resultado
 --  tem que vir VAZIO ("No rows returned").
 -- ============================================================================
@@ -44,6 +48,9 @@ create policy "admin settings"   on settings   for all using (is_admin()) with c
 -- 3) Índices -----------------------------------------------------------------
 create index if not exists pedidos_criado   on pedidos   (created_at);
 create index if not exists mensagens_criado on mensagens (created_at);
+
+-- 4) Cupons sem leitura pública ---------------------------------------------
+drop policy if exists "ler cupons" on cupons;
 
 -- Conferência: tem que voltar VAZIO.
 select tablename, policyname, cmd, qual, with_check

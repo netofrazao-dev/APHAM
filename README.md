@@ -51,8 +51,9 @@ O painel permite, **sem mexer em código**:
   preparo → em rota → entregue), falar com o cliente no WhatsApp e excluir.
 - **Mensagens**: caixa de entrada dos contatos recebidos pelo site (ler/responder/excluir).
 - **Novidades**: publicar **posts** e **stories** (com imagem) que aparecem na home.
-- **Configurações**: dados da loja, WhatsApp, **PIX** (chave/nome/cidade), **frete**, senha, e
-  **backup** (exportar/importar/restaurar).
+- **Configurações**: dados da loja, WhatsApp, **PIX** (chave/nome/cidade), **frete** e
+  **backup completo** (com o banco ligado: baixa todas as tabelas, inclusive doações e
+  padrinhos; sem o banco: exportar/importar/restaurar o que está no navegador).
 
 ### Importante sobre os dados (fase atual)
 Hoje os dados (produtos, pedidos, novidades) ficam salvos **no navegador** (localStorage) de quem
@@ -61,8 +62,8 @@ Limitações que serão resolvidas na fase com **banco de dados (Supabase)**:
 - Os dados não são compartilhados entre computadores/navegadores diferentes.
 - A senha do painel é uma proteção simples (não é login seguro de verdade).
 
-➡️ **Faça backup** de vez em quando em **Configurações → Exportar backup**. Quando ligarmos o
-banco de dados, importamos esse arquivo e tudo migra.
+➡️ **Faça backup** de vez em quando em **Configurações → Baixar backup completo** (com o banco
+ligado; o plano grátis do Supabase não guarda cópias para baixar).
 
 ---
 
