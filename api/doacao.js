@@ -130,11 +130,14 @@ function validarPagador(b, cnpj) {
 }
 
 // Robôs (campo escondido preenchido) e excesso de tentativas pelo mesmo IP.
-async function protegerEnvio(req, b) {
+// Doações pagas não contam no limite. Cartões recusados só travam novas tentativas
+// com cartão: o Pix não serve para testar cartão roubado.
+async function protegerEnvio(req, b, { cartao = false } = {}) {
   if (b.site) falha(400, 'Envio inválido.')
   const ipHash = hashIp(req)
   const t = await tentativasRecentes(ipHash)
-  if (t.recusas >= LIMITE_RECUSAS_HORA || t.total >= LIMITE_TENTATIVAS_HORA) falha(429, 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.')
+  if (t.semPagamento >= LIMITE_TENTATIVAS_HORA) falha(429, 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.')
+  if (cartao && t.recusas >= LIMITE_RECUSAS_HORA) falha(429, 'Muitos cartões recusados por esta internet na última hora. Espere alguns minutos ou doe com Pix.')
   return ipHash
 }
 
@@ -239,12 +242,12 @@ async function criarOrderDoacao(d, { metodo, valor, formData = {}, tipoCartao, m
 async function doacaoAvulsa(req, b) {
   if (!mpOk()) falha(503, 'Pagamento online ainda não configurado.')
   await exigirLiberado()
-  const ipHash = await protegerEnvio(req, b)
+  const formData = b.formData || {}
+  const pix = formData.payment_method_id === 'pix'
+  const ipHash = await protegerEnvio(req, b, { cartao: !pix })
   const v = validarDoador(b)
   const valor = arred(b.valor)
   if (!(valor >= LIMITES.avulsa.min && valor <= LIMITES.avulsa.max)) falha(400, `O valor deve ser entre ${brl(LIMITES.avulsa.min)} e ${brl(LIMITES.avulsa.max)}.`)
-  const formData = b.formData || {}
-  const pix = formData.payment_method_id === 'pix'
   if (!pix && !formData.token) falha(400, 'Preencha os dados do cartão.')
   const nova = { id: novoId('avulsa', b.chave), tipo: 'avulsa', ...v, valor, token: novoToken(), status: 'criando', ipHash, criadoEm: new Date().toISOString() }
   let row = await criarDoacao(nova)
@@ -273,7 +276,7 @@ async function adesao(req, b) {
   const parceiro = b.perfil === 'parceiro'
   const metodos = parceiro ? METODOS_MENSAL.filter((m) => m !== 'cartao') : METODOS_MENSAL
   const metodo = metodos.includes(b.metodo) ? b.metodo : 'pix'
-  const ipHash = await protegerEnvio(req, b)
+  const ipHash = await protegerEnvio(req, b, { cartao: metodo === 'cartao_parcelado' || metodo === 'cartao' })
   const v = validarDoador(b, true)
   if (dig(v.telefone).length < 10) falha(400, 'Informe o WhatsApp com DDD.')
   const c = campanha(s)
@@ -528,8 +531,7 @@ async function emailsTeste(req, b) {
     const m = modelo(d)
     const email = { assunto: `[EXEMPLO] ${m.assunto}`, texto: aviso + m.texto }
     const ok = comRecibo ? await enviarComRecibo({ id: d.id, data: d }, null, email) : await enviarEmail({ para, assunto: email.assunto, texto: email.texto })
-    if (!ok) falhas.push(titulo)
-    await new Promise((res) => setTimeout(res, 650)) // o Resend aceita ~2 envios por segundo
+    if (!ok) falhas.push(titulo) // enviarEmail já espaça os envios (o Resend aceita ~2 por segundo)
   }
   if (falhas.length === lista.length) falha(502, `Nenhum e-mail saiu. ${motivoEmail()}`)
   return { enviados: lista.length - falhas.length, total: lista.length, falhas }

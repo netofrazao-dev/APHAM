@@ -1,6 +1,6 @@
 import { supabaseOk, sb } from './_lib/supabase.js'
 import { mpOk, lerAssinatura, normalizarAssinatura } from './_lib/mercadopago.js'
-import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, emails, hojeBelem, diasEntre } from './_lib/doacao.js'
+import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, cotaEmailEsgotada, emails, hojeBelem, diasEntre } from './_lib/doacao.js'
 
 // ============================================================================
 //  Rotina diária da doação mensal (vercel.json → crons, 9h de Belém).
@@ -12,10 +12,16 @@ import { listarDoacoes, atualizar, patchAssinatura, enviarEmail, emails, hojeBel
 //   - cartão recusado: até 3 avisos para trocar o cartão, a cada 3 dias
 //     (o primeiro sai na hora, pelo webhook).
 //  Pix ou boleto mensal (campanha; o site controla os vencimentos de jan a nov):
-//   - lembrete 3 dias antes e no dia do vencimento, com o link do Pix/boleto;
+//   - lembrete entre 3 dias e 1 dia antes e no dia do vencimento, com o link do Pix/boleto;
 //   - vencido: marca "em atraso" e manda até 3 avisos, a cada 3 dias;
 //   - adesão que nunca pagou a 1ª parcela: cancelada depois de 7 dias.
 //     Vale também para cartão parcelado nunca aprovado.
+//
+//  E-mails: todo padrinho vence no mesmo dia, então muitos lembretes saem juntos.
+//  O envio é espaçado (o Resend aceita ~2 por segundo) e um lembrete só conta
+//  como enviado quando o Resend aceita. O que não sair hoje (tempo da execução
+//  acabando, cota do Resend esgotada, Resend recusando) sai na rotina de amanhã.
+//  Quem está com o vencimento mais perto (ou atrasado) é atendido primeiro.
 //
 //  Desliga os e-mails em Admin → Apadrinhamento. Com a variável CRON_SECRET na
 //  Vercel, só a própria Vercel consegue chamar.
@@ -26,6 +32,11 @@ const MAX_AVISOS = 3
 const INTERVALO_AVISOS = 3
 const DIAS_CONFERIR = 7
 const CONCORRENCIA = 6
+// A função tem até 60 s (vercel.json). Depois de 45 s não começa mais e-mail
+// novo, para dar tempo de gravar o resto.
+const TEMPO_PARA_EMAILS = 45e3
+// Falhas seguidas no envio (ex.: remetente não verificado no Resend): para de tentar hoje.
+const MAX_FALHAS_SEGUIDAS = 5
 
 async function emLotes(itens, fn) {
   const fila = [...itens]
@@ -33,6 +44,24 @@ async function emLotes(itens, fn) {
     while (fila.length) await fn(fila.shift())
   })
   await Promise.all(trabalhadores)
+}
+
+// Envia um e-mail da rotina. Devolve true só se o Resend aceitou; senão o
+// lembrete fica sem marcar e é tentado de novo amanhã.
+async function enviar(ctx, para, email) {
+  if (ctx.semEmailHoje || Date.now() - ctx.inicio > TEMPO_PARA_EMAILS) {
+    ctx.resumo.adiados++
+    return false
+  }
+  const ok = await enviarEmail({ para, ...email })
+  if (ok) {
+    ctx.falhasSeguidas = 0
+    return true
+  }
+  ctx.resumo.falhasEmail++
+  ctx.falhasSeguidas++
+  if (cotaEmailEsgotada() || ctx.falhasSeguidas >= MAX_FALHAS_SEGUIDAS) ctx.semEmailHoje = true
+  return false
 }
 
 // Precisa mandar mais um aviso de atraso hoje?
@@ -58,15 +87,13 @@ async function rotinaCartao(row, ctx) {
   const prox = String(d.proximaCobranca || '').slice(0, 10)
   if (d.status === 'ativa' && prox) {
     const faltam = diasEntre(ctx.hoje, prox)
-    if (faltam >= 0 && faltam <= DIAS_ANTES && lembretes.proxima !== prox) {
-      await enviarEmail({ para: d.email, ...emails.lembrete(d) })
+    if (faltam >= 0 && faltam <= DIAS_ANTES && lembretes.proxima !== prox && (await enviar(ctx, d.email, emails.lembrete(d)))) {
       lembretes.proxima = prox
       mudou = true
       ctx.resumo.lembretes++
     }
   }
-  if (d.status === 'atrasada' && avisoDeAtrasoHoje(lembretes, ctx.hoje)) {
-    await enviarEmail({ para: d.email, ...emails.recusado(d) })
+  if (d.status === 'atrasada' && avisoDeAtrasoHoje(lembretes, ctx.hoje) && (await enviar(ctx, d.email, emails.recusado(d)))) {
     lembretes.atraso = [...(lembretes.atraso || []), ctx.hoje]
     mudou = true
     ctx.resumo.avisosAtraso++
@@ -96,16 +123,17 @@ async function rotinaManual(row, ctx) {
   const lembretes = { ...(d.lembretes || {}) }
   if (faltam < 0 && d.status === 'ativa') patch.status = 'atrasada'
   if (ctx.emailsLigados) {
-    if (faltam > 0 && faltam <= DIAS_ANTES && lembretes.proxima !== venc) {
-      await enviarEmail({ para: d.email, ...emails.lembrete(d) })
-      lembretes.proxima = venc
-      ctx.resumo.lembretes++
-    } else if (faltam === 0 && lembretes.hoje !== venc) {
-      await enviarEmail({ para: d.email, ...emails.venceHoje(d) })
-      lembretes.hoje = venc
-      ctx.resumo.lembretes++
-    } else if (faltam < 0 && avisoDeAtrasoHoje(lembretes, ctx.hoje)) {
-      await enviarEmail({ para: d.email, ...emails.recusado({ ...d, ...patch }) })
+    if (faltam > 0 && faltam <= DIAS_ANTES) {
+      if (lembretes.proxima !== venc && (await enviar(ctx, d.email, emails.lembrete(d)))) {
+        lembretes.proxima = venc
+        ctx.resumo.lembretes++
+      }
+    } else if (faltam === 0) {
+      if (lembretes.hoje !== venc && (await enviar(ctx, d.email, emails.venceHoje(d)))) {
+        lembretes.hoje = venc
+        ctx.resumo.lembretes++
+      }
+    } else if (faltam < 0 && avisoDeAtrasoHoje(lembretes, ctx.hoje) && (await enviar(ctx, d.email, emails.recusado({ ...d, ...patch })))) {
       lembretes.atraso = [...(lembretes.atraso || []), ctx.hoje]
       ctx.resumo.avisosAtraso++
     }
@@ -114,6 +142,9 @@ async function rotinaManual(row, ctx) {
   if (Object.keys(patch).length) await atualizar(row, patch)
 }
 
+// Vencimento mais perto (ou já vencido) primeiro; sem vencimento, por último.
+const ordemVencimento = (a, b) => String(a.data.proximaCobranca || '9999').localeCompare(String(b.data.proximaCobranca || '9999'))
+
 export default async function handler(req, res) {
   const segredo = process.env.CRON_SECRET
   if (segredo && req.headers?.authorization !== `Bearer ${segredo}`) return res.status(401).json({ ok: false })
@@ -121,11 +152,17 @@ export default async function handler(req, res) {
 
   const [cfg] = (await sb('settings?select=data&id=eq.1')) || []
   const ctx = {
+    inicio: Date.now(),
     hoje: hojeBelem(),
     emailsLigados: cfg?.data?.lembretesDoacao !== false,
-    resumo: { conferidos: 0, lembretes: 0, avisosAtraso: 0, abandonados: 0, erros: 0 },
+    semEmailHoje: false,
+    falhasSeguidas: 0,
+    // lembretes e avisosAtraso: só os e-mails que o Resend aceitou. adiados: ficaram para amanhã.
+    resumo: { conferidos: 0, lembretes: 0, avisosAtraso: 0, falhasEmail: 0, adiados: 0, abandonados: 0, erros: 0 },
   }
-  const rows = (await listarDoacoes()).filter((r) => r.data.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(r.data.status))
+  const rows = (await listarDoacoes())
+    .filter((r) => r.data.tipo === 'mensal' && ['ativa', 'atrasada', 'pendente'].includes(r.data.status))
+    .sort(ordemVencimento)
   await emLotes(rows, async (row) => {
     try {
       const m = row.data.metodo
@@ -137,5 +174,6 @@ export default async function handler(req, res) {
       console.error('lembretes', row.id, e.status || String(e))
     }
   })
-  return res.status(200).json({ ok: true, hoje: ctx.hoje, total: rows.length, ...ctx.resumo })
+  if (ctx.semEmailHoje) console.error('lembretes: envio de e-mails parado hoje', cotaEmailEsgotada() ? '(cota do Resend esgotada)' : '(falhas seguidas no Resend)')
+  return res.status(200).json({ ok: true, hoje: ctx.hoje, total: rows.length, ...ctx.resumo, ...(ctx.semEmailHoje ? { emailsParados: cotaEmailEsgotada() ? 'cota do Resend esgotada' : 'falhas seguidas no Resend' } : {}) })
 }
