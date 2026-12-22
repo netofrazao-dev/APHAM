@@ -13,6 +13,7 @@ import StoreHeader from '../components/store/StoreHeader'
 import StoreFooter from '../components/store/StoreFooter'
 import ProductImage from '../components/store/ProductImage'
 import ProductCard from '../components/store/ProductCard'
+import { foto, CARTAO_2 } from '../lib/foto'
 
 export default function Product() {
   const { id } = useParams()
@@ -121,7 +122,7 @@ export default function Product() {
               {fotos.length ? (
                 // Computador: passar o mouse amplia onde está o cursor. Toque/clique: tela cheia com zoom.
                 <img
-                  src={fotos[imgIdx] || fotos[0]}
+                  {...foto(fotos[imgIdx] || fotos[0], CARTAO_2)}
                   alt={produto.nome}
                   draggable={false}
                   onClick={() => setTelaCheia(true)}
@@ -167,7 +168,7 @@ export default function Product() {
               <div className="mt-3 flex gap-3 overflow-x-auto pb-1">
                 {fotos.map((im, i) => (
                   <button key={i} type="button" onClick={() => setImgIdx(i)} aria-label={`Ver foto ${i + 1}`} className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${i === imgIdx ? 'border-cyan-500' : 'border-navy-100'}`}>
-                    <img src={im} alt="" className="h-full w-full object-cover" />
+                    <img {...foto(im, '96px')} alt="" className="h-full w-full object-cover" />
                   </button>
                 ))}
               </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Plus, Trash2, ChevronUp, ChevronDown, Upload, X, Loader2 } from 'lucide-react'
-import { fileToOptimizedDataURL } from '../../store/images'
+import { prepararFoto } from '../../store/images'
 import { inputCls } from './ui'
 
 // Peças reaproveitadas pelas telas de conteúdo do painel (Participar, Eventos,
@@ -13,7 +13,7 @@ export function EnviarFoto({ value, onChange, rotulo = 'Foto', largura = 1200, c
     if (!file) return
     setCarregando(true)
     try {
-      onChange(await fileToOptimizedDataURL(file, largura, 0.8))
+      onChange(await prepararFoto(file, largura, 0.8))
     } catch {
       window.alert('Não consegui abrir essa imagem. Tente outra (JPG ou PNG).')
     } finally {

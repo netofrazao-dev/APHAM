@@ -18,7 +18,8 @@ async function chamarDoacao(corpo, token) {
 }
 export const acaoDoacao = (acao, dados = {}) => chamarDoacao({ acao, ...dados })
 export async function acaoDoacaoAdmin(acao, dados = {}) {
-  const { supabase } = await import('./supabaseClient')
+  const { carregarLogin } = await import('./supabaseClient')
+  const supabase = await carregarLogin()
   const { data } = (await supabase?.auth.getSession()) || {}
   if (!data?.session?.access_token) throw new Error('Entre no painel de novo (login expirado).')
   return chamarDoacao({ acao, ...dados }, data.session.access_token)

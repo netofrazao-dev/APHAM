@@ -7,6 +7,7 @@ import Lightbox from '../components/Lightbox'
 import Reveal from '../components/Reveal'
 import { albuns } from '../data/content'
 import { youtubeEmbed } from '../lib/youtube'
+import { foto, CARTAO_2, MINIATURA, TELA_CHEIA } from '../lib/foto'
 
 const doisDigitos = (n) => String(n).padStart(2, '0')
 const irPara = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -80,7 +81,7 @@ export default function AlbumPage() {
                     }`}
                   >
                     <img
-                      src={k === 0 ? todas[i].img : todas[i].mini || todas[i].img}
+                      {...foto(k === 0 ? todas[i].img : todas[i].mini || todas[i].img, CARTAO_2)}
                       alt={todas[i].legenda}
                       className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
                     />
@@ -189,7 +190,7 @@ export default function AlbumPage() {
                     className="group relative mb-3 block w-full break-inside-avoid overflow-hidden rounded-2xl bg-navy-100 shadow-soft focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 sm:mb-4"
                   >
                     <img
-                      src={f.mini || f.img}
+                      {...foto(f.mini || f.img, MINIATURA)}
                       alt={f.legenda}
                       loading="lazy"
                       decoding="async"
@@ -263,7 +264,7 @@ export default function AlbumPage() {
         <section className="section-pad py-16 lg:py-20">
           <Reveal className="container-x">
             <div className="relative overflow-hidden rounded-3xl bg-navy-950 px-6 py-12 text-center shadow-lift sm:px-12 sm:py-14">
-              <img src={album.capa} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-20" />
+              <img {...foto(album.capa, TELA_CHEIA)} alt="" aria-hidden="true" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-20" />
               <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-950/80 to-navy-950/60" />
               <div className="relative">
                 <h2 className="font-display text-2xl font-extrabold tracking-tight text-white sm:text-3xl">

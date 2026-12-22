@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Play, X, Clock, Film } from 'lucide-react'
 import { videos } from '../data/content'
 import Reveal from './Reveal'
+import { foto, CARTAO_3, CONTEUDO } from '../lib/foto'
 
 function VideoModal({ video, onClose }) {
   const [failed, setFailed] = useState(false)
@@ -44,7 +45,7 @@ function VideoModal({ video, onClose }) {
           />
         ) : (
           <div className="relative aspect-video w-full overflow-hidden rounded-xl shadow-lift">
-            <img src={video.poster} alt={video.titulo} className="h-full w-full object-cover" />
+            <img {...foto(video.poster, CONTEUDO)} alt={video.titulo} className="h-full w-full object-cover" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-navy-950/80 p-6 text-center">
               <Film className="h-8 w-8 text-cyan-300" />
               <p className="max-w-sm text-sm text-white/85">
@@ -99,7 +100,7 @@ export default function Videos({
               >
                 <div className="relative aspect-video overflow-hidden">
                   <img
-                    src={v.poster}
+                    {...foto(v.poster, CARTAO_3)}
                     alt={v.titulo}
                     loading="lazy"
                     decoding="async"

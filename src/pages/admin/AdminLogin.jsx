@@ -5,7 +5,7 @@ import { useStore } from '../../store/StoreContext'
 import { inputCls, btnPrimary } from './ui'
 
 export default function AdminLogin() {
-  const { login, logout, supabaseAtivo, usuario, checagemAdmin, conferirAdminDeNovo } = useStore()
+  const { login, logout, supabaseAtivo, usuario, checagemAdmin, conferirAdminDeNovo, abrindoLogin } = useStore()
   const [email, setEmail] = useState('')
   const [senha, setSenha] = useState('')
   const [erro, setErro] = useState(false)
@@ -35,6 +35,8 @@ export default function AdminLogin() {
           <h1 className="mt-4 font-display text-xl font-extrabold text-navy-900">Painel da APHAM</h1>
           <p className="mt-1 text-sm text-navy-500">Entre para gerenciar o site e a loja.</p>
         </div>
+
+        {abrindoLogin && !usuario && <div className="mt-6 rounded-xl bg-navy-50 p-4 text-sm text-navy-700">Abrindo o login salvo neste aparelho…</div>}
 
         {usuario && checagemAdmin && (
           <div

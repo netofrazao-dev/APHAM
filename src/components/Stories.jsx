@@ -4,6 +4,7 @@ import { ArrowUpRight } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
 import StoryViewer from './StoryViewer'
 import Reveal from './Reveal'
+import { foto } from '../lib/foto'
 
 // Bolinhas "Mais Antigas": primeiro as notícias que saíram do APHAM News (abrem a
 // página da notícia), depois os stories (abrem em tela cheia). Bloco sem seção
@@ -43,7 +44,7 @@ export default function Stories({ titulo = 'Mais Antigas', subtitulo = 'Toque pa
             >
               <span className="rounded-full bg-gradient-to-tr from-cyan-500 to-navy-500 p-[3px]">
                 <span className="block rounded-full bg-paper p-[3px]">
-                  <img src={s.img} alt={s.titulo} loading="lazy" decoding="async" className="h-20 w-20 rounded-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                  <img {...foto(s.img, '80px')} alt={s.titulo} loading="lazy" decoding="async" className="h-20 w-20 rounded-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 </span>
               </span>
               <span className="max-w-[88px] truncate text-xs font-medium text-navy-700">{s.titulo}</span>

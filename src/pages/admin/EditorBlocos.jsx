@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ChevronUp, ChevronDown, Trash2, Type, Heading2, Image as ImageIcon, Images, Youtube, Quote, MousePointerClick, ShoppingBag, Upload, X } from 'lucide-react'
-import { fileToOptimizedDataURL } from '../../store/images'
+import { prepararFoto } from '../../store/images'
 import { Field, inputCls } from './ui'
 
 // Montador da página da notícia: blocos extras que aparecem depois do texto
@@ -36,7 +36,7 @@ function SobeFotos({ multiplo, onFotos, rotulo }) {
     setCarregando(true)
     try {
       const out = []
-      for (const f of files) out.push(await fileToOptimizedDataURL(f, 1400, 0.8))
+      for (const f of files) out.push(await prepararFoto(f, 1400, 0.8))
       onFotos(out)
     } catch {
       alert('Não consegui processar a imagem.')

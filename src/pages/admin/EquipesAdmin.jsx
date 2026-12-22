@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus, Pencil, Trash2, X, Check, Upload, Trophy, ChevronUp, ChevronDown } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { listarClubes } from '../../lib/clubes'
-import { fileToOptimizedDataURL } from '../../store/images'
+import { prepararFoto } from '../../store/images'
 import { PageTitle, Card, Field, inputCls, btnAccent, btnGhost, btnPrimary } from './ui'
 
 function UploadEscudo({ value, onChange }) {
@@ -11,7 +11,7 @@ function UploadEscudo({ value, onChange }) {
     if (!file) return
     setCarregando(true)
     try {
-      onChange(await fileToOptimizedDataURL(file, 500, 0.85))
+      onChange(await prepararFoto(file, 500, 0.85))
     } catch {
       alert('Não consegui processar a imagem.')
     } finally {

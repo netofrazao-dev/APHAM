@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { motion } from 'framer-motion'
 import { Heart, ChevronDown, Youtube, Facebook, Instagram, Linkedin } from 'lucide-react'
 import { hero, assinaturaSocialPlay, site, redesHeader } from '../data/content'
 import { useStore } from '../store/StoreContext'
 import HeroFeed from './HeroFeed'
+import { foto, TELA_CHEIA } from '../lib/foto'
 
 const SOCIAL_ICONS = { Youtube, Facebook, Instagram, Linkedin }
 
@@ -41,7 +41,7 @@ export default function Hero() {
           >
             {f.type === 'img' ? (
               <img
-                src={f.src}
+                {...foto(f.src, TELA_CHEIA)}
                 alt=""
                 className={`h-full w-full object-cover opacity-75 ${i === active ? 'animate-kenburns' : ''}`}
               />
@@ -50,7 +50,7 @@ export default function Hero() {
               <div className="h-full w-full bg-gradient-to-br from-navy-900 via-navy-950 to-navy-900">
                 <div className="absolute inset-0 dot-grid opacity-20" />
                 <img
-                  src={f.src}
+                  {...foto(f.src, '(min-width: 1024px) 768px, 82vw')}
                   alt=""
                   className={`absolute left-1/2 top-1/2 w-[82%] max-w-3xl -translate-x-1/2 -translate-y-1/2 object-contain opacity-70 ${
                     i === active ? 'animate-float' : ''
@@ -96,39 +96,20 @@ export default function Hero() {
           </div>
 
           {/* Painel de novidades no mobile (ocupa o espaço entre o topo e o título) */}
-          <motion.div
-            initial={{ opacity: 0, y: 16 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="-mx-5 mb-8 mt-2 sm:-mx-8 lg:hidden"
-          >
+          <div className="hero-entra -mx-5 mb-8 mt-2 sm:-mx-8 lg:hidden" style={{ '--entra-y': '16px', '--entra-dur': '0.5s' }}>
             <HeroFeed compact />
-          </motion.div>
+          </div>
 
-          <motion.h2
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0, scale: [1, 1.14, 1] }}
-            transition={{
-              opacity: { duration: 0.6 },
-              y: { duration: 0.6 },
-              scale: { duration: 16, repeat: Infinity, ease: 'linear' },
-            }}
+          <h2
             style={{ transformOrigin: 'left center' }}
-            className="whitespace-nowrap font-display text-lg font-bold tracking-tight text-white sm:text-xl lg:text-2xl"
+            className="hero-tagline whitespace-nowrap font-display text-lg font-bold tracking-tight text-white sm:text-xl lg:text-2xl"
           >
             {heroTagline}
-          </motion.h2>
+          </h2>
 
-          <motion.h1
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0, scale: [1, 0.9, 1] }}
-            transition={{
-              opacity: { duration: 0.7, delay: 0.1 },
-              y: { duration: 0.7, delay: 0.1 },
-              scale: { duration: 16, repeat: Infinity, ease: 'linear' },
-            }}
+          <h1
             style={{ transformOrigin: 'left center' }}
-            className="mt-3 font-display text-5xl font-extrabold leading-[1.02] tracking-tight text-white sm:text-6xl lg:text-7xl"
+            className="hero-titulo mt-3 font-display text-5xl font-extrabold leading-[1.02] tracking-tight text-white sm:text-6xl lg:text-7xl"
           >
             {heroTitulo}{' '}
             <span className="relative whitespace-nowrap text-cyan-400">
@@ -138,14 +119,9 @@ export default function Hero() {
               </svg>
             </span>
             <span className="text-white">!</span>
-          </motion.h1>
+          </h1>
 
-          <motion.div
-            initial={{ opacity: 0, y: 24 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.2 }}
-            className="mt-9 flex flex-wrap items-center gap-4"
-          >
+          <div className="hero-entra mt-9 flex flex-wrap items-center gap-4" style={{ '--entra-y': '24px', '--entra-dur': '0.7s', '--entra-atraso': '0.2s' }}>
             <Link
               to={hero.ctaQuemSomos.href}
               className="inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-white bg-cyan-500 px-6 py-3 text-sm font-semibold text-white shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:bg-cyan-600"
@@ -160,19 +136,14 @@ export default function Hero() {
               {hero.ctaApoie.label}
               <Heart className="h-7 w-7 fill-white motion-safe:animate-batida" />
             </Link>
-          </motion.div>
+          </div>
         </div>
 
         {/* Painel de novidades / resultados (lugar da antiga bola), só no desktop */}
         <div className="hidden lg:col-span-6 lg:block">
-          <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 16 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.2 }}
-            className="mx-auto w-full max-w-xl"
-          >
+          <div className="hero-entra-zoom mx-auto w-full max-w-xl">
             <HeroFeed />
-          </motion.div>
+          </div>
         </div>
       </div>
 

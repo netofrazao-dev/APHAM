@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { carrosselLoja } from '../../data/content'
+import { foto, CARTAO_3 } from '../../lib/foto'
 
 const TROCA_MS = 4000
 // Rotação leve de cada imagem, para parecerem soltas (sem fundo) no espaço.
@@ -68,7 +69,7 @@ export default function CarrosselSocialPlay({ slides = carrosselLoja, className 
               {(s.imgs || []).map((src, k) => (
                 <img
                   key={src}
-                  src={src}
+                  {...foto(src, CARTAO_3)}
                   alt=""
                   loading="lazy"
                   draggable={false}

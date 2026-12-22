@@ -1,47 +1,50 @@
-import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Suspense, useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import ScrollToTop from './components/ScrollToTop'
 import Home from './pages/Home'
+import { lazyComRecarga } from './lib/recarregar'
+import { carregarLogin } from './lib/supabaseClient'
 
-// Carregadas sob demanda (reduz o tamanho inicial do site).
-const Store = lazy(() => import('./pages/Store'))
-const Product = lazy(() => import('./pages/Product'))
-const Cart = lazy(() => import('./pages/Cart'))
-const Checkout = lazy(() => import('./pages/Checkout'))
-const OrderTracking = lazy(() => import('./pages/OrderTracking'))
-const Privacidade = lazy(() => import('./pages/Privacidade'))
-const Projetos = lazy(() => import('./pages/Projetos'))
-const ProjetoPage = lazy(() => import('./pages/ProjetoPage'))
-const ParticiparPage = lazy(() => import('./pages/ParticiparPage'))
-const EquipesPage = lazy(() => import('./pages/EquipesPage'))
-const TimePage = lazy(() => import('./pages/TimePage'))
-const CompeticoesPage = lazy(() => import('./pages/CompeticoesPage'))
-const GaleriaPage = lazy(() => import('./pages/GaleriaPage'))
-const AlbumPage = lazy(() => import('./pages/AlbumPage'))
-const ContatoPage = lazy(() => import('./pages/ContatoPage'))
-const ReconhecimentosPage = lazy(() => import('./pages/ReconhecimentosPage'))
-const ReconhecimentoPage = lazy(() => import('./pages/ReconhecimentoPage'))
-const IncentivoPage = lazy(() => import('./pages/IncentivoPage'))
-const IncentivoPFPage = lazy(() => import('./pages/IncentivoPFPage'))
-const IncentivoPJPage = lazy(() => import('./pages/IncentivoPJPage'))
-const CooperativaPage = lazy(() => import('./pages/CooperativaPage'))
-const DocumentarioPage = lazy(() => import('./pages/DocumentarioPage'))
-const LivesPage = lazy(() => import('./pages/LivesPage'))
-const PostsAnteriores = lazy(() => import('./pages/PostsAnteriores'))
-const NovidadePage = lazy(() => import('./pages/NovidadePage'))
-const MarajoSolidarioPage = lazy(() => import('./pages/MarajoSolidarioPage'))
-const QuemSomosPage = lazy(() => import('./pages/QuemSomosPage'))
-const NotFound = lazy(() => import('./pages/NotFound'))
-const DoePage = lazy(() => import('./pages/DoePage'))
-const ParceirosPage = lazy(() => import('./pages/ParceirosPage'))
-const ApadrinhePage = lazy(() => import('./pages/ApadrinhePage'))
-const MinhaDoacaoPage = lazy(() => import('./pages/MinhaDoacaoPage'))
-const VerificarReciboPage = lazy(() => import('./pages/VerificarReciboPage'))
-const AdminApp = lazy(() => import('./pages/admin/AdminApp'))
-const VenderPage = lazy(() => import('./pages/VenderPage'))
-const LojistaApp = lazy(() => import('./pages/lojista/LojistaApp'))
-const LojaParceiraPage = lazy(() => import('./pages/LojaParceiraPage'))
-const TrocasPage = lazy(() => import('./pages/TrocasPage'))
+// Carregadas sob demanda (reduz o tamanho inicial do site). Depois de uma
+// publicação nova, recarrega uma vez se a página não vier (lib/recarregar.js).
+const Store = lazyComRecarga(() => import('./pages/Store'))
+const Product = lazyComRecarga(() => import('./pages/Product'))
+const Cart = lazyComRecarga(() => import('./pages/Cart'))
+const Checkout = lazyComRecarga(() => import('./pages/Checkout'))
+const OrderTracking = lazyComRecarga(() => import('./pages/OrderTracking'))
+const Privacidade = lazyComRecarga(() => import('./pages/Privacidade'))
+const Projetos = lazyComRecarga(() => import('./pages/Projetos'))
+const ProjetoPage = lazyComRecarga(() => import('./pages/ProjetoPage'))
+const ParticiparPage = lazyComRecarga(() => import('./pages/ParticiparPage'))
+const EquipesPage = lazyComRecarga(() => import('./pages/EquipesPage'))
+const TimePage = lazyComRecarga(() => import('./pages/TimePage'))
+const CompeticoesPage = lazyComRecarga(() => import('./pages/CompeticoesPage'))
+const GaleriaPage = lazyComRecarga(() => import('./pages/GaleriaPage'))
+const AlbumPage = lazyComRecarga(() => import('./pages/AlbumPage'))
+const ContatoPage = lazyComRecarga(() => import('./pages/ContatoPage'))
+const ReconhecimentosPage = lazyComRecarga(() => import('./pages/ReconhecimentosPage'))
+const ReconhecimentoPage = lazyComRecarga(() => import('./pages/ReconhecimentoPage'))
+const IncentivoPage = lazyComRecarga(() => import('./pages/IncentivoPage'))
+const IncentivoPFPage = lazyComRecarga(() => import('./pages/IncentivoPFPage'))
+const IncentivoPJPage = lazyComRecarga(() => import('./pages/IncentivoPJPage'))
+const CooperativaPage = lazyComRecarga(() => import('./pages/CooperativaPage'))
+const DocumentarioPage = lazyComRecarga(() => import('./pages/DocumentarioPage'))
+const LivesPage = lazyComRecarga(() => import('./pages/LivesPage'))
+const PostsAnteriores = lazyComRecarga(() => import('./pages/PostsAnteriores'))
+const NovidadePage = lazyComRecarga(() => import('./pages/NovidadePage'))
+const MarajoSolidarioPage = lazyComRecarga(() => import('./pages/MarajoSolidarioPage'))
+const QuemSomosPage = lazyComRecarga(() => import('./pages/QuemSomosPage'))
+const NotFound = lazyComRecarga(() => import('./pages/NotFound'))
+const DoePage = lazyComRecarga(() => import('./pages/DoePage'))
+const ParceirosPage = lazyComRecarga(() => import('./pages/ParceirosPage'))
+const ApadrinhePage = lazyComRecarga(() => import('./pages/ApadrinhePage'))
+const MinhaDoacaoPage = lazyComRecarga(() => import('./pages/MinhaDoacaoPage'))
+const VerificarReciboPage = lazyComRecarga(() => import('./pages/VerificarReciboPage'))
+const AdminApp = lazyComRecarga(() => import('./pages/admin/AdminApp'))
+const VenderPage = lazyComRecarga(() => import('./pages/VenderPage'))
+const LojistaApp = lazyComRecarga(() => import('./pages/lojista/LojistaApp'))
+const LojaParceiraPage = lazyComRecarga(() => import('./pages/LojaParceiraPage'))
+const TrocasPage = lazyComRecarga(() => import('./pages/TrocasPage'))
 
 function Loader() {
   return (
@@ -51,7 +54,15 @@ function Loader() {
   )
 }
 
+// Páginas com login (painel, área do lojista, cadastro de lojas): baixa o
+// cliente de login do Supabase. No resto do site o visitante não precisa dele.
+const COM_LOGIN = /^\/(admin|lojista|vender)(\/|$)/
+
 export default function App() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (COM_LOGIN.test(pathname)) carregarLogin().catch(() => {})
+  }, [pathname])
   return (
     <>
       <ScrollToTop />

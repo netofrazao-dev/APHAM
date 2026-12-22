@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { Award, ArrowUpRight, FileText } from 'lucide-react'
 import { reconhecimentos, apoios } from '../data/content'
 import Reveal from './Reveal'
+import { foto, CARTAO_3, MINIATURA } from '../lib/foto'
 
 export default function Awards() {
   return (
@@ -28,7 +29,7 @@ export default function Awards() {
               <article className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-lift">
                 <div className="flex h-44 items-center justify-center bg-navy-50 p-5">
                   <img
-                    src={r.img}
+                    {...foto(r.img, CARTAO_3)}
                     alt={r.titulo}
                     loading="lazy"
                     decoding="async"
@@ -82,7 +83,7 @@ export default function Awards() {
                 {apoios.map((a) => (
                   <img
                     key={a.nome}
-                    src={a.logo}
+                    {...foto(a.logo, MINIATURA)}
                     alt={a.nome}
                     loading="lazy"
                     className="h-14 w-auto object-contain opacity-80 transition-opacity hover:opacity-100"

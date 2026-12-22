@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ChevronLeft, ChevronRight, ZoomIn } from 'lucide-react'
+import { foto, TELA_CHEIA } from '../../lib/foto'
 
 const MAX = 4
 
@@ -117,7 +118,7 @@ export default function ZoomTela({ fotos, inicial = 0, alt = '', onFechar }) {
         onWheel={(e) => ampliar(zoom.s * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY)}
       >
         <img
-          src={fotos[i]}
+          {...foto(fotos[i], TELA_CHEIA)}
           alt={alt}
           draggable={false}
           className={`absolute inset-0 m-auto max-h-full max-w-full object-contain ${gesto.current ? '' : 'transition-transform duration-200'} ${zoom.s > 1 ? 'cursor-grab' : 'cursor-zoom-in'}`}

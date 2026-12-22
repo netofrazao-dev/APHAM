@@ -11,6 +11,7 @@ import Escudo from '../components/Escudo'
 import { useStore } from '../store/StoreContext'
 import { listarClubes, jogosDoTime } from '../lib/clubes'
 import { youtubeEmbed } from '../lib/youtube'
+import { foto, CARTAO_2 } from '../lib/foto'
 
 // Página de um time (/equipes/:slug): hero nas cores do escudo, destaques,
 // história e títulos (pelo painel), jogos transmitidos (das Lives) e outros times.
@@ -214,7 +215,7 @@ export default function TimePage() {
             <Reveal>
               {time.foto ? (
                 <figure className="overflow-hidden rounded-3xl shadow-lift">
-                  <img src={time.foto} alt={`Time ${time.nome}`} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+                  <img {...foto(time.foto, CARTAO_2)} alt={`Time ${time.nome}`} loading="lazy" className="aspect-[4/3] w-full object-cover" />
                 </figure>
               ) : (
                 <div className="relative flex aspect-[4/3] flex-col items-center justify-center overflow-hidden rounded-3xl p-8 text-center shadow-lift" style={{ background: `linear-gradient(140deg, ${primaria}, #0a1326)` }}>

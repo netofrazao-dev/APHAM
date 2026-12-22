@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, useReducedMotion } from 'framer-motion'
 
 // Revela o conteúdo ao entrar na tela. Também revela quando o elemento já está
 // visível no carregamento (ex.: ao abrir o site direto numa seção pelo menu),
-// evitando que o conteúdo fique invisível.
+// evitando que o conteúdo fique invisível. Transição em CSS (sem biblioteca de
+// animação); com "reduzir movimento" ligado no aparelho, só aparece.
+const SUAVE = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const reduzirMovimento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 export default function Reveal({ children, delay = 0, y = 28, className = '' }) {
   const ref = useRef(null)
   const [shown, setShown] = useState(false)
-  const reduce = useReducedMotion()
+  const [reduce] = useState(reduzirMovimento)
 
   useEffect(() => {
     const el = ref.current
@@ -39,14 +41,16 @@ export default function Reveal({ children, delay = 0, y = 28, className = '' }) 
   }, [])
 
   return (
-    <motion.div
+    <div
       ref={ref}
       className={className}
-      initial={false}
-      animate={shown ? { opacity: 1, y: 0 } : { opacity: 0, y: reduce ? 0 : y }}
-      transition={{ duration: 0.6, delay, ease: [0.22, 1, 0.36, 1] }}
+      style={{
+        opacity: shown ? 1 : 0,
+        transform: shown || reduce ? 'none' : `translateY(${y}px)`,
+        transition: `opacity 0.6s ${SUAVE} ${delay}s, transform 0.6s ${SUAVE} ${delay}s`,
+      }}
     >
       {children}
-    </motion.div>
+    </div>
   )
 }

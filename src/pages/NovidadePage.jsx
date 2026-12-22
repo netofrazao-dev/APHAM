@@ -12,6 +12,7 @@ import { site, assinaturaSocialPlay } from '../data/content'
 import ProductCard from '../components/store/ProductCard'
 import CarrosselSocialPlay from '../components/store/CarrosselSocialPlay'
 import { produtosEmDestaque } from '../lib/novidades'
+import { foto, CARTAO_2, CARTAO_3, CONTEUDO, TELA_CHEIA } from '../lib/foto'
 
 // Página de uma notícia (/novidades/:id), montada pelo painel (/admin → Novidades):
 // capa, título, linha fina, texto principal e blocos extras (subtítulo, texto,
@@ -49,7 +50,7 @@ function Lightbox({ fotos, idx, setIdx }) {
           <ChevronLeft className="h-6 w-6" />
         </button>
       )}
-      <img src={fotos[idx]} alt="" className="max-h-[85vh] max-w-full rounded-xl object-contain" onClick={(e) => e.stopPropagation()} />
+      <img {...foto(fotos[idx], TELA_CHEIA)} alt="" className="max-h-[85vh] max-w-full rounded-xl object-contain" onClick={(e) => e.stopPropagation()} />
       {fotos.length > 1 && (
         <button type="button" aria-label="Próxima" onClick={nav(1)} className="absolute right-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-6">
           <ChevronRight className="h-6 w-6" />
@@ -93,7 +94,7 @@ function Bloco({ b, abrirFoto }) {
     return (
       <figure className="mt-10">
         <button type="button" onClick={() => abrirFoto(b.img)} className="block w-full overflow-hidden rounded-2xl shadow-lift">
-          <img src={b.img} alt={b.legenda || ''} loading="lazy" className="w-full object-cover transition-transform duration-500 hover:scale-[1.02]" />
+          <img {...foto(b.img, CONTEUDO)} alt={b.legenda || ''} loading="lazy" className="w-full object-cover transition-transform duration-500 hover:scale-[1.02]" />
         </button>
         {b.legenda && <figcaption className="mt-3 text-center text-sm text-ink/60">{b.legenda}</figcaption>}
       </figure>
@@ -105,7 +106,7 @@ function Bloco({ b, abrirFoto }) {
         <div className={`grid gap-3 ${b.imgs.length === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}>
           {b.imgs.map((src, i) => (
             <button key={i} type="button" onClick={() => abrirFoto(src)} className="group aspect-square overflow-hidden rounded-xl bg-navy-100 shadow-soft">
-              <img src={src} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+              <img {...foto(src, CARTAO_2)} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
             </button>
           ))}
         </div>
@@ -217,7 +218,7 @@ export default function NovidadePage() {
 
       {/* Capa */}
       <header className="relative overflow-hidden bg-navy-950 pb-16 pt-32 lg:pb-20 lg:pt-40">
-        {n.img && <img src={n.img} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-105 object-cover opacity-45 blur-[2px]" />}
+        {n.img && <img {...foto(n.img, TELA_CHEIA)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-105 object-cover opacity-45 blur-[2px]" />}
         <div className="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/75 to-navy-950/40" />
         <div className="section-pad container-x relative max-w-4xl text-center">
           <Link to={antiga ? '/posts-anteriores' : '/#novidades'} className="inline-flex items-center gap-1.5 text-sm font-semibold text-white/70 hover:text-white">
@@ -258,7 +259,7 @@ export default function NovidadePage() {
               n.img && (
                 <Reveal>
                   <button type="button" onClick={() => abrirFoto(n.img)} className="-mt-8 block w-full overflow-hidden rounded-3xl shadow-lift ring-4 ring-paper lg:-mt-10">
-                    <img src={n.img} alt={n.titulo} className="max-h-[32rem] w-full object-cover" />
+                    <img {...foto(n.img, CONTEUDO)} alt={n.titulo} className="max-h-[32rem] w-full object-cover" />
                   </button>
                 </Reveal>
               )
@@ -307,7 +308,7 @@ export default function NovidadePage() {
                   >
                     {o.img && (
                       <div className="relative aspect-[16/10] overflow-hidden">
-                        <img src={o.img} alt={o.titulo} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                        <img {...foto(o.img, CARTAO_3)} alt={o.titulo} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
                         {o.tag && <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-3 py-1 text-xs font-semibold text-white">{o.tag}</span>}
                       </div>
                     )}

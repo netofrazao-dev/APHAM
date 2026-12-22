@@ -5,6 +5,7 @@ import { useStore } from '../store/StoreContext'
 import { listarClubes, jogosDoTime } from '../lib/clubes'
 import Reveal from './Reveal'
 import Escudo from './Escudo'
+import { foto, CARTAO_3 } from '../lib/foto'
 
 export default function Equipes() {
   const { settings, lives } = useStore()
@@ -98,7 +99,7 @@ export default function Equipes() {
                   <article className="group relative overflow-hidden rounded-2xl bg-navy-900 shadow-lift">
                     <div className="aspect-[4/5] overflow-hidden">
                       <img
-                        src={e.img}
+                        {...foto(e.img, CARTAO_3)}
                         alt={e.nome}
                         loading="lazy"
                         decoding="async"

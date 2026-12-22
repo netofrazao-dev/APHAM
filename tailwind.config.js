@@ -37,12 +37,12 @@ export default {
         ink: '#0f1b30',
       },
       fontFamily: {
-        display: ['Sora', 'system-ui', 'sans-serif'],
-        sans: ['Inter', 'system-ui', 'sans-serif'],
+        display: ['Sora Variable', 'Sora', 'system-ui', 'sans-serif'],
+        sans: ['Inter Variable', 'Inter', 'system-ui', 'sans-serif'],
         // Assinatura script (ao lado da logo): fonte Mistral do cliente, auto-hospedada.
-        script: ['Mistral', 'Caveat', 'cursive'],
+        script: ['Mistral', 'cursive'],
         // Fonte da loja "Vestuário conceito": Akbar do cliente, auto-hospedada.
-        akbar: ['Akbar', 'Sora', 'system-ui', 'sans-serif'],
+        akbar: ['Akbar', 'Sora Variable', 'Sora', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
         soft: '0 10px 40px -12px rgba(16, 29, 57, 0.25)',
@@ -73,6 +73,11 @@ export default {
           '0%, 100%': { transform: 'translateY(0)' },
           '50%': { transform: 'translateY(-12px)' },
         },
+        // Foto nova no Lightbox (galeria em tela cheia).
+        'foto-entra': {
+          '0%': { opacity: '0', transform: 'scale(0.98)' },
+          '100%': { opacity: '1', transform: 'scale(1)' },
+        },
         kenburns: {
           '0%': { transform: 'scale(1) translate(0, 0)' },
           '100%': { transform: 'scale(1.12) translate(-1.5%, -1.5%)' },
@@ -85,6 +90,7 @@ export default {
         brilho: 'brilho 2s ease-out infinite',
         respira: 'respira 5s ease-in-out infinite',
         kenburns: 'kenburns 12s ease-out both',
+        'foto-entra': 'foto-entra 0.25s ease-out',
       },
     },
   },

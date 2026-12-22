@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Radio, PlayCircle } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
+import { foto, CARTAO_2 } from '../lib/foto'
 
 // Monta a lista de slides do card do topo: (ao vivo) + fotos das novidades +
 // UM único slide de "jogos" (que troca o jogo que mostra toda vez que aparece).
@@ -23,7 +24,7 @@ function buildSlides(aoVivo, novidades = [], temJogos = false) {
 function FotoSlide({ n }) {
   return (
     <Link to={`/novidades/${encodeURIComponent(n.id)}`} className="relative block h-full overflow-hidden" aria-label={n.titulo}>
-      <img src={n.img} alt="" className="h-full w-full object-cover" loading="lazy" />
+      <img {...foto(n.img, CARTAO_2)} alt="" className="h-full w-full object-cover" loading="lazy" />
       {/* Só um degradê no rodapé para a leitura do texto (sem esmaecer a foto à esquerda) */}
       <div className="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/20 to-transparent" />
       <div className="absolute inset-x-0 bottom-0 p-5 pr-20">

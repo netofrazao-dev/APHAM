@@ -13,6 +13,7 @@ import { acaoDoacao, dadosCampanha, inicioPadrao, dataLonga, cpfMascara, kitsInt
 import { doacao as contaApham } from '../data/content'
 import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
+import { foto, TELA_CHEIA } from '../lib/foto'
 
 // /doe — porta de entrada das doações (botão "Apoie o nosso projeto"):
 // campanha "Apadrinhe o Kit do Aluno Atleta!" com a contagem até o início das adesões e
@@ -144,7 +145,7 @@ export default function DoePage() {
 
       {/* Seja um colaborador da APHAM! 💛 */}
       <header className="relative overflow-hidden bg-navy-950 pb-16 pt-28 lg:pb-24 lg:pt-36">
-        <img src="/midia/eventos/campeoes-trofeu.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-30" />
+        <img {...foto("/midia/eventos/campeoes-trofeu.jpg", TELA_CHEIA)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-30" />
         <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-950/85 to-navy-950/40" />
         <div className="section-pad container-x relative">
           <Reveal>

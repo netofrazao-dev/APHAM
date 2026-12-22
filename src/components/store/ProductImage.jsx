@@ -1,5 +1,6 @@
 import { Shirt } from 'lucide-react'
 import { ehFotoDeCache } from '../../store/cacheLocal'
+import { foto, CARTAO_3 } from '../../lib/foto'
 
 // Mostra a 1ª imagem do produto; se não houver, um placeholder com a marca.
 export default function ProductImage({ produto, className = '' }) {
@@ -8,7 +9,7 @@ export default function ProductImage({ produto, className = '' }) {
   if (src && !ehFotoDeCache(src)) {
     return (
       <img
-        src={src}
+        {...foto(src, CARTAO_3)}
         alt={produto?.nome || 'Produto'}
         loading="lazy"
         decoding="async"

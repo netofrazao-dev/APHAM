@@ -5,6 +5,7 @@ import FolderPage from '../components/FolderPage'
 import PageShell from '../components/PageShell'
 import { projetos } from '../data/content'
 import { projetosDetalhes } from '../data/folders'
+import { foto, MINIATURA } from '../lib/foto'
 
 // Página de um projeto (/projetos/:slug), no mesmo estilo das páginas dos folders.
 export default function ProjetoPage() {
@@ -47,7 +48,7 @@ export default function ProjetoPage() {
               className="group flex items-center gap-5 rounded-2xl border border-navy-100 bg-white p-4 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:shadow-lift"
             >
               <span className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-navy-50 p-1.5">
-                <img src={p.logo} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
+                <img {...foto(p.logo, MINIATURA)} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
               </span>
               <span className="flex-1">
                 <span className="block font-display text-lg font-bold text-navy-900">{p.nome}</span>

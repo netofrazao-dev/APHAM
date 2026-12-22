@@ -1,6 +1,7 @@
 import { Globe, ArrowUpRight } from 'lucide-react'
 import { handebolMundo } from '../data/content'
 import Reveal from './Reveal'
+import { foto, CARTAO_3 } from '../lib/foto'
 
 // "Handebol no Brasil e no mundo" — portais oficiais do esporte, cada um com
 // um print da home e link para o site.
@@ -31,7 +32,7 @@ export default function HandebolMundo() {
               >
                 <div className="relative aspect-[16/10] overflow-hidden bg-navy-100">
                   <img
-                    src={s.img}
+                    {...foto(s.img, CARTAO_3)}
                     alt={`Site da ${s.descricao}`}
                     loading="lazy"
                     decoding="async"
