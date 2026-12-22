@@ -9,7 +9,7 @@ import AdesaoPadrinho, { MINIMO_PARCEIRO } from '../components/doacao/AdesaoPadr
 import AvisoTeste from '../components/doacao/AvisoTeste'
 import ContagemRegressiva from '../components/doacao/ContagemRegressiva'
 import { MP_PUBLIC_KEY } from '../lib/mercadopago'
-import { dadosCampanha, inicioPadrao, dataLonga } from '../lib/doacao'
+import { dadosCampanha, inicioPadrao, dataLonga, valorPadrinho } from '../lib/doacao'
 import { doacao as contaApham, site } from '../data/content'
 import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
@@ -122,7 +122,7 @@ export default function ParceirosPage() {
               <Link to="/apadrinhe" className="font-semibold text-cyan-700 hover:underline">
                 apadrinhar o Kit do Aluno Atleta
               </Link>{' '}
-              com {formatBRL(dados?.campanha?.valor || 30)} por mês.
+              com {formatBRL(dados?.campanha?.valor || valorPadrinho(settings))} por mês.
             </p>
           </Reveal>
         </section>

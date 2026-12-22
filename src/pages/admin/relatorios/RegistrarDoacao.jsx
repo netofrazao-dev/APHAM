@@ -7,9 +7,9 @@ import { Field, btnGhost, btnPrimary, inputCls } from '../ui'
 // ============================================================================
 //  Doação recebida por fora do site (Pix direto na chave da APHAM,
 //  transferência, depósito, dinheiro), lançada à mão para entrar nos relatórios.
-//  Fica na tabela doacoes_online (só o admin lê e grava) com tipo 'manual'; o
-//  servidor ignora esse tipo (lembretes, recibos e contador de padrinhos só
-//  olham 'mensal' e 'avulsa').
+//  Fica na tabela doacoes_online (só o admin lê e grava) com tipo 'manual'; os
+//  lembretes e recibos do servidor ignoram esse tipo. As de destino 'padrinho'
+//  entram no contador de kits do site pelo valor (11 × o valor mensal = 1 kit).
 // ============================================================================
 
 const DESTINOS_MANUAIS = ['unica', 'padrinho', 'parceiro']
@@ -105,7 +105,14 @@ export default function RegistrarDoacao({ inicial, existentes = [], destinoPadra
           <Field label="Nome de quem doou" hint="Como aparece no extrato/comprovante. Em branco = Anônimo.">
             <input value={f.nome} onChange={set('nome')} className={inputCls} placeholder="Ex.: Maria da Silva" maxLength={120} />
           </Field>
-          <Field label="Destino da doação *">
+          <Field
+            label="Destino da doação *"
+            hint={
+              f.destino === 'padrinho'
+                ? 'Entra no contador de kits do site: cada 11 parcelas do valor mensal do padrinho somam 1 kit. Não lance aqui parcela de quem já é padrinho pelo site, senão conta duas vezes.'
+                : undefined
+            }
+          >
             <select value={f.destino} onChange={set('destino')} className={inputCls}>
               {DESTINOS_MANUAIS.map((k) => (
                 <option key={k} value={k}>

@@ -10,7 +10,7 @@ import AvisoTeste from '../components/doacao/AvisoTeste'
 import ContagemRegressiva from '../components/doacao/ContagemRegressiva'
 import PixDireto from '../components/doacao/PixDireto'
 import { MP_PUBLIC_KEY } from '../lib/mercadopago'
-import { dadosCampanha, inicioPadrao, dataLonga } from '../lib/doacao'
+import { dadosCampanha, inicioPadrao, dataLonga, kitsInteiros, valorPadrinho, valorPorDia } from '../lib/doacao'
 import { doacao as contaApham } from '../data/content'
 import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
@@ -60,12 +60,16 @@ export default function ApadrinhePage() {
   // Modo de teste: antes da data, o admin logado já consegue aderir (o servidor confere).
   const teste = online && !aberta && isAdmin
   const adesaoLiberada = online && (aberta || teste)
-  const valor = dados?.campanha?.valor || 30
+  const valor = dados?.campanha?.valor || valorPadrinho(settings)
   const total = valor * 11
+  const porDia = formatBRL(valorPorDia(valor))
   // Meta da campanha (Apadrinhamento no painel): um kit por vaga do Projeto.
-  const padrinhos = dados?.padrinhos || 0
+  // Kits proporcionais às parcelas (quem entra no meio do ano conta uma parte);
+  // o número mostra os kits completos e a barra, o valor exato.
+  const kits = dados?.kits || 0
   const meta = dados?.meta || 150
-  const pct = Math.min(100, Math.round((padrinhos / meta) * 100))
+  const pctExato = Math.min(100, (kits / meta) * 100)
+  const pct = Math.round(pctExato)
   const irParaAdesao = () => document.getElementById('adesao')?.scrollIntoView({ behavior: 'smooth' })
 
   return (
@@ -82,18 +86,18 @@ export default function ApadrinhePage() {
               💛 Apadrinhe o <span className="text-amber-300">Kit do Aluno Atleta!</span>
             </h1>
             <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">
-              Doando R$ 1,00 por dia, você garante o kit de um dos nossos alunos atletas em 2027.
+              Doando {porDia} por dia, você garante o kit de um dos nossos alunos atletas em {dados?.campanha?.ano || 2027}.
             </p>
             {dados && (
               <div className="mt-7 max-w-md">
                 <div className="flex justify-between text-sm font-semibold text-white">
                   <span>
-                    {padrinhos} de {meta} kits apadrinhados
+                    {kitsInteiros(kits)} de {meta} kits apadrinhados
                   </span>
                   <span>{pct}%</span>
                 </div>
                 <div className="mt-2 h-3 overflow-hidden rounded-full bg-white/15">
-                  <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500" style={{ width: `${Math.max(pct, 2)}%` }} />
+                  <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500" style={{ width: `${Math.max(pctExato, 2)}%` }} />
                 </div>
               </div>
             )}
@@ -293,7 +297,7 @@ export default function ApadrinhePage() {
               <div className="relative">
                 <Titulo claro>🤝 Juntos, fazemos a diferença!</Titulo>
                 <p className="mx-auto mt-4 max-w-2xl text-lg text-white/80">
-                  Com R$ 1,00 por dia, você ajuda a dar dignidade, disciplina e oportunidade a quem sonha com um futuro melhor por meio do esporte e da educação.
+                  Com {porDia} por dia, você ajuda a dar dignidade, disciplina e oportunidade a quem sonha com um futuro melhor por meio do esporte e da educação.
                 </p>
               </div>
             </div>

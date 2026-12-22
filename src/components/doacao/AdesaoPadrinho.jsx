@@ -4,7 +4,7 @@ import { X, QrCode, FileText, CreditCard, Zap, CheckCircle2, ArrowLeft, Loader2,
 import PixQr from '../PixQr'
 import BoletoBox from './BoletoBox'
 import PagamentoOnline from '../store/PagamentoOnline'
-import { acaoDoacao, acaoDoacaoAdmin } from '../../lib/doacao'
+import { acaoDoacao, acaoDoacaoAdmin, VALOR_PADRAO_PADRINHO } from '../../lib/doacao'
 import { buscarCep, formatarCep } from '../../store/entrega'
 import { formatBRL } from '../../store/format'
 
@@ -54,7 +54,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', campanha, teste = 
   const [valorEscolhido, setValorEscolhido] = useState(SUGESTOES_PARCEIRO[0])
   const [outroValor, setOutroValor] = useState('')
   const valorParceiro = outroValor ? Number(String(outroValor).replace(/\./g, '').replace(',', '.')) || 0 : valorEscolhido
-  const valor = parceiro ? valorParceiro : campanha?.valor || 30
+  const valor = parceiro ? valorParceiro : campanha?.valor || VALOR_PADRAO_PADRINHO
   const parcelas = campanha?.parcelas || 11
   const total = valor * parcelas
   const parcelaCartao = Math.ceil((total / 10) * 100) / 100

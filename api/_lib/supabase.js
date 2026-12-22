@@ -91,6 +91,17 @@ export function hashIp(req, escopo) {
   return crypto.createHash('sha256').update(`apham-${escopo}:${chave() || ''}:${ip}`).digest('hex').slice(0, 24)
 }
 
+// Todas as linhas de uma consulta, de 1000 em 1000 (o Supabase devolve no
+// máximo 1000 por vez). `caminho` precisa de uma ordem estável (ex.: &order=id).
+export async function lerTudo(caminho) {
+  const linhas = []
+  for (let de = 0; ; de += 1000) {
+    const parte = (await sb(`${caminho}&limit=1000&offset=${de}`)) || []
+    linhas.push(...parte)
+    if (parte.length < 1000) return linhas
+  }
+}
+
 // Quantas linhas da tabela foram criadas desde `ms` atrás (com filtro extra opcional).
 export async function criadosDesde(tabela, ms, filtro = '') {
   const desde = new Date(Date.now() - ms).toISOString()

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { Heart, Users, TrendingUp, AlertTriangle, MessageCircle, Copy, Check, RefreshCw, XCircle, ExternalLink, Loader2, Gift, Handshake, Download, FileText, Mail, FlaskConical } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { supabase, isSupabaseEnabled } from '../../lib/supabaseClient'
-import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO, NOME_METODO, baixarRecibo } from '../../lib/doacao'
+import { acaoDoacaoAdmin, linkGestaoDoacao, STATUS_DOACAO, NOME_METODO, baixarRecibo, kitsDaCampanha, kitsTexto, valorPadrinho, VALOR_PADRAO_PADRINHO, PARCELAS_KIT } from '../../lib/doacao'
 import { dataBR } from '../../lib/doacoes'
 import { formatBRL } from '../../store/format'
 import { PageTitle, Card, inputCls } from './ui'
@@ -55,6 +55,12 @@ export default function ApadrinhamentoAdmin() {
   const [meta, setMeta] = useState(String(settings.metaPadrinhos || 150))
   const [metaPar, setMetaPar] = useState(String(settings.metaParceiros || 30))
   const [salvoMetas, salvarMetasConferindo, setSalvoMetas] = useSalvarConferindo()
+  // Valor mensal do padrinho: só grava no botão (digitar "35" não pode deixar
+  // a campanha valendo R$ 3 no meio do caminho).
+  const valorAtual = valorPadrinho(settings)
+  const [valorMensal, setValorMensal] = useState(String(valorAtual))
+  const [salvoValor, salvarValorConferindo, setSalvoValor] = useSalvarConferindo()
+  useEffect(() => setValorMensal(String(valorPadrinho(settings))), [settings.valorPadrinho]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setMeta(String(settings.metaPadrinhos || 150))
     setMetaPar(String(settings.metaParceiros || 30))
@@ -83,13 +89,19 @@ export default function ApadrinhamentoAdmin() {
 
   const carregar = useCallback(async () => {
     if (!isSupabaseEnabled) return setLista([])
-    const { data, error } = await supabase.from('doacoes_online').select('data').neq('id', 'config-recibo').order('created_at', { ascending: false })
-    if (error) {
-      setErro(/relation|does not exist|schema cache/i.test(error.message) ? 'Falta criar a tabela no Supabase: rode o arquivo supabase/apadrinhamento.sql (SQL Editor).' : error.message)
-      setLista([])
-      return
+    // De 1000 em 1000 (o Supabase devolve no máximo 1000 linhas por vez).
+    const todas = []
+    for (let de = 0; de < 20000; de += 1000) {
+      const { data, error } = await supabase.from('doacoes_online').select('data').neq('id', 'config-recibo').order('created_at', { ascending: false }).order('id').range(de, de + 999)
+      if (error) {
+        setErro(/relation|does not exist|schema cache/i.test(error.message) ? 'Falta criar a tabela no Supabase: rode o arquivo supabase/apadrinhamento.sql (SQL Editor).' : error.message)
+        setLista([])
+        return
+      }
+      todas.push(...(data || []).map((r) => r.data))
+      if (!data || data.length < 1000) break
     }
-    setLista((data || []).map((r) => r.data))
+    setLista(todas)
   }, [])
   useEffect(() => {
     carregar()
@@ -120,7 +132,12 @@ export default function ApadrinhamentoAdmin() {
     mensais.reduce((s, d) => s + (d.pagamentos || []).filter((p) => p.status === 'aprovado' && String(p.data).startsWith(mes)).reduce((t, p) => t + p.valor, 0), 0) +
     avulsas.filter((d) => d.status === 'aprovada' && String(d.pagoEm || d.criadoEm).startsWith(mes)).reduce((s, d) => s + Number(d.valor || 0), 0)
   const metaN = Number(settings.metaPadrinhos) || 150
-  const pct = Math.min(100, Math.round((ativos.length / metaN) * 100))
+  // Kits proporcionais às parcelas, com as doações de padrinho lançadas à mão
+  // (a mesma conta do contador do site).
+  const kits = kitsDaCampanha(lista || [], valorAtual)
+  const manuaisPadrinho = (lista || []).filter((d) => d.tipo === 'manual' && d.destino === 'padrinho')
+  const pctExato = Math.min(100, (kits / metaN) * 100)
+  const pct = Math.round(pctExato)
 
   const daAba = mensaisTodos.filter((d) => (aba === 'parceiros') === (d.perfil === 'parceiro'))
   const visiveis = daAba.filter((d) => filtro === 'todos' || (filtro === 'ativos' ? ['ativa', 'atrasada', 'concluida'].includes(d.status) : d.status === filtro))
@@ -159,6 +176,17 @@ export default function ApadrinhamentoAdmin() {
     const nome = responsavel.trim()
     setResponsavel(nome)
     salvarRespConferindo({ reciboResponsavel: nome })
+  }
+  const novoValor = Math.round(Number(String(valorMensal).replace(',', '.')) * 100) / 100
+  const salvarValor = () => {
+    if (!(novoValor >= 10 && novoValor <= 1000)) return alert('Informe um valor mensal entre R$ 10,00 e R$ 1.000,00.')
+    if (novoValor === valorAtual) return setSalvoValor('ok')
+    const ok = window.confirm(
+      `Mudar o valor mensal do padrinho de ${formatBRL(valorAtual)} para ${formatBRL(novoValor)}?\n\n` +
+        `Vale para quem aderir a partir de agora (${PARCELAS_KIT} parcelas = ${formatBRL(novoValor * PARCELAS_KIT)} por kit). ` +
+        'Quem já é padrinho continua pagando o valor da adesão.'
+    )
+    if (ok) salvarValorConferindo({ valorPadrinho: novoValor })
   }
   const salvarMetas = () => salvarMetasConferindo({ metaPadrinhos: Math.max(1, Number(meta) || 150), metaParceiros: Math.max(1, Number(metaPar) || 30) })
 
@@ -255,7 +283,7 @@ export default function ApadrinhamentoAdmin() {
       {/* Métricas */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
         {[
-          [Users, 'Padrinhos', `${ativos.length}`, `meta: ${metaN}`],
+          [Users, 'Kits garantidos', kitsTexto(kits), `${ativos.length} padrinhos${manuaisPadrinho.length ? ` + ${manuaisPadrinho.length} lançadas à mão` : ''} · meta ${metaN}`],
           [Handshake, 'Parceiros', `${parceirosAtivos.length}`, `meta: ${metaParN}`],
           [TrendingUp, 'Previsto na campanha', formatBRL(recorrente), `já arrecadado: ${formatBRL(arrecadadoTotal)}`],
           [Heart, 'Arrecadado este mês', formatBRL(arrecadadoMes), 'parcelas + doações únicas'],
@@ -273,12 +301,16 @@ export default function ApadrinhamentoAdmin() {
       </div>
       <Card className="mt-4">
         <div className="flex items-center justify-between text-sm font-semibold text-navy-700">
-          <span>Campanha: {ativos.length} de {metaN} padrinhos</span>
+          <span>Campanha: {kitsTexto(kits)} de {metaN} kits</span>
           <span>{pct}%</span>
         </div>
         <div className="mt-2 h-3 overflow-hidden rounded-full bg-navy-100">
-          <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500" style={{ width: `${Math.max(pct, 1)}%` }} />
+          <div className="h-full rounded-full bg-gradient-to-r from-amber-300 to-amber-500" style={{ width: `${Math.max(pctExato, 1)}%` }} />
         </div>
+        <p className="mt-1.5 text-xs text-navy-400">
+          Proporcional às parcelas: quem entra em janeiro conta 1 kit; quem entra no meio do ano, só os meses que paga (em julho, 5 de {PARCELAS_KIT}). Doações de padrinho
+          lançadas à mão em Relatórios contam pelo valor ({formatBRL(valorAtual * PARCELAS_KIT)} = 1 kit). No site aparece só o número de kits completos.
+        </p>
         <div className="mt-4 flex items-center justify-between text-sm font-semibold text-navy-700">
           <span>Parceiros do Projeto: {parceirosAtivos.length} de {metaParN} empresas</span>
           <span>{Math.min(100, Math.round((parceirosAtivos.length / metaParN) * 100))}%</span>
@@ -524,9 +556,30 @@ export default function ApadrinhamentoAdmin() {
             <span className="mt-1 block text-xs text-navy-400">Das parcelas por Pix e boleto.</span>
           </label>
           <div>
-            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Valor mensal</span>
-            <p className="rounded-xl bg-navy-50 px-4 py-2.5 font-semibold text-navy-800">R$ 30,00 (fixo)</p>
-            <span className="mt-1 block text-xs text-navy-400">11 parcelas = R$ 330,00 por padrinho. Parceiros escolhem o valor (mínimo R$ 50,00).</span>
+            <span className="mb-1.5 block text-sm font-semibold text-navy-800">Valor mensal do padrinho (R$)</span>
+            <div className="flex gap-2">
+              <input
+                type="number"
+                min="10"
+                max="1000"
+                step="0.01"
+                value={valorMensal}
+                placeholder={String(VALOR_PADRAO_PADRINHO)}
+                onChange={(e) => {
+                  setValorMensal(e.target.value)
+                  setSalvoValor('')
+                }}
+                className={`${inputCls} w-28`}
+              />
+              <BotaoSalvar estado={salvoValor} onClick={salvarValor}>
+                Salvar
+              </BotaoSalvar>
+            </div>
+            <span className="mt-1 block text-xs text-navy-400">
+              Padrão {formatBRL(VALOR_PADRAO_PADRINHO)}. {PARCELAS_KIT} parcelas = {formatBRL((novoValor > 0 ? novoValor : valorAtual) * PARCELAS_KIT)} por padrinho. Vale para as
+              novas adesões; parceiros escolhem o valor (mínimo R$ 50,00).
+            </span>
+            <AvisoSalvo estado={salvoValor}>✓ Valor salvo! As novas adesões já usam {formatBRL(valorAtual)}. As páginas do site podem levar uns 2 minutos para mostrar o valor novo.</AvisoSalvo>
           </div>
         </div>
         <div className="mt-5 flex flex-wrap items-end gap-3">

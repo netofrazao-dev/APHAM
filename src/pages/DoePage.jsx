@@ -9,7 +9,7 @@ import PagamentoOnline from '../components/store/PagamentoOnline'
 import ContagemRegressiva from '../components/doacao/ContagemRegressiva'
 import PixDireto from '../components/doacao/PixDireto'
 import { MP_PUBLIC_KEY } from '../lib/mercadopago'
-import { acaoDoacao, dadosCampanha, inicioPadrao, dataLonga, cpfMascara } from '../lib/doacao'
+import { acaoDoacao, dadosCampanha, inicioPadrao, dataLonga, cpfMascara, kitsInteiros, valorPadrinho, valorPorDia } from '../lib/doacao'
 import { doacao as contaApham } from '../data/content'
 import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
@@ -136,7 +136,7 @@ export default function DoePage() {
   const alvo = Date.parse(`${inicio}T00:00:00-03:00`)
   const [aberta, setAberta] = useState(() => Date.now() >= alvo)
   useEffect(() => setAberta(Date.now() >= alvo), [alvo])
-  const valor = dados?.campanha?.valor || 30
+  const valor = dados?.campanha?.valor || valorPadrinho(settings)
 
   return (
     <div className="min-h-screen bg-paper">
@@ -152,11 +152,12 @@ export default function DoePage() {
               Seja um colaborador <span className="text-amber-300">da APHAM!</span> 💛
             </h1>
             <p className="mt-5 max-w-2xl font-display text-xl font-bold text-white/90 sm:text-2xl">
-              Doando de R$ 1,00 até R$ 1,65 por dia, você muda a trajetória de uma criança ou de um jovem do Marajó.
+              {valorPorDia(valor) < 1.65 ? `Doando de ${formatBRL(valorPorDia(valor))} até R$ 1,65 por dia` : `Doando a partir de ${formatBRL(valorPorDia(valor))} por dia`}, você muda a trajetória de uma criança ou de
+              um jovem do Marajó.
             </p>
-            {aberta && online && dados && (
+            {aberta && online && kitsInteiros(dados?.kits) > 0 && (
               <p className="mt-6 inline-flex rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white ring-1 ring-white/15">
-                💛 {dados.padrinhos} {dados.padrinhos === 1 ? 'kit já tem padrinho' : 'kits já têm padrinho'}
+                💛 {kitsInteiros(dados.kits)} {kitsInteiros(dados.kits) === 1 ? 'kit já tem padrinho' : 'kits já têm padrinho'}
               </p>
             )}
             {!aberta && (

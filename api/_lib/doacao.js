@@ -64,7 +64,7 @@ export function campanha(settings = {}) {
   return {
     ano,
     dia: Math.min(Math.max(Number(settings.diaVencimento) || 10, 1), 28),
-    valor: Number(settings.valorPadrinho) || 30,
+    valor: Number(settings.valorPadrinho) > 0 ? Number(settings.valorPadrinho) : 30, // Admin → Apadrinhamento (padrão R$ 30)
     inicio,
     aberta: Date.now() >= Date.parse(`${inicio}T00:00:00-03:00`),
   }
@@ -188,6 +188,25 @@ export async function listarDoacoes() {
 }
 // Padrinho que conta na campanha (contadores do site).
 export const PADRINHO_ATIVO = ['ativa', 'atrasada', 'concluida']
+
+// Kits garantidos, proporcionais às parcelas (igual a src/lib/doacao.js →
+// kitsDaCampanha). Um kit = 11 parcelas: o padrinho do site conta
+// parcelasTotal ÷ 11 (quem entra em julho, 5/11); a doação de padrinho lançada
+// à mão no painel (tipo "manual") conta valor ÷ (11 × valor mensal).
+export const PARCELAS_KIT = 11
+export function kitsDaCampanha(doacoes, valorMensal = 30) {
+  const v = Number(valorMensal) > 0 ? Number(valorMensal) : 30
+  let parcelas = 0
+  for (const d of doacoes || []) {
+    if (!d || d.teste === true || d.teste === 'true') continue
+    if (d.tipo === 'mensal' && d.perfil !== 'parceiro' && PADRINHO_ATIVO.includes(d.status)) {
+      parcelas += Math.min(PARCELAS_KIT, Math.max(0, Number(d.parcelasTotal) || PARCELAS_KIT))
+    } else if (d.tipo === 'manual' && d.destino === 'padrinho') {
+      parcelas += Math.max(0, Number(d.valor) || 0) / v
+    }
+  }
+  return arred(parcelas / PARCELAS_KIT)
+}
 
 // O que o próprio doador vê (pelo link com o token). Sem e-mail, telefone, CPF ou token.
 export function publicoDoacao(row) {
