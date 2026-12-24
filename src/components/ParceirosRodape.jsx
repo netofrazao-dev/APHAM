@@ -1,4 +1,5 @@
 import { useStore } from '../store/StoreContext'
+import { foto, MINIATURA } from '../lib/foto'
 
 // Logos das empresas Parceiras do Projeto no rodapé, logo abaixo dos Apoiadores.
 // Cadastradas em Admin → Apadrinhamento → Parceiros do Projeto (settings.apoiadoresCampanha).
@@ -29,7 +30,7 @@ export default function ParceirosRodape() {
           const href = linkEmpresa(e.link)
           const logo = (
             <span className="flex h-24 w-full items-center justify-center rounded-2xl bg-white p-3 sm:h-28">
-              <img src={e.logo} alt={e.nome} title={e.nome} loading="lazy" className="max-h-full max-w-full object-contain" />
+              <img {...foto(e.logo, MINIATURA)} alt={e.nome} title={e.nome} loading="lazy" className="max-h-full max-w-full object-contain" />
             </span>
           )
           return (

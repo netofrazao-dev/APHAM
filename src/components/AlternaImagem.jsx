@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { foto, CARTAO_2 } from '../lib/foto'
 
 // Alterna entre imagens com efeito de transição (crossfade). Cada item:
 // { src, className } — o className define object-contain/cover e padding.
@@ -20,7 +21,7 @@ export default function AlternaImagem({ imagens, intervalo = 4500, className = '
       {lista.map((im, idx) => (
         <img
           key={idx}
-          src={im.src}
+          {...foto(im.src, CARTAO_2)}
           alt={alt}
           loading="lazy"
           decoding="async"

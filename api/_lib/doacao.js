@@ -1,5 +1,5 @@
 import crypto from 'node:crypto'
-import { sb } from './supabase.js'
+import { sb, lerTudo } from './supabase.js'
 import { lerOrder, normalizarOrder } from './mercadopago.js'
 import { reciboDoPagamento } from './recibo.js'
 import { enviarEmail, avisarApham } from './email.js'
@@ -184,7 +184,8 @@ export async function atualizar(row, patch) {
 }
 export const salvarDoacao = async (row, patch) => (await atualizar(row, patch)).row
 export async function listarDoacoes() {
-  return (await sb('doacoes_online?select=id,data&order=created_at.desc')) || []
+  // De 1000 em 1000 (o Supabase devolve no máximo 1000 por vez).
+  return await lerTudo('doacoes_online?select=id,data&order=created_at.desc,id.asc')
 }
 // Padrinho que conta na campanha (contadores do site).
 export const PADRINHO_ATIVO = ['ativa', 'atrasada', 'concluida']

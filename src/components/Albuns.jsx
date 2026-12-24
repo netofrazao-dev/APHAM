@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, Images } from 'lucide-react'
 import { albuns, fotosDoAlbum } from '../data/content'
 import Reveal from './Reveal'
+import { foto, CARTAO_3 } from '../lib/foto'
 
 // Cards dos álbuns na página Galeria (cada um abre /galeria/<slug>).
 export default function Albuns() {
@@ -29,7 +30,7 @@ export default function Albuns() {
                 >
                   <div className={`aspect-[16/10] overflow-hidden ${a.capaContain ? 'flex items-center justify-center bg-white p-6' : ''}`}>
                     <img
-                      src={a.capa}
+                      {...foto(a.capa, CARTAO_3)}
                       alt={a.titulo}
                       loading="lazy"
                       className={`transition-transform duration-500 group-hover:scale-105 ${a.capaContain ? 'max-h-full w-auto object-contain' : 'h-full w-full object-cover'}`}

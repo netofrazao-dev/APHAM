@@ -1,6 +1,7 @@
 import Navbar from './Navbar'
 import Footer from './Footer'
 import BackToTop from './BackToTop'
+import { foto, TELA_CHEIA } from '../lib/foto'
 
 // Layout das subpáginas (abertas pelo sumário): navbar sólida + cabeçalho + conteúdo.
 export default function PageShell({ eyebrow, titulo, descricao, acoes, children }) {
@@ -10,7 +11,7 @@ export default function PageShell({ eyebrow, titulo, descricao, acoes, children 
 
       <header className="relative overflow-hidden bg-navy-950 pt-28 pb-14 lg:pt-32 lg:pb-16">
         <img
-          src="/midia/marca/marajoara-dark.jpg"
+          {...foto("/midia/marca/marajoara-dark.jpg", TELA_CHEIA)}
           alt=""
           aria-hidden="true"
           className="absolute inset-0 h-full w-full object-cover opacity-25"

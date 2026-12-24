@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { ArrowLeft, ArrowUpRight, ClipboardList, Clock, ExternalLink, LayoutDashboard, LogOut, Package, PauseCircle, Store, Upload, Wallet, X, XCircle } from 'lucide-react'
 import { useStore } from '../../store/StoreContext'
 import { formatBRL } from '../../store/format'
-import { fileToOptimizedDataURL } from '../../store/images'
+import { prepararFoto } from '../../store/images'
 import { STATUS_LOJA, saldoDaLoja, urlLoja, variacoesTexto } from '../../store/lojas'
 import { statusInfo, statusCor } from '../../store/constants'
 import { rotuloEntrega } from '../../store/entrega'
@@ -64,12 +64,13 @@ function Login() {
 }
 
 function UploadImagem({ label, valor, onChange, largo }) {
+  const { usuario } = useStore()
   const [carregando, setCarregando] = useState(false)
   const handle = async (file) => {
     if (!file) return
     setCarregando(true)
     try {
-      onChange(await fileToOptimizedDataURL(file, largo ? 1400 : 600, 0.82))
+      onChange(await prepararFoto(file, largo ? 1400 : 600, 0.82, `lojas/${usuario?.id || 'sem-login'}`))
     } catch {
       alert('Não consegui processar a imagem.')
     } finally {
@@ -316,9 +317,16 @@ const ABAS = [
 ]
 
 export default function LojistaApp() {
-  const { minhaLoja, usuario, supabaseAtivo, sairLojista } = useStore()
+  const { minhaLoja, usuario, supabaseAtivo, sairLojista, abrindoLogin } = useStore()
   const [aba, setAba] = useState('resumo')
 
+  if (!minhaLoja && abrindoLogin) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-paper p-4">
+        <p className="text-sm font-semibold text-navy-600">Abrindo o login salvo neste aparelho…</p>
+      </div>
+    )
+  }
   if (!minhaLoja) {
     if (supabaseAtivo && usuario) {
       return (

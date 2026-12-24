@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Plus, Pencil, Trash2, X, Upload, ChevronUp, ChevronDown, Square, SquareStack, ExternalLink, Archive, ArchiveRestore } from 'lucide-react'
 import { useStore, novoId } from '../../store/StoreContext'
 import { novidadesSeed } from '../../store/seed'
-import { fileToOptimizedDataURL } from '../../store/images'
+import { prepararFoto } from '../../store/images'
 import { PageTitle, Card, Field, inputCls, btnAccent, btnGhost, btnPrimary } from './ui'
 import EditorBlocos, { limparBlocos } from './EditorBlocos'
 import { qtdNews } from '../../lib/novidades'
@@ -13,7 +13,7 @@ function Upload1({ value, onChange }) {
     if (!file) return
     setCarregando(true)
     try {
-      onChange(await fileToOptimizedDataURL(file))
+      onChange(await prepararFoto(file))
     } catch {
       alert('Não consegui processar a imagem.')
     } finally {

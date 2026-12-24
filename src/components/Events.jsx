@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import { MapPin, Calendar, Plus, Minus } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
 import { listaEventos } from '../lib/conteudo'
 import Reveal from './Reveal'
+import { foto, CARTAO_3 } from '../lib/foto'
 
 function EventCard({ ev, index }) {
   const [open, setOpen] = useState(false)
@@ -12,7 +12,7 @@ function EventCard({ ev, index }) {
       <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-soft transition-all duration-300 hover:shadow-lift">
         <div className="relative aspect-[16/10] overflow-hidden">
           <img
-            src={ev.img || '/midia/fotos/foto6.jpeg'}
+            {...foto(ev.img || '/midia/fotos/foto6.jpeg', CARTAO_3)}
             alt={ev.nome}
             loading="lazy"
             decoding="async"
@@ -50,21 +50,17 @@ function EventCard({ ev, index }) {
             </button>
           )}
 
-          <AnimatePresence initial={false}>
-            {open && (
-              <motion.div
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-                className="overflow-hidden"
-              >
-                <p className="mt-4 whitespace-pre-line border-t border-navy-100 pt-4 text-sm leading-relaxed text-ink/70">
-                  {ev.historia}
-                </p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {ev.historia && (
+            // Abre e fecha deslizando (0fr ↔ 1fr), sem biblioteca de animação.
+            <div
+              aria-hidden={!open}
+              className={`grid transition-[grid-template-rows,opacity] duration-[350ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+            >
+              <div className="overflow-hidden">
+                <p className="mt-4 whitespace-pre-line border-t border-navy-100 pt-4 text-sm leading-relaxed text-ink/70">{ev.historia}</p>
+              </div>
+            </div>
+          )}
         </div>
       </article>
     </Reveal>

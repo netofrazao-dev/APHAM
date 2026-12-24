@@ -35,6 +35,7 @@ async function optimizePhotos() {
   for (const f of files) {
     const ext = extname(f).toLowerCase()
     if (f.endsWith('logo-apham.png')) continue
+    if (/-\d+w\.(jpe?g|webp)$/i.test(f)) continue // versões menores (scripts/fotos-variantes.mjs)
     if (!['.jpg', '.jpeg'].includes(ext)) continue
     const before = (await stat(f)).size
     const buf = await readFile(f)

@@ -6,6 +6,7 @@ import { formatarCep } from '../../store/entrega'
 import { buscarFrete, prazoTexto } from '../../store/frete'
 import { formatBRL } from '../../store/format'
 import { PageTitle, Card, Field, inputCls, btnPrimary, btnGhost } from './ui'
+import MoverFotos from './MoverFotos'
 
 // Iguais aos de api/_lib/frete.js (o servidor usa estes quando o campo está vazio).
 const PACOTE_PADRAO = { peso: 0.3, altura: 4, largura: 20, comprimento: 30 }
@@ -388,6 +389,8 @@ export default function SettingsAdmin() {
             : 'Ainda não conectado (rodando só neste navegador). As variáveis do Supabase são configuradas no deploy.'}
         </p>
       </Card>
+
+      {supabaseAtivo && <MoverFotos />}
 
       {supabaseAtivo ? (
         <Card className="mt-6">

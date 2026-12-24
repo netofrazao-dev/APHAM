@@ -4,7 +4,7 @@ import { useStore, slugify, novoId } from '../../store/StoreContext'
 import { formatBRL, precoFinal } from '../../store/format'
 import { chaveVariacao, tipoExtra, arred } from '../../store/lojas'
 import { useSalvarConferindo, AvisoSalvo } from './SalvarConferindo'
-import { fileToOptimizedDataURL } from '../../store/images'
+import { prepararFoto } from '../../store/images'
 import ProductImage from '../../components/store/ProductImage'
 import { PageTitle, Card, Field, inputCls, btnAccent, btnGhost, btnPrimary, btnDanger } from './ui'
 
@@ -42,7 +42,9 @@ const numeroOuNulo = (v) => (v === '' || v == null || !(Number(v) > 0) ? null : 
 // Sem `loja`: painel da APHAM (todos os produtos, com filtro por loja).
 // Com `loja`: área do lojista (só os produtos dele, preço = valor que ele recebe).
 export default function ProductsAdmin({ loja = null }) {
-  const { produtos: todos, categorias, saveProduto, deleteProduto, lojas, comissao, fatorCartao, descontoPix } = useStore()
+  const { produtos: todos, categorias, saveProduto, deleteProduto, lojas, comissao, fatorCartao, descontoPix, usuario } = useStore()
+  // O lojista só pode enviar fotos para a pasta dele no Storage (supabase/fotos-storage.sql).
+  const pastaFotos = loja ? `lojas/${usuario?.id || 'sem-login'}` : 'painel'
   const [filtroLoja, setFiltroLoja] = useState('todas')
   const nomeLoja = (id) => lojas.find((l) => l.id === id)?.nome || 'Loja parceira'
   const produtos = loja
@@ -78,7 +80,7 @@ export default function ProductsAdmin({ loja = null }) {
     setEnviando(true)
     try {
       const urls = []
-      for (const f of files) urls.push(await fileToOptimizedDataURL(f))
+      for (const f of files) urls.push(await prepararFoto(f, 900, 0.75, pastaFotos))
       setForm((f) => ({ ...f, imagens: [...(f.imagens || []), ...urls] }))
     } catch {
       alert('Não consegui processar uma das imagens. Tente outra.')

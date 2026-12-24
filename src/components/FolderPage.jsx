@@ -24,6 +24,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageShell from './PageShell'
 import Reveal from './Reveal'
+import { foto, CARTAO_2, CONTEUDO, MINIATURA } from '../lib/foto'
 
 // Layout das páginas montadas a partir de um folder/documento (Marajó Solidário,
 // Documentário, Cooperativa, Reconhecimentos…). O conteúdo de cada página fica em
@@ -258,7 +259,7 @@ function Apresentacao({ b }) {
             Math.abs(n - i) <= 1 || Math.abs(n - i) === total - 1 ? (
               <img
                 key={sl.src}
-                src={sl.src}
+                {...foto(sl.src, CONTEUDO)}
                 alt={n === i ? `Slide ${n + 1}: ${sl.titulo}` : ''}
                 aria-hidden={n !== i}
                 className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-300 ${
@@ -292,7 +293,7 @@ function Apresentacao({ b }) {
                 n === i ? 'ring-cyan-500' : 'opacity-60 ring-transparent hover:opacity-100'
               }`}
             >
-              <img src={sl.mini} alt="" loading="lazy" className="aspect-video w-full object-cover" />
+              <img {...foto(sl.mini, MINIATURA)} alt="" loading="lazy" className="aspect-video w-full object-cover" />
             </button>
           ))}
         </div>
@@ -438,7 +439,7 @@ function Bloco({ b }) {
         <Reveal>
           {b.titulo && <Titulo className="mb-6 text-center">{b.titulo}</Titulo>}
           <figure className="overflow-hidden rounded-2xl bg-white shadow-lift">
-            <img src={b.src} alt={b.legenda || ''} loading="lazy" className="w-full object-cover" />
+            <img {...foto(b.src, CONTEUDO, { dimensoes: true })} alt={b.legenda || ''} loading="lazy" className="w-full object-cover" />
             {b.legenda && <figcaption className="px-5 py-4 text-center text-sm text-ink/70">{b.legenda}</figcaption>}
           </figure>
         </Reveal>
@@ -459,12 +460,12 @@ function Bloco({ b }) {
             {b.fotos ? (
               <div className="grid h-64 grid-cols-2 grid-rows-2 gap-2">
                 {b.fotos.map((src) => (
-                  <img key={src} src={src} alt="" loading="lazy" className="h-full w-full rounded-xl object-cover" />
+                  <img key={src} {...foto(src, CARTAO_2)} alt="" loading="lazy" className="h-full w-full rounded-xl object-cover" />
                 ))}
               </div>
             ) : (
               <div className="flex h-56 items-center justify-center rounded-2xl bg-navy-50 p-4">
-                <img src={b.img} alt={b.titulo} loading="lazy" className="max-h-full w-auto object-contain" />
+                <img {...foto(b.img, MINIATURA)} alt={b.titulo} loading="lazy" className="max-h-full w-auto object-contain" />
               </div>
             )}
             <div className="text-center md:text-left">
@@ -537,7 +538,7 @@ export default function FolderPage({ dados: d, topo, extra, depois }) {
               }`}
             >
               <img
-                src={d.capa.img}
+                {...foto(d.capa.img, CONTEUDO)}
                 alt={d.capa.alt}
                 className={d.capa.cheia ? 'max-h-[28rem] w-full object-cover object-center' : 'mx-auto max-h-80 w-auto max-w-full object-contain'}
               />
@@ -643,7 +644,7 @@ export default function FolderPage({ dados: d, topo, extra, depois }) {
                         rel="noopener noreferrer"
                         className="block overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-lift transition-transform duration-300 hover:-translate-y-1"
                       >
-                        <img src={src} alt={`${d.titulo} — página ${i + 1}`} loading="lazy" className="w-full" />
+                        <img {...foto(src, CONTEUDO, { dimensoes: true })} alt={`${d.titulo} — página ${i + 1}`} loading="lazy" className="w-full" />
                       </a>
                     </Reveal>
                   ))}

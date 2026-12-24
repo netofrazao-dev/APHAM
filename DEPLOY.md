@@ -184,6 +184,20 @@ apague essa variável.
    vê a lista. Rode o script **depois** de publicar o site novo (o site antigo lia os cupons
    direto do banco). Rodar de novo não tem problema.
 
+## 2.6) Fotos do painel no armazenamento (rodar uma vez)
+
+1. Abra **SQL Editor → New query**, cole TODO o conteúdo de
+   [`supabase/fotos-storage.sql`](supabase/fotos-storage.sql) e clique em **Run**. Ele cria
+   o espaço de fotos `fotos` (em **Storage**) e as permissões: o admin envia qualquer foto;
+   o lojista, só na pasta dele; todo mundo vê. Rodar de novo não tem problema.
+2. Em **/admin → Configurações → Fotos no armazenamento**, clique em **Conferir fotos** e
+   depois em **Mover … fotos para o armazenamento**. Não feche a página até aparecer
+   "Pronto". As fotos antigas ficavam dentro dos dados (texto) e todo visitante baixava
+   todas ao abrir o site; agora cada página baixa só as fotos que mostra.
+3. Daí em diante, as fotos enviadas pelo painel e pela área do lojista já vão direto para o
+   armazenamento. Se o SQL não tiver sido rodado, a foto continua funcionando (fica dentro
+   dos dados, como antes) e o painel mostra um aviso amarelo.
+
 ---
 
 ## 3) E-mail automático (Resend)

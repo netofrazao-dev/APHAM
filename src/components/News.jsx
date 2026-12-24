@@ -4,6 +4,7 @@ import { Radio, PlayCircle, ArrowUpRight } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
 import Reveal from './Reveal'
 import Stories from './Stories'
+import { foto, CARTAO_3 } from '../lib/foto'
 
 // Mídia do card: uma foto, ou duas (ou mais) que se alternam com efeito de
 // transição (crossfade). Use `imgs: [a, b]` na novidade para o efeito de 2 fotos.
@@ -23,7 +24,7 @@ function CardMedia({ item }) {
         {imgs.map((src, i) => (
           <img
             key={i}
-            src={src}
+            {...foto(src, CARTAO_3)}
             alt={item.titulo}
             loading="lazy"
             decoding="async"
@@ -37,7 +38,7 @@ function CardMedia({ item }) {
 
   return (
     item.img && (
-      <img src={item.img} alt={item.titulo} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+      <img {...foto(item.img, CARTAO_3)} alt={item.titulo} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
     )
   )
 }

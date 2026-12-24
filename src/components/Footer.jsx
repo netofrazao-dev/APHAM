@@ -8,6 +8,7 @@ import MarajoaraBand from './MarajoaraBand'
 import Patrocinadores from './Patrocinadores'
 import ParceirosRodape from './ParceirosRodape'
 import CreditoDev from './CreditoDev'
+import { foto, MINIATURA } from '../lib/foto'
 
 export default function Footer() {
   const { settings } = useStore()
@@ -28,7 +29,7 @@ export default function Footer() {
               da juventude em {site.cidade}, {site.estado}.
             </p>
             <img
-              src="/midia/marca/assinatura-branca-dark.jpg"
+              {...foto("/midia/marca/assinatura-branca-dark.jpg", MINIATURA)}
               alt=""
               aria-hidden="true"
               loading="lazy"

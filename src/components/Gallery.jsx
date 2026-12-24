@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { galeria as galeriaGeral } from '../data/content'
 import Reveal from './Reveal'
+import { foto, MINIATURA, TELA_CHEIA } from '../lib/foto'
 
 // Grade de fotos com visualização em tela cheia. Sem props, mostra a galeria geral;
 // os álbuns (/galeria/:slug) passam as próprias fotos e textos.
@@ -57,7 +58,7 @@ export default function Gallery({
                 }`}
               >
                 <img
-                  src={g.img}
+                  {...foto(g.img, MINIATURA)}
                   alt={g.legenda}
                   loading="lazy"
                   decoding="async"
@@ -102,7 +103,7 @@ export default function Gallery({
           </button>
           <figure className="max-h-[85vh] max-w-4xl" onClick={(e) => e.stopPropagation()}>
             <img
-              src={galeria[idx].img}
+              {...foto(galeria[idx].img, TELA_CHEIA)}
               alt={galeria[idx].legenda}
               className="max-h-[78vh] w-auto rounded-xl object-contain"
             />

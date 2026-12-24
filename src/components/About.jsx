@@ -2,6 +2,7 @@ import { ShieldCheck, CalendarDays, Target, Flag } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
 import { conteudoSobre } from '../lib/conteudo'
 import Reveal from './Reveal'
+import { foto, CARTAO_2 } from '../lib/foto'
 
 const destaqueIcons = [CalendarDays, ShieldCheck]
 
@@ -16,7 +17,7 @@ export default function About() {
             <div className="relative">
               <div className="overflow-hidden rounded-3xl shadow-lift">
                 <img
-                  src="/midia/fotos/foto6.jpeg"
+                  {...foto("/midia/fotos/foto6.jpeg", CARTAO_2)}
                   alt="Oficina pedagógica de iniciação ao handebol da APHAM"
                   loading="lazy"
                   decoding="async"

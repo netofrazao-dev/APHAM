@@ -59,6 +59,18 @@ function avisarFalha(table, motivo, acao = 'salvar') {
   }
 }
 
+// Foto que não foi para o Storage e ficou dentro dos dados (ver images.js): a
+// gravação funciona, mas o site fica mais pesado. Aviso amarelo, não vermelho.
+export function avisarFotoNosDados(motivo) {
+  const texto = `A foto foi guardada dentro dos dados, porque não deu para enviá-la ao armazenamento de fotos. ${motivo}`
+  console.warn(texto)
+  try {
+    ouvinteFalha?.({ texto, table: 'fotos', leve: true, quando: Date.now() })
+  } catch {
+    /* o aviso nunca derruba a gravação */
+  }
+}
+
 // A cópia local do catálogo não tem as fotos grandes (ver cacheLocal.js): o que
 // saiu dela nunca vai para o banco, senão as fotos de verdade seriam apagadas.
 function semFotoDeCache(item, onde) {
@@ -67,16 +79,31 @@ function semFotoDeCache(item, onde) {
   return false
 }
 
+// O Supabase devolve no máximo 1000 linhas por consulta: passando disso, o
+// resto sumia da lista sem aviso. Aqui lê de 1000 em 1000 até acabar.
+// `montar()` cria a consulta (com uma ordem estável); devolve null em erro.
+async function lerPaginas(montar, por = 1000) {
+  const linhas = []
+  for (let de = 0; de < 100000; de += por) {
+    const { data, error } = await montar().range(de, de + por - 1)
+    if (error) return null
+    linhas.push(...(data || []))
+    if (!data || data.length < por) break
+  }
+  return linhas
+}
+
 // Lê todos os registros de uma tabela (retorna array de objetos) ou null em erro.
 // orderBy: coluna opcional para ordenar de forma estável (ex.: 'created_at').
 export async function sbSelect(table, orderBy) {
   if (!on()) return null
   try {
-    let q = supabase.from(table).select('data')
-    if (orderBy) q = q.order(orderBy, { ascending: true })
-    const { data, error } = await q
-    if (error) return null
-    return (data || []).map((r) => r.data)
+    const linhas = await lerPaginas(() => {
+      let q = supabase.from(table).select('data')
+      if (orderBy) q = q.order(orderBy, { ascending: true })
+      return q.order('id')
+    })
+    return linhas && linhas.map((r) => r.data)
   } catch {
     return null
   }
@@ -216,7 +243,8 @@ export async function sbSeedAll({ produtos, categorias, cupons, novidades, stori
 export async function sbSelectProdutos() {
   if (!on()) return null
   try {
-    const { data, error } = await supabase.from('produtos').select('data, loja_id')
+    const data = await lerPaginas(() => supabase.from('produtos').select('data, loja_id').order('id'))
+    const error = !data
     if (error) {
       // Banco ainda sem a coluna loja_id (script das lojas não rodado): lê do jeito antigo.
       return sbSelect('produtos')
@@ -246,7 +274,8 @@ const lojaDaLinha = (r) => ({ ...(r.data || {}), id: r.id, dono: r.dono, status:
 export async function sbSelectLojas() {
   if (!on()) return null
   try {
-    const { data, error } = await supabase.from('lojas').select('id, dono, status, data, created_at').order('created_at')
+    const data = await lerPaginas(() => supabase.from('lojas').select('id, dono, status, data, created_at').order('created_at').order('id'))
+    const error = !data
     if (error) return null
     return (data || []).map(lojaDaLinha)
   } catch {
@@ -269,7 +298,8 @@ export async function sbUpdateLoja(id, patch) {
 export async function sbSelectRepasses() {
   if (!on()) return null
   try {
-    const { data, error } = await supabase.from('repasses').select('id, loja_id, valor, data, created_at').order('created_at', { ascending: false })
+    const data = await lerPaginas(() => supabase.from('repasses').select('id, loja_id, valor, data, created_at').order('created_at', { ascending: false }).order('id'))
+    const error = !data
     if (error) return null
     return (data || []).map((r) => ({ ...(r.data || {}), id: r.id, lojaId: r.loja_id, valor: Number(r.valor), criadoEm: r.created_at }))
   } catch {

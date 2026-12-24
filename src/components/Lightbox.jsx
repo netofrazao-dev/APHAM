@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { motion } from 'framer-motion'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { foto, TELA_CHEIA } from '../lib/foto'
 
 // Fotos em tela cheia: setas, teclado, deslizar no celular e faixa de miniaturas.
 // itens: [{ img, mini, legenda, grupo }] — `grupo` aparece ao lado do contador.
@@ -75,15 +75,12 @@ export default function Lightbox({ itens, idx, onChange, onClose }) {
           if (Math.abs(dx) > 50) ir(dx < 0 ? 1 : -1)
         }}
       >
-        <motion.img
+        <img
           key={idx}
-          src={atual.img}
+          {...foto(atual.img, TELA_CHEIA)}
           alt={atual.legenda}
-          initial={{ opacity: 0, scale: 0.98 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.25, ease: 'easeOut' }}
           onClick={parar}
-          className="max-h-full max-w-full select-none rounded-xl object-contain shadow-lift"
+          className="max-h-full max-w-full animate-foto-entra select-none rounded-xl object-contain shadow-lift"
           draggable={false}
         />
         {total > 1 && (
@@ -132,7 +129,7 @@ export default function Lightbox({ itens, idx, onChange, onClose }) {
                   i === idx ? 'opacity-100 ring-cyan-400' : 'opacity-45 ring-transparent hover:opacity-90'
                 }`}
               >
-                <img src={f.mini || f.img} alt="" loading="lazy" className="h-full w-full object-cover" />
+                <img {...foto(f.mini || f.img, '96px')} alt="" loading="lazy" className="h-full w-full object-cover" />
               </button>
             ))}
           </div>

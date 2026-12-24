@@ -4,6 +4,7 @@ import PageShell from '../components/PageShell'
 import StoryViewer from '../components/StoryViewer'
 import { useStore } from '../store/StoreContext'
 import Reveal from '../components/Reveal'
+import { foto, CARTAO_3 } from '../lib/foto'
 
 export default function PostsAnteriores() {
   const { stories, newsAntigas } = useStore()
@@ -35,7 +36,7 @@ export default function PostsAnteriores() {
                     <div className="relative aspect-[4/5] overflow-hidden bg-navy-100">
                       {(n.img || n.imgs?.[0]) && (
                         <img
-                          src={n.img || n.imgs[0]}
+                          {...foto(n.img || n.imgs[0], CARTAO_3)}
                           alt={n.titulo}
                           loading="lazy"
                           decoding="async"
@@ -63,7 +64,7 @@ export default function PostsAnteriores() {
                   >
                     <div className="relative aspect-[4/5] overflow-hidden bg-navy-100">
                       <img
-                        src={s.img}
+                        {...foto(s.img, '80px')}
                         alt={s.titulo}
                         loading="lazy"
                         decoding="async"

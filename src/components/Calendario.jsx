@@ -5,6 +5,7 @@ import { calendario } from '../data/content'
 import { useStore } from '../store/StoreContext'
 import { MESES, MESES_CURTOS, corDe, parseData, isoLocal, ocorrenciasPorDia } from '../lib/agenda'
 import Reveal from './Reveal'
+import { foto, TELA_CHEIA } from '../lib/foto'
 
 // Faixa "Próximos eventos" da home, de canto a canto: os próximos eventos em
 // colunas + minicalendário com bolinhas nos dias que têm evento (clicar num dia
@@ -106,7 +107,7 @@ export default function Calendario() {
   return (
     <section id="calendario" className="relative overflow-hidden py-20 lg:py-24">
       {/* Fundo: foto do ginásio com camada azul da marca */}
-      <img src="/midia/eventos/ginasio-melgaco.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover" />
+      <img {...foto("/midia/eventos/ginasio-melgaco.jpg", TELA_CHEIA)} alt="" aria-hidden="true" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
       <div className="absolute inset-0 bg-gradient-to-br from-navy-900/95 via-navy-800/90 to-cyan-700/80" />
       <div className="absolute inset-0 dot-grid opacity-10" />
       {/* Funde a parte de baixo com a faixa das Lives, que vem logo depois */}

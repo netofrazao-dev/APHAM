@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { X, ChevronLeft, ChevronRight } from 'lucide-react'
+import { foto, TELA_CHEIA } from '../lib/foto'
 
 // Visualizador em tela cheia das publicações "Mais Antigas" (storys).
 export default function StoryViewer({ index, stories, onClose, onNav }) {
@@ -33,7 +34,7 @@ export default function StoryViewer({ index, stories, onClose, onNav }) {
         <ChevronLeft className="h-6 w-6" />
       </button>
       <figure className="max-h-[85vh] w-full max-w-sm" onClick={(e) => e.stopPropagation()}>
-        <img src={s.img} alt={s.titulo} className="max-h-[80vh] w-full rounded-2xl object-cover" />
+        <img {...foto(s.img, TELA_CHEIA)} alt={s.titulo} className="max-h-[80vh] w-full rounded-2xl object-cover" />
         <figcaption className="mt-3 text-center font-display text-base font-semibold text-white">{s.titulo}</figcaption>
       </figure>
       <button type="button" aria-label="Próximo" onClick={(e) => { e.stopPropagation(); onNav(1) }} className="absolute right-3 inline-flex h-12 w-12 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-6">

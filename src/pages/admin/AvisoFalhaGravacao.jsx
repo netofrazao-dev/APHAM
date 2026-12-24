@@ -7,6 +7,19 @@ import { useStore } from '../../store/StoreContext'
 export default function AvisoFalhaGravacao() {
   const { falhaGravacao, limparFalhaGravacao } = useStore()
   if (!falhaGravacao) return null
+  // Foto que ficou dentro dos dados: salvou, só deixa o site mais pesado.
+  if (falhaGravacao.leve)
+    return (
+      <div role="status" className="sticky top-0 z-40 mb-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900 shadow-sm print:hidden">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+          <p className="min-w-0 flex-1">{falhaGravacao.texto}</p>
+          <button type="button" onClick={limparFalhaGravacao} className="rounded-lg p-1 text-amber-600 hover:bg-amber-100" aria-label="Fechar aviso">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+    )
   return (
     <div role="alert" className="sticky top-0 z-40 mb-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800 shadow-sm print:hidden">
       <div className="flex items-start gap-3">

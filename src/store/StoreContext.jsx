@@ -9,7 +9,7 @@ import {
   cuponsSeed,
 } from './seed'
 import { livesNovas } from '../data/content'
-import { isSupabaseEnabled, supabase } from '../lib/supabaseClient'
+import { isSupabaseEnabled, carregarLogin, quandoLoginCarregar, temLoginSalvo } from '../lib/supabaseClient'
 import * as sb from './sync'
 import { tituloYoutube } from '../lib/youtube'
 import { conferirCupom } from '../lib/mercadopago'
@@ -114,6 +114,18 @@ export function novoId(prefixo = 'id') {
   return `${prefixo}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 }
 
+// Valores do contexto que dependem de uma parte do banco (grupo). Quem lê um
+// deles faz o grupo ser buscado; o resto do site não baixa o que não mostra.
+// O carrinho (cart, cartTotal) pede a loja para acompanhar os preços atuais.
+const SOB_DEMANDA = [
+  ...['produtos', 'categorias', 'produtosVitrine', 'lojas', 'lojasAprovadas', 'lojasPorId', 'minhaLoja', 'marketplaceOk', 'cart', 'cartTotal'].map((k) => [k, ['loja']]),
+  ...['novidades', 'stories', 'lives'].map((k) => [k, ['conteudo']]),
+  // A novidade da loja mostra as fotos dos produtos à venda: com 'news', a loja
+  // só é buscada se houver uma novidade assim (ver o efeito junto de newsAtuais).
+  ...['newsAtuais', 'newsAntigas'].map((k) => [k, ['conteudo', 'news']]),
+  ['painelDoacoes', ['doacoes']],
+]
+
 const StoreCtx = createContext(null)
 export function useStore() {
   const ctx = useContext(StoreCtx)
@@ -162,6 +174,9 @@ export function StoreProvider({ children }) {
   // Situação da conferência "é admin?" depois do login: null (nada a dizer),
   // 'verificando', 'erro' (não deu para saber) ou 'nao' (conta sem acesso).
   const [checagemAdmin, setChecagemAdmin] = useState(null)
+  // Login salvo no navegador ainda abrindo (o cliente de login está baixando):
+  // o painel mostra "Abrindo…" em vez do formulário de entrar.
+  const [abrindoLogin, setAbrindoLogin] = useState(() => isSupabaseEnabled && temLoginSalvo())
   const aplicarSessaoRef = useRef(null)
   const [isAdmin, setIsAdmin] = useState(() => {
     if (isSupabaseEnabled) return false
@@ -177,28 +192,67 @@ export function StoreProvider({ children }) {
   useEffect(() => sb.quandoFalharGravacao(setFalhaGravacao), [])
   const limparFalhaGravacao = useCallback(() => setFalhaGravacao(null), [])
 
-  // ----- Supabase: hidrata o conteúdo público ao abrir -----
+  // ----- Supabase: conteúdo público, só o que a página usa -----
+  // Cada parte vem do banco quando alguma tela lê (ver SOB_DEMANDA, no fim):
+  // a página de doação não baixa a loja nem as novidades. As configurações
+  // vêm sempre (todas as páginas usam).
+  const gruposPedidos = useRef(new Set())
+  const [grupos, setGrupos] = useState(() => new Set())
+  const pedirGrupo = useCallback((g) => {
+    if (!isSupabaseEnabled || gruposPedidos.current.has(g)) return
+    gruposPedidos.current.add(g)
+    // Fora da renderização de quem pediu (o pedido nasce lendo o valor).
+    queueMicrotask(() => setGrupos(new Set(gruposPedidos.current)))
+  }, [])
+  const settingsDoBanco = useRef(null)
+  const lerSettingsDoBanco = useCallback(() => (settingsDoBanco.current ||= sb.sbSelectSettings()), [])
+  const usuarioIdRef = useRef(null)
+  usuarioIdRef.current = usuario?.id || null
+  const querLoja = grupos.has('loja')
+  const querConteudo = grupos.has('conteudo')
+  const querDoacoes = grupos.has('doacoes')
+
   useEffect(() => {
     if (!isSupabaseEnabled) return
     let alive = true
+    lerSettingsDoBanco().then((setg) => alive && setg && setSettings((s) => limparSettings({ ...s, ...setg })))
+    return () => {
+      alive = false
+    }
+  }, [lerSettingsDoBanco, setSettings])
+
+  // Loja: produtos, categorias e lojas parceiras.
+  useEffect(() => {
+    if (!isSupabaseEnabled || !querLoja) return
+    let alive = true
     ;(async () => {
-      sb.sbDoacoesPublicas().then((r) => alive && r && setDoacoesRemoto(r))
-      const lj = await sb.sbSelectLojas()
+      const [lj, prod, cat] = await Promise.all([sb.sbSelectLojas(), sb.sbSelectProdutos(), sb.sbSelect('categorias')])
       if (!alive) return
       setMarketplaceOk(!!lj)
-      if (lj) setLojas(lj)
-      const prod = await sb.sbSelectProdutos()
-      if (!alive || !prod || prod.length === 0) return // banco ainda vazio: mantém o seed
-      setProdutos(prod)
-      const [cat, nov, sto, liv, setg] = await Promise.all([
-        sb.sbSelect('categorias'),
-        sb.sbSelect('novidades', 'created_at'),
-        sb.sbSelect('stories'),
-        sb.sbSelect('lives'),
-        sb.sbSelectSettings(),
-      ])
-      if (!alive) return
+      // Lido antes do login terminar, só vem as lojas aprovadas: não apaga a
+      // loja em análise que a leitura do lojista logado já trouxe.
+      if (lj)
+        setLojas((atual) => {
+          if (!usuarioIdRef.current) return lj
+          const ids = new Set(lj.map((l) => l.id))
+          return [...lj, ...atual.filter((l) => !ids.has(l.id) && l.status !== 'aprovada')]
+        })
+      // Banco ainda vazio: mantém o conteúdo de exemplo do site.
+      if (prod && prod.length) setProdutos(prod)
       if (cat && cat.length) setCategorias(cat)
+    })()
+    return () => {
+      alive = false
+    }
+  }, [querLoja, setLojas, setProdutos, setCategorias])
+
+  // Novidades, stories e jogos (lives).
+  useEffect(() => {
+    if (!isSupabaseEnabled || !querConteudo) return
+    let alive = true
+    ;(async () => {
+      const [nov, sto, liv, setg] = await Promise.all([sb.sbSelect('novidades', 'created_at'), sb.sbSelect('stories'), sb.sbSelect('lives'), lerSettingsDoBanco()])
+      if (!alive) return
       // Só troca pelo banco se houver conteúdo lá (senão mantém o seed do site).
       if (nov && nov.length) setNovidades(nov.map(limparNovidade))
       if (sto && sto.length) setStories(sto)
@@ -208,12 +262,21 @@ export function StoreProvider({ children }) {
         const extras = livesNovas.filter((n) => !liv.some((l) => l.id === n.id) && !removidas.includes(n.id))
         setLives([...extras, ...liv])
       }
-      if (setg) setSettings((s) => limparSettings({ ...s, ...setg }))
     })()
     return () => {
       alive = false
     }
-  }, [setProdutos, setCategorias, setNovidades, setStories, setLives, setSettings])
+  }, [querConteudo, lerSettingsDoBanco, setNovidades, setStories, setLives])
+
+  // Painel público da Lei de Incentivo.
+  useEffect(() => {
+    if (!isSupabaseEnabled || !querDoacoes) return
+    let alive = true
+    sb.sbDoacoesPublicas().then((r) => alive && r && setDoacoesRemoto(r))
+    return () => {
+      alive = false
+    }
+  }, [querDoacoes])
 
   // ----- Supabase: sessão (admin ou lojista) -----
   useEffect(() => {
@@ -240,11 +303,27 @@ export function StoreProvider({ children }) {
       setChecagemAdmin(r === null ? 'erro' : r ? null : 'nao')
     }
     aplicarSessaoRef.current = aplicar
-    supabase.auth.getSession().then(({ data }) => aplicar(data.session))
-    // setTimeout: não chamar o Supabase de dentro do próprio aviso de login.
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => setTimeout(() => aplicar(session), 0))
+    // O login (cliente completo do Supabase) só é baixado no painel, na área do
+    // lojista e no cadastro de lojas, ou se o navegador já tem um login salvo.
+    // Até lá ninguém está logado. Quando ele carregar, a sessão passa a valer.
+    let sub = null
+    const ligar = (cliente) => {
+      if (!alive || sub) return
+      cliente.auth
+        .getSession()
+        .then(({ data }) => {
+          if (alive) setAbrindoLogin(false)
+          return aplicar(data.session)
+        })
+        .catch(() => alive && setAbrindoLogin(false))
+      // setTimeout: não chamar o Supabase de dentro do próprio aviso de login.
+      sub = cliente.auth.onAuthStateChange((_e, session) => setTimeout(() => aplicar(session), 0)).data
+    }
+    const cancelar = quandoLoginCarregar(ligar)
+    if (temLoginSalvo()) carregarLogin().catch(() => alive && setAbrindoLogin(false))
     return () => {
       alive = false
+      cancelar()
       sub?.subscription?.unsubscribe?.()
     }
   }, [])
@@ -703,7 +782,8 @@ export function StoreProvider({ children }) {
   const login = useCallback(async (email, password) => {
     if (!isSupabaseEnabled) return false
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
+      const cliente = await carregarLogin()
+      const { error } = await cliente.auth.signInWithPassword({ email, password })
       return !error
     } catch {
       return false
@@ -711,13 +791,14 @@ export function StoreProvider({ children }) {
   }, [])
   const conferirAdminDeNovo = useCallback(async () => {
     if (!isSupabaseEnabled) return
-    const { data } = await supabase.auth.getSession()
+    const cliente = await carregarLogin()
+    const { data } = await cliente.auth.getSession()
     await aplicarSessaoRef.current?.(data.session)
   }, [])
   const logout = useCallback(async () => {
     if (isSupabaseEnabled) {
       try {
-        await supabase.auth.signOut()
+        await (await carregarLogin()).auth.signOut()
       } catch {
         /* ignore */
       }
@@ -771,6 +852,11 @@ export function StoreProvider({ children }) {
   }, [produtos, pct, fator, setCart])
   // APHAM News (as mais recentes) e Mais Antigas (o resto + as arquivadas).
   // A novidade da loja ganha as fotos dos produtos à venda.
+  const querNews = grupos.has('news')
+  const temVitrineLoja = novidades.some((n) => n.vitrineLoja)
+  useEffect(() => {
+    if (querNews && temVitrineLoja) pedirGrupo('loja')
+  }, [querNews, temVitrineLoja, pedirGrupo])
   const { noNews: newsAtuais, antigas: newsAntigas } = useMemo(() => {
     const { noNews, antigas } = dividirNovidades(novidades, qtdNews(settings))
     const fotos = (n) => comFotosDaLoja(n, produtosVitrine)
@@ -804,7 +890,14 @@ export function StoreProvider({ children }) {
         return { ok: true, confirmarEmail: false }
       }
       if (!marketplaceOk) return { ok: false, erro: 'O cadastro de lojas ainda não está disponível.' }
-      const { data, error } = await supabase.auth.signUp({ email, password: senha, options: { data: { lojaPendente: loja } } })
+      let resp
+      try {
+        const cliente = await carregarLogin()
+        resp = await cliente.auth.signUp({ email, password: senha, options: { data: { lojaPendente: loja } } })
+      } catch {
+        return { ok: false, erro: 'Sem conexão. Confira a internet e tente de novo.' }
+      }
+      const { data, error } = resp
       if (error) {
         const msg = /registered|already/i.test(error.message) ? 'Este e-mail já tem cadastro. Entre pela área do lojista.' : 'Não foi possível criar o cadastro. Confira os dados e tente de novo.'
         return { ok: false, erro: msg }
@@ -843,7 +936,7 @@ export function StoreProvider({ children }) {
   const sairLojista = useCallback(async () => {
     if (isSupabaseEnabled) {
       try {
-        await supabase.auth.signOut()
+        await (await carregarLogin()).auth.signOut()
       } catch {
         /* ignora */
       }
@@ -981,6 +1074,7 @@ export function StoreProvider({ children }) {
     cartTotal,
     isAdmin,
     checagemAdmin,
+    abrindoLogin,
     falhaGravacao,
     limparFalhaGravacao,
     conferirAdminDeNovo,
@@ -1047,6 +1141,19 @@ export function StoreProvider({ children }) {
     exportData,
     importData,
     resetData,
+  }
+
+  // Partes que só vêm do banco quando alguma tela lê: ler o valor pede o grupo.
+  for (const [chave, gs] of SOB_DEMANDA) {
+    const v = value[chave]
+    Object.defineProperty(value, chave, {
+      enumerable: true,
+      configurable: true,
+      get() {
+        gs.forEach(pedirGrupo)
+        return v
+      },
+    })
   }
 
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>

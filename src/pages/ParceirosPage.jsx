@@ -13,6 +13,7 @@ import { dadosCampanha, inicioPadrao, dataLonga, valorPadrinho } from '../lib/do
 import { doacao as contaApham, site } from '../data/content'
 import { formatBRL } from '../store/format'
 import { useStore } from '../store/StoreContext'
+import { foto, TELA_CHEIA } from '../lib/foto'
 
 // /parceiros — programa "Parceiros do Projeto" (textos da APHAM): empresas que
 // apoiam o Projeto com doações recorrentes para a merenda e os materiais
@@ -70,7 +71,7 @@ export default function ParceirosPage() {
 
       {/* 🤝 Parceiros do Projeto */}
       <header className="relative overflow-hidden bg-navy-950 pb-16 pt-28 lg:pb-24 lg:pt-36">
-        <img src="/midia/eventos/campeoes-trofeu.jpg" alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-25" />
+        <img {...foto("/midia/eventos/campeoes-trofeu.jpg", TELA_CHEIA)} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full object-cover opacity-25" />
         <div className="absolute inset-0 bg-gradient-to-r from-navy-950 via-navy-950/85 to-navy-950/40" />
         <div className="section-pad container-x relative">
           <Reveal>
