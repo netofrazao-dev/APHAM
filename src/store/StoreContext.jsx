@@ -350,7 +350,7 @@ export function StoreProvider({ children }) {
       const rep = await sb.sbSelectRepasses()
       if (alive && rep) setRepasses(rep)
       if (minha) {
-        const ped = await sb.sbSelect('pedidos')
+        const ped = await sb.sbPedidosDaMinhaLoja()
         if (alive && ped) setPedidosLoja(ped)
       }
     })()

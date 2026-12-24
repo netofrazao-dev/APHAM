@@ -1,7 +1,11 @@
 # Site + Loja da APHAM
 
-Site institucional e **loja oficial** da **APHAM — Associação de Praticantes de Handebol do Marajó**
-(Breves/PA). Feito com **React + Vite + Tailwind + React Router**.
+Site institucional, **campanha de doações** e **loja oficial** da **APHAM — Associação de
+Praticantes de Handebol do Marajó** (Breves/PA): www.handebolmarajo.org
+
+Feito com **React 18 + Vite 5 + Tailwind 3 + React Router 6**. Banco de dados e login no
+**Supabase**; funções de servidor e hospedagem na **Vercel**; pagamentos pelo **Mercado Pago**;
+frete pelo **Melhor Envio**; e-mails pelo **Resend**. Como ligar cada serviço: [`DEPLOY.md`](DEPLOY.md).
 
 Cores da marca: **azul marinho** + **azul ciano** (da logo da APHAM).
 
@@ -14,89 +18,59 @@ Pré-requisitos: [Node.js](https://nodejs.org) 18+.
 ```bash
 npm install
 npm run dev      # desenvolvimento (http://localhost:5173)
-npm run build    # versão final (pasta dist)
+npm run build    # versão final (pasta dist), com as prévias de link e o sitemap
 npm run preview  # pré-visualiza a versão final
+npm run fotos    # depois de pôr fotos novas em public/midia: gera as versões menores
+npm run paginas  # depois de mudar src/data/paginas.js (ou criar álbum/time/rota): imagens das prévias e vercel.json
 ```
+
+Para o site falar com o banco, crie um arquivo `.env.local` com `VITE_SUPABASE_URL` e
+`VITE_SUPABASE_ANON_KEY` (chaves públicas; ver `DEPLOY.md`, seção 2). Sem elas, o site abre
+com o conteúdo fixo do código, mas o painel e a loja não gravam nada.
 
 ---
 
 ## Páginas
 
-- `/` — **site institucional** (início, associação, novidades, eventos, equipes, reconhecimentos, vídeos, galeria, apoie, contato).
-- `/loja` — **loja** (catálogo, busca, filtros, ordenação).
-- `/loja/produto/:id` — página do produto (variações, quantidade).
-- `/carrinho` e `/checkout` — carrinho e finalização (cupom, frete, **PIX com QR** + WhatsApp).
-- `/pedido` e `/pedido/:numero` — **acompanhar pedido** (etapas: recebido → confirmado → preparo → em rota → entregue).
-- `/admin` — **painel administrativo**.
-
-## Recursos da loja
-Busca, filtros e ordenação · produtos com variações (tamanho/cor), estoque e promoção ·
-**favoritos** · **recomendações** (relacionados, "complete seu pedido", vistos recentemente) ·
-**cupons de desconto** · **frete** (retirada grátis / entrega) · **pagamento PIX direto no site**
-(QR Code + copia-e-cola gerados do total, sem gateway) · **baixa de estoque** automática no pedido ·
-**acompanhamento do pedido** por etapas · avisos (toasts).
-
----
+- `/` e páginas institucionais — quem somos, projetos, equipes, competições, galeria,
+  reconhecimentos, lives, cooperativa, documentário, Marajó Solidário, contato.
+- **Campanha:** `/apadrinhe` (padrinho mensal do Kit do Aluno Atleta), `/doe` (doação avulsa),
+  `/parceiros` (empresas), `/incentivo` (Lei de Incentivo ao Esporte, pessoa física e jurídica).
+  O padrinho acompanha a própria doação em `/doe/minha-doacao`; qualquer pessoa confere um
+  recibo em `/recibo`.
+- **Loja:** `/loja`, `/loja/produto/:id`, `/loja/trocas`, `/carrinho`, `/checkout`,
+  `/pedido/:numero` (acompanhar o pedido) e `/loja/lojas/:slug` (lojas parceiras).
+- **Lojas parceiras:** cadastro em `/vender`; o lojista cuida da loja em `/lojista`.
+- `/admin` — **painel administrativo** (login com e-mail e senha do Supabase; só quem está na
+  lista de admins entra).
 
 ## Painel administrativo (`/admin`)
 
-Senha padrão: **`apham2009`** — **troque em Configurações** assim que possível.
+Sem mexer em código: produtos (fotos, variações, estoque, peso e medidas), categorias, cupons,
+pedidos (etapas, WhatsApp do cliente, etiqueta de envio), mensagens, novidades e stories, lives,
+equipes, eventos, lojas parceiras e repasses, padrinhos e doações (contador de kits, recibos,
+relatórios) e configurações (loja, Pix da loja, frete, comissão, **backup completo** do banco).
 
-O painel permite, **sem mexer em código**:
-- **Produtos**: criar/editar/excluir, preço e preço promocional, estoque, tamanhos, cores,
-  destaque, ativo/inativo e **upload de imagens** (otimizadas automaticamente).
-- **Categorias**: criar/editar/excluir.
-- **Cupons**: criar cupons de % ou valor fixo, com pedido mínimo, ativar/desativar.
-- **Pedidos**: ver pedidos, abrir detalhes, avançar as etapas (recebido → confirmado → em
-  preparo → em rota → entregue), falar com o cliente no WhatsApp e excluir.
-- **Mensagens**: caixa de entrada dos contatos recebidos pelo site (ler/responder/excluir).
-- **Novidades**: publicar **posts** e **stories** (com imagem) que aparecem na home.
-- **Configurações**: dados da loja, WhatsApp, **PIX** (chave/nome/cidade), **frete** e
-  **backup completo** (com o banco ligado: baixa todas as tabelas, inclusive doações e
-  padrinhos; sem o banco: exportar/importar/restaurar o que está no navegador).
-
-### Importante sobre os dados (fase atual)
-Hoje os dados (produtos, pedidos, novidades) ficam salvos **no navegador** (localStorage) de quem
-usa o painel. Isso deixa tudo funcionando **sem depender de nenhuma conta ou serviço externo**.
-Limitações que serão resolvidas na fase com **banco de dados (Supabase)**:
-- Os dados não são compartilhados entre computadores/navegadores diferentes.
-- A senha do painel é uma proteção simples (não é login seguro de verdade).
-
-➡️ **Faça backup** de vez em quando em **Configurações → Baixar backup completo** (com o banco
-ligado; o plano grátis do Supabase não guarda cópias para baixar).
-
----
-
-## Checkout (como funciona hoje)
-O cliente monta o carrinho e, no checkout, o pedido é **enviado pelo WhatsApp** da APHAM (com
-todos os itens e dados), onde se combina pagamento e entrega. Se houver **chave PIX** cadastrada
-em Configurações, ela também aparece para o cliente. Não exige nenhuma conta de pagamento.
-
----
-
-## Publicar (Vercel + GitHub)
-O projeto já tem `vercel.json` (rotas da SPA). Fluxo: subir o código no GitHub e importar no Vercel.
-Depois apontar o domínio próprio (handebolmarajo.org) no painel do Vercel.
-
----
-
-## ⏳ Pendências que dependem de você (combinado: fazer depois)
-Estas precisam que você entre em algum serviço/crie conta — deixamos para a próxima fase:
-1. **Instagram automático** nas Novidades (precisa de conta Instagram comercial + app no Meta).
-2. **Banco de dados (Supabase)** + **login seguro** do admin + **keep-alive** automático (para não pausar em 7 dias).
-3. **Envio de e-mails** nas interações/pedidos (ex.: Resend).
-4. **Deploy no Vercel/GitHub** e **apontar o domínio** próprio (código já pronto — passo a passo em `DEPLOY.md`, seção 1.1).
-
-## 📋 Conteúdo real que ainda falta
-- Os **8 vídeos** exportados do Wix (colocar em `public/midia/videos/` — nomes no arquivo `src/data/content.js`).
-- **Históricos reais** dos campeonatos/eventos; **novidades reais**; **fichas de atletas**; **números** reais dos contadores.
-- **Fotos reais dos produtos** (adicionar pelo /admin).
+➡️ Faça o **backup** de vez em quando em **Configurações → Baixar backup completo** (o plano
+grátis do Supabase não guarda cópias para baixar).
 
 ---
 
 ## Onde editar (resumo)
-- Conteúdo do site institucional: `src/data/content.js`.
-- Páginas feitas a partir de folders/documentos (Marajó Solidário, Documentário, Cooperativa, cada prêmio/certificação em `/reconhecimentos/...` e cada projeto em `/projetos/...`): `src/data/folders.js` (visual em `src/components/FolderPage.jsx`).
-- Produtos/novidades/configuração da loja: pelo **/admin** (ou dados iniciais em `src/store/seed.js`).
-- Cores: `tailwind.config.js`.
-- Otimizar imagens novas: `node scripts/optimize-images.mjs`.
+
+| O quê | Onde |
+|---|---|
+| Textos e conteúdo do site institucional | `src/data/content.js` |
+| Páginas feitas de folders (Marajó Solidário, Documentário, Cooperativa, cada prêmio e projeto) | `src/data/folders.js` (visual em `src/components/FolderPage.jsx`) |
+| **Chave Pix das doações** (um lugar só) | `src/data/contaDoacoes.js` |
+| Título, descrição e imagem de cada página (aba do navegador, Google e prévia no WhatsApp) | `src/data/paginas.js` → depois `npm run paginas` |
+| Produtos, novidades, configurações da loja | pelo **/admin** (dados iniciais em `src/store/seed.js`) |
+| Cores | `tailwind.config.js` |
+| Banco de dados (tabelas e permissões) | `supabase/*.sql` — ordem em `DEPLOY.md` |
+| Funções de servidor (pedido, pagamento, doações, frete, e-mails, lembretes) | `api/` |
+
+Fotos novas em `public/midia`: rode `npm run fotos` (versões menores para o celular) e, se forem
+grandes demais, `node scripts/optimize-images.mjs`.
+
+Se o `npm run paginas` não for rodado depois de criar um álbum, time ou rota nova, o build
+avisa e a página nova fica com a prévia geral do site até alguém rodar (o site funciona normal).

@@ -6,10 +6,11 @@
 //  enviadas pela associação. Onde algo ainda é exemplo, está marcado como
 //  "provisório" — é só substituir.
 // ============================================================================
+import { contaDoacoes } from './contaDoacoes.js'
 
 export const site = {
   nome: 'APHAM',
-  // Domínio oficial (sem barra no final). Também está em index.html, public/robots.txt e public/sitemap.xml.
+  // Domínio oficial (sem barra no final). Também está em index.html, public/robots.txt e src/data/paginas.js (SITE_URL).
   url: 'https://www.handebolmarajo.org',
   nomeCompleto: 'Associação de Praticantes de Handebol do Marajó',
   cidade: 'Breves',
@@ -778,21 +779,13 @@ export const apoio = {
     'Alguns dos mais desafiadores problemas sociais só são possíveis de resolver com o apoio que recebemos. Entre em contato e junte-se à nossa causa — cause um impacto duradouro.',
   formas: [
     { icone: 'HandHeart', titulo: 'Seja um voluntário', texto: 'Dê seu apoio e contribua para um futuro melhor. Cada gesto conta.' },
-    { icone: 'HandCoins', titulo: 'Faça uma doação', texto: 'Uma das formas mais simples de contribuir: faça um Pix para a chave comunicacao.apham@gmail.com. Os dados estão logo abaixo.', href: '#doacao' },
+    { icone: 'HandCoins', titulo: 'Faça uma doação', texto: `Uma das formas mais simples de contribuir: faça um Pix para a chave ${contaDoacoes.pixChave}. Os dados estão logo abaixo.`, href: '#doacao' },
     { icone: 'Handshake', titulo: 'Vire um parceiro', texto: 'Empresas, escolas e órgãos públicos podem somar conosco.' },
   ],
 }
 
-// CONTA PARA DOAÇÕES (página Apoie e /doe): Pix da conta da APHAM no Mercado
-// Pago, a mesma das vendas da loja e das doações online (tudo numa conta só).
-// A conta da Lei de Incentivo ao Esporte é outra (Banco do Brasil), na página /incentivo.
-export const doacao = {
-  pixChave: 'comunicacao.apham@gmail.com',
-  pixTipo: 'E-mail',
-  instituicao: 'Mercado Pago',
-  titular: 'APHAM — Associação de Praticantes de Handebol do Marajó',
-  cnpj: '11.089.865/0001-92',
-}
+// CONTA PARA DOAÇÕES (página Apoie e /doe): ver src/data/contaDoacoes.js.
+export const doacao = contaDoacoes
 
 export const contato = {
   eyebrow: 'Entre em contato',
@@ -940,7 +933,7 @@ export const faq = [
   {
     pergunta: 'Como faço uma doação ou viro parceiro?',
     resposta:
-      'Você pode doar, ser voluntário ou firmar parceria. Para doar, faça um Pix para a chave comunicacao.apham@gmail.com (e-mail), da conta da APHAM no Mercado Pago. Para apadrinhar o Kit do Aluno Atleta, veja handebolmarajo.org/apadrinhe; empresas podem ser Parceiras do Projeto em handebolmarajo.org/parceiros. Para parcerias, fale conosco pelo formulário de contato ou WhatsApp.',
+      `Você pode doar, ser voluntário ou firmar parceria. Para doar, faça um Pix para a chave ${contaDoacoes.pixChave} (${contaDoacoes.pixTipo.toLowerCase()}), da conta da APHAM no Mercado Pago. Para apadrinhar o Kit do Aluno Atleta, veja handebolmarajo.org/apadrinhe; empresas podem ser Parceiras do Projeto em handebolmarajo.org/parceiros. Para parcerias, fale conosco pelo formulário de contato ou WhatsApp.`,
   },
   {
     pergunta: 'A APHAM tem uma loja oficial?',

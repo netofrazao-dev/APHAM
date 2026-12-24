@@ -317,6 +317,19 @@ export async function sbInsertRepasse(r) {
   return { ...(data.data || {}), id: data.id, lojaId: data.loja_id, valor: Number(data.valor), criadoEm: data.created_at }
 }
 
+// Pedidos da área do lojista: só os itens da loja dele (função do
+// supabase/lojista-pedidos.sql). Antes do script, lê a tabela como antes.
+export async function sbPedidosDaMinhaLoja() {
+  if (!on()) return null
+  try {
+    const linhas = await lerPaginas(() => supabase.rpc('pedidos_da_minha_loja').select('id, data').order('id'))
+    if (linhas) return linhas.map((r) => r.data)
+  } catch {
+    /* função ainda não criada: usa a leitura antiga */
+  }
+  return sbSelect('pedidos')
+}
+
 // Painel de doações: o que o site pode mostrar (função do supabase/doacoes.sql).
 // null = Supabase desligado ou script ainda não rodado.
 export async function sbDoacoesPublicas() {
