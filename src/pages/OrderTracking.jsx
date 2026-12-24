@@ -69,7 +69,7 @@ export default function OrderTracking() {
         {/* Busca */}
         <form onSubmit={buscar} className="mt-6 flex max-w-md gap-2">
           <div className="relative flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-500" />
             <input
               value={busca}
               onChange={(e) => setBusca(e.target.value)}
@@ -86,7 +86,7 @@ export default function OrderTracking() {
           <div className="mt-8 flex flex-col items-center gap-3 rounded-2xl border border-dashed border-navy-200 py-16 text-center">
             <PackageSearch className="h-10 w-10 text-navy-300" />
             <p className="text-navy-600">Pedido <strong>{numero}</strong> não encontrado neste dispositivo.</p>
-            <p className="max-w-md text-sm text-navy-400">
+            <p className="max-w-md text-sm text-navy-500">
               {codigo
                 ? 'Não consegui abrir este pedido agora. Confira a internet e tente de novo, ou fale com a APHAM pelo WhatsApp.'
                 : 'O acompanhamento fica salvo no navegador em que o pedido foi feito. De outro aparelho, use o link do e-mail de confirmação.'}

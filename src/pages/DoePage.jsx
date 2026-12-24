@@ -127,7 +127,6 @@ export default function DoePage() {
   const pausadas = settings?.doacoesPausadas === true
   const [dados, setDados] = useState(null)
   useEffect(() => {
-    document.title = 'Doe · APHAM'
     dadosCampanha().then(setDados)
   }, [])
 
@@ -171,7 +170,7 @@ export default function DoePage() {
               <Link to="/apadrinhe" className="btn-accent">
                 👉 Quero ser padrinho
               </Link>
-              <Link to="/parceiros" className="btn bg-[#7cb342] text-white shadow-lift hover:bg-[#6ba233]">
+              <Link to="/parceiros" className="btn bg-[#7cb342] text-navy-950 shadow-lift hover:bg-[#6ba233]">
                 👉 Quero ser parceiro
               </Link>
             </div>
@@ -214,7 +213,7 @@ export default function DoePage() {
           <div className="container-x grid max-w-5xl grid-cols-1 gap-8 lg:grid-cols-2">
             <div>
               <h2 className="flex items-center gap-2 font-display text-xl font-bold text-navy-900">
-                <Gift className="h-5 w-5 text-cyan-600" />
+                <Gift className="h-5 w-5 text-cyan-700" />
                 Prefere fazer uma doação única?
               </h2>
               <p className="mt-2 text-sm text-ink/70">Qualquer valor ajuda a manter os treinos, os projetos e as ações sociais da APHAM.</p>

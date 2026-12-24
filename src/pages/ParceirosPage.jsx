@@ -47,7 +47,6 @@ export default function ParceirosPage() {
   const [aberto, setAberto] = useState(false)
 
   useEffect(() => {
-    document.title = 'Parceiros do Projeto · APHAM'
     dadosCampanha().then(setDados)
   }, [])
 
@@ -99,7 +98,7 @@ export default function ParceirosPage() {
               </div>
             )}
             <div className="mt-8">
-              <button type="button" onClick={irParaAdesao} className="btn bg-[#7cb342] text-white shadow-lift hover:bg-[#6ba233]">
+              <button type="button" onClick={irParaAdesao} className="btn bg-[#7cb342] text-navy-950 shadow-lift hover:bg-[#6ba233]">
                 👉 Quero ser parceiro
               </button>
             </div>
@@ -233,7 +232,7 @@ export default function ParceirosPage() {
                   apoiadores.
                 </p>
                 {adesaoLiberada ? (
-                  <button type="button" onClick={() => setAberto(true)} className="btn mt-7 bg-[#7cb342] px-8 py-4 text-base text-white shadow-lift hover:bg-[#6ba233]">
+                  <button type="button" onClick={() => setAberto(true)} className="btn mt-7 bg-[#7cb342] px-8 py-4 text-base text-navy-950 shadow-lift hover:bg-[#6ba233]">
                     👉 QUERO SER PARCEIRO
                   </button>
                 ) : (
@@ -247,7 +246,7 @@ export default function ParceirosPage() {
                     <button type="button" disabled className="mt-6 cursor-not-allowed rounded-full bg-white/10 px-8 py-4 font-bold text-white/60 ring-1 ring-white/15">
                       🔒 QUERO SER PARCEIRO · {liberada ? 'em breve' : `abre em ${inicio.split('-').reverse().slice(0, 2).join('/')}`}
                     </button>
-                    <a href={convite} target="_blank" rel="noopener noreferrer" className="btn mt-4 bg-[#25d366] text-white hover:bg-[#1ebe5b]">
+                    <a href={convite} target="_blank" rel="noopener noreferrer" className="btn mt-4 bg-[#25d366] text-navy-950 hover:bg-[#1ebe5b]">
                       <MessageCircle className="h-4 w-4" />
                       Quero conversar com a APHAM
                     </a>

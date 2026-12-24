@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from 'react'
 // animação); com "reduzir movimento" ligado no aparelho, só aparece.
 const SUAVE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 const reduzirMovimento = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-export default function Reveal({ children, delay = 0, y = 28, className = '' }) {
+// as: a tag do elemento (ex.: 'li' dentro de uma lista).
+export default function Reveal({ children, delay = 0, y = 28, className = '', as: Tag = 'div' }) {
   const ref = useRef(null)
   const [shown, setShown] = useState(false)
   const [reduce] = useState(reduzirMovimento)
@@ -41,7 +42,7 @@ export default function Reveal({ children, delay = 0, y = 28, className = '' }) 
   }, [])
 
   return (
-    <div
+    <Tag
       ref={ref}
       className={className}
       style={{
@@ -51,6 +52,6 @@ export default function Reveal({ children, delay = 0, y = 28, className = '' }) 
       }}
     >
       {children}
-    </div>
+    </Tag>
   )
 }

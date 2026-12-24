@@ -59,7 +59,7 @@ function CapituloCard({ c, i }) {
               <span className="text-xs font-medium text-cyan-300">assistir aqui</span>
             )
           ) : (
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-white/40">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-white/60">
               <Clock className="h-3 w-3" />
               em breve
             </span>

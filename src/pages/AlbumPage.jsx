@@ -131,7 +131,7 @@ export default function AlbumPage() {
                   onClick={() => irPara(`parte-${ci + 1}`)}
                   className="inline-flex items-center gap-2 rounded-full border border-navy-200 bg-white px-4 py-2 text-sm font-semibold text-navy-800 transition-colors hover:border-cyan-400 hover:text-cyan-700"
                 >
-                  <span className="tabular-nums text-cyan-600">{doisDigitos(ci + 1)}</span>
+                  <span className="tabular-nums text-cyan-700">{doisDigitos(ci + 1)}</span>
                   {c.titulo}
                 </button>
               ))}
@@ -141,7 +141,7 @@ export default function AlbumPage() {
                   onClick={() => irPara('videos')}
                   className="inline-flex items-center gap-2 rounded-full border border-navy-200 bg-white px-4 py-2 text-sm font-semibold text-navy-800 transition-colors hover:border-cyan-400 hover:text-cyan-700"
                 >
-                  <Film className="h-4 w-4 text-cyan-600" />
+                  <Film className="h-4 w-4 text-cyan-700" />
                   Vídeos
                 </button>
               )}
@@ -169,14 +169,14 @@ export default function AlbumPage() {
           <div className="container-x">
             {c.titulo && (
               <Reveal className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-6">
-                <span className="font-display text-6xl font-extrabold leading-none text-cyan-500/30 sm:text-7xl">
+                <span aria-hidden="true" className="font-display text-6xl font-extrabold leading-none text-cyan-500/30 sm:text-7xl">
                   {doisDigitos(ci + 1)}
                 </span>
                 <div className="flex-1">
                   <h2 className="font-display text-2xl font-extrabold tracking-tight text-navy-900 sm:text-3xl">{c.titulo}</h2>
                   {c.texto && <p className="mt-2 max-w-3xl leading-relaxed text-ink/70">{c.texto}</p>}
                 </div>
-                <span className="text-sm font-medium text-navy-400">{c.fotos.length} fotos</span>
+                <span className="text-sm font-medium text-navy-500">{c.fotos.length} fotos</span>
               </Reveal>
             )}
 

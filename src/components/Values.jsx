@@ -40,7 +40,7 @@ export default function Values() {
             <blockquote className="font-display text-2xl font-bold leading-snug text-navy-900 sm:text-3xl">
               “{citacao.texto}”
             </blockquote>
-            <figcaption className="mt-4 text-sm font-semibold uppercase tracking-wide text-cyan-600">
+            <figcaption className="mt-4 text-sm font-semibold uppercase tracking-wide text-cyan-700">
               {citacao.autor}
             </figcaption>
           </figure>

@@ -31,7 +31,7 @@ export default function PixBox({ chave, nome, cidade, valor, txid }) {
   return (
     <div className="w-full rounded-2xl border border-navy-100 bg-white p-5 text-left">
       <div className="flex items-center gap-2 text-navy-800">
-        <QrCode className="h-5 w-5 text-cyan-600" />
+        <QrCode className="h-5 w-5 text-cyan-700" />
         <p className="font-display font-bold">Pague com Pix — {formatBRL(valor)}</p>
       </div>
       <p className="mt-1 text-xs text-navy-500">{nome}</p>
@@ -51,7 +51,7 @@ export default function PixBox({ chave, nome, cidade, valor, txid }) {
             {copiado ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
             {copiado ? 'Copiado!' : 'Copiar código Pix'}
           </button>
-          <p className="mt-2 text-xs text-navy-400">
+          <p className="mt-2 text-xs text-navy-500">
             Abra o app do seu banco, escolha Pix e escaneie o QR ou cole o código. Depois envie o
             comprovante no WhatsApp.
           </p>

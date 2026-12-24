@@ -25,7 +25,7 @@ export default function Patrocinadores() {
                 <MapPin className="mt-px h-3.5 w-3.5 shrink-0 text-cyan-400" />
                 <span>
                   {p.endereco}
-                  {p.referencia && <span className="block text-white/45">{p.referencia}</span>}
+                  {p.referencia && <span className="block text-white/60">{p.referencia}</span>}
                 </span>
               </p>
             )}

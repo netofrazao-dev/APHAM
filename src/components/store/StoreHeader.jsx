@@ -26,12 +26,13 @@ export default function StoreHeader() {
           </Link>
           <Link
             to="/carrinho"
+            aria-label={cartCount > 0 ? `Carrinho, ${cartCount} ${cartCount === 1 ? 'item' : 'itens'}` : 'Carrinho'}
             className="relative inline-flex h-11 items-center gap-2 rounded-full bg-navy-800 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-900"
           >
-            <ShoppingCart className="h-4 w-4" />
+            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Carrinho</span>
             {cartCount > 0 && (
-              <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-500 px-1 text-xs font-bold text-white">
+              <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-500 px-1 text-xs font-bold text-navy-950">
                 {cartCount}
               </span>
             )}

@@ -266,7 +266,7 @@ export default function SettingsAdmin() {
 
         <Card>
           <h2 className="mb-1 inline-flex items-center gap-2 font-display font-bold text-navy-900">
-            <Truck className="h-5 w-5 text-cyan-600" />
+            <Truck className="h-5 w-5 text-cyan-700" />
             Frete pelos Correios (Melhor Envio)
           </h2>
           <p className="mb-3 text-sm text-navy-500">

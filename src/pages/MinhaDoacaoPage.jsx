@@ -243,7 +243,7 @@ export default function MinhaDoacaoPage() {
                 <div className="flex flex-wrap gap-3">
                   {d.metodo === 'cartao' && (
                     <button type="button" onClick={() => setModo('cartao')} className="inline-flex items-center gap-2 rounded-2xl border border-navy-200 bg-white px-4 py-3 font-semibold text-navy-800 hover:bg-navy-50">
-                      <CreditCard className="h-5 w-5 text-cyan-600" />
+                      <CreditCard className="h-5 w-5 text-cyan-700" />
                       Trocar cartão
                     </button>
                   )}
@@ -263,7 +263,7 @@ export default function MinhaDoacaoPage() {
                       : 'As próximas parcelas não serão cobradas.'}
                   </p>
                   <label className="mt-4 block text-sm font-semibold text-navy-800">
-                    Quer contar o motivo? <span className="font-normal text-navy-400">(opcional)</span>
+                    Quer contar o motivo? <span className="font-normal text-navy-500">(opcional)</span>
                     <textarea rows={2} value={motivo} onChange={(e) => setMotivo(e.target.value)} className="mt-1.5 w-full rounded-xl border border-navy-200 bg-paper px-3 py-2 outline-none focus:border-cyan-500" />
                   </label>
                   <div className="mt-5 flex flex-wrap gap-3">
@@ -287,7 +287,7 @@ export default function MinhaDoacaoPage() {
                       <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
                         <span className="text-navy-700">
                           {dataBR(p.data)}
-                          {p.parcela ? <span className="text-navy-400"> · parcela {p.parcela}</span> : null}
+                          {p.parcela ? <span className="text-navy-500"> · parcela {p.parcela}</span> : null}
                         </span>
                         <span className="font-semibold text-navy-900">{formatBRL(p.valor)}</span>
                         <span className="flex items-center gap-2">

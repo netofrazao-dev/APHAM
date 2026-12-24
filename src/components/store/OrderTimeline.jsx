@@ -22,7 +22,7 @@ export default function OrderTimeline({ status }) {
             <div className="flex flex-col items-center">
               <span
                 className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
-                  feito ? 'bg-cyan-500 text-white' : ativo ? 'bg-cyan-500 text-white ring-4 ring-cyan-100' : 'bg-navy-100 text-navy-400'
+                  feito ? 'bg-cyan-500 text-navy-950' : ativo ? 'bg-cyan-500 text-navy-950 ring-4 ring-cyan-100' : 'bg-navy-100 text-navy-500'
                 }`}
               >
                 {feito ? <Check className="h-4 w-4" /> : <Circle className={`h-3 w-3 ${ativo ? 'fill-current' : ''}`} />}
@@ -30,7 +30,7 @@ export default function OrderTimeline({ status }) {
               {!ultimo && <span className={`my-1 w-0.5 flex-1 ${feito ? 'bg-cyan-500' : 'bg-navy-100'}`} style={{ minHeight: 24 }} />}
             </div>
             <div className={`pb-6 ${ativo ? '' : ''}`}>
-              <p className={`font-display text-sm font-bold ${feito || ativo ? 'text-navy-900' : 'text-navy-400'}`}>{s.label}</p>
+              <p className={`font-display text-sm font-bold ${feito || ativo ? 'text-navy-900' : 'text-navy-500'}`}>{s.label}</p>
               <p className="text-xs text-navy-500">{s.desc}</p>
             </div>
           </li>

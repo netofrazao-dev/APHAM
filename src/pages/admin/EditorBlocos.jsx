@@ -45,7 +45,7 @@ function SobeFotos({ multiplo, onFotos, rotulo }) {
     }
   }
   return (
-    <label className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-600">
+    <label className="flex h-20 w-20 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-700">
       <Upload className="h-5 w-5" />
       <span className="text-center text-[10px] font-medium leading-tight">{carregando ? '...' : rotulo}</span>
       <input type="file" accept="image/*" multiple={multiplo} className="hidden" onChange={(e) => handle([...(e.target.files || [])])} />
@@ -137,7 +137,7 @@ export default function EditorBlocos({ blocos, onChange }) {
             <div key={i} className="rounded-xl border border-navy-200 bg-white p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-navy-600">
-                  <def.Icone className="h-4 w-4 text-cyan-600" />
+                  <def.Icone className="h-4 w-4 text-cyan-700" />
                   {def.nome}
                 </span>
                 <div className="flex gap-1">

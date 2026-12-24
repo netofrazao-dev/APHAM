@@ -261,7 +261,7 @@ export default function Checkout() {
         <div className="container-x section-pad flex-1 py-12">
           <div className="mx-auto max-w-2xl">
             <div className="flex flex-col items-center text-center">
-              <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-cyan-100 text-cyan-600">
+              <span className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-cyan-100 text-cyan-700">
                 <Check className="h-8 w-8" />
               </span>
               <h1 className="mt-6 font-display text-2xl font-extrabold text-navy-900">
@@ -303,7 +303,7 @@ export default function Checkout() {
             {pedido.pagamento === 'pix' && (
               <div className="mt-8">
                 <PixBox chave={pix.chave} nome={pix.nome} cidade={pix.cidade} valor={pedido.total} txid={pedido.numero} />
-                <a href={pedido.url} target="_blank" rel="noopener noreferrer" className="btn mt-4 w-full bg-[#25d366] text-white hover:bg-[#1ebe5b]">
+                <a href={pedido.url} target="_blank" rel="noopener noreferrer" className="btn mt-4 w-full bg-[#25d366] text-navy-950 hover:bg-[#1ebe5b]">
                   <MessageCircle className="h-4 w-4" />
                   Já paguei: enviar pedido e comprovante no WhatsApp
                 </a>
@@ -453,7 +453,7 @@ export default function Checkout() {
                   <label key={o.id} className={`cursor-pointer rounded-xl border px-4 py-3 text-sm ${form.entrega === o.id ? 'border-cyan-500 bg-cyan-50 text-cyan-800' : 'border-navy-200 text-navy-700'}`}>
                     <input type="radio" name="entrega" value={o.id} checked={form.entrega === o.id} onChange={onChange} className="sr-only" />
                     <span className="block font-semibold">{o.rotulo}</span>
-                    <span className="block text-xs opacity-75">{o.detalhe}</span>
+                    <span className="block text-xs">{o.detalhe}</span>
                   </label>
                 ))}
               </div>
@@ -601,7 +601,7 @@ export default function Checkout() {
                   <li key={idx} className="flex justify-between gap-3 text-sm">
                     <span className="text-navy-700">
                       {i.qtd}x {i.nome}
-                      {variacoesTexto(i) && <span className="block text-xs text-navy-400">{variacoesTexto(i)}</span>}
+                      {variacoesTexto(i) && <span className="block text-xs text-navy-500">{variacoesTexto(i)}</span>}
                     </span>
                     <span className="font-semibold text-navy-900">{formatBRL(i.preco * i.qtd)}</span>
                   </li>

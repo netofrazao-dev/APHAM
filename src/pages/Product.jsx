@@ -186,14 +186,14 @@ export default function Product() {
                   toast(favorito ? 'Removido dos favoritos' : 'Adicionado aos favoritos', 'info')
                 }}
                 aria-label={favorito ? 'Remover dos favoritos' : 'Favoritar'}
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-navy-200 text-navy-500 transition-colors hover:text-cyan-600"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-navy-200 text-navy-500 transition-colors hover:text-cyan-700"
               >
                 <Heart className={`h-5 w-5 ${favorito ? 'fill-cyan-500 text-cyan-500' : ''}`} />
               </button>
             </div>
             <div className="mt-4 flex items-end gap-3">
               {produto.precoPromo != null && produto.precoPromo !== '' && (
-                <span className="text-lg text-navy-400 line-through">{formatBRL(precoCheioVitrine(produto, comissao, fatorCartao))}</span>
+                <span className="text-lg text-navy-500 line-through">{formatBRL(precoCheioVitrine(produto, comissao, fatorCartao))}</span>
               )}
               <span className="font-display text-3xl font-extrabold text-navy-900">{formatBRL(precoVitrine(produto, comissao, fatorCartao))}</span>
             </div>
@@ -290,7 +290,7 @@ export default function Product() {
                 <button type="button" onClick={() => setQtd((q) => q + 1)} className="flex h-11 w-11 items-center justify-center text-navy-700 hover:bg-navy-100" aria-label="Aumentar"><Plus className="h-4 w-4" /></button>
               </div>
               {produto.estoque > 0 && produto.estoque <= 5 && (
-                <span className="ml-3 text-sm font-medium text-amber-600">Últimas {produto.estoque} unidades!</span>
+                <span className="ml-3 text-sm font-medium text-amber-700">Últimas {produto.estoque} unidades!</span>
               )}
             </div>
 
@@ -307,7 +307,7 @@ export default function Product() {
 
             <ul className="mt-6 space-y-2 rounded-2xl border border-navy-100 bg-white p-4 text-sm text-navy-700">
               <li className="flex items-start gap-2.5">
-                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600" />
+                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" />
                 {destino?.cidade ? (
                   ehBreves(destino) ? (
                     <span>Pronta entrega: retirada ou entrega em <strong>Breves (PA)</strong>.</span>
@@ -330,7 +330,7 @@ export default function Product() {
                 </li>
               )}
               <li className="flex items-start gap-2.5 border-t border-navy-100 pt-3">
-                <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-cyan-600" />
+                <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-cyan-700" />
                 <span>
                   Troca ou desistência em até 7 dias após receber.{' '}
                   <Link to="/loja/trocas" className="font-semibold text-cyan-700 hover:underline">
