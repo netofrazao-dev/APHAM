@@ -96,7 +96,7 @@ function Bloco({ b, abrirFoto }) {
         <button type="button" onClick={() => abrirFoto(b.img)} className="block w-full overflow-hidden rounded-2xl shadow-lift">
           <img {...foto(b.img, CONTEUDO)} alt={b.legenda || ''} loading="lazy" className="w-full object-cover transition-transform duration-500 hover:scale-[1.02]" />
         </button>
-        {b.legenda && <figcaption className="mt-3 text-center text-sm text-ink/60">{b.legenda}</figcaption>}
+        {b.legenda && <figcaption className="mt-3 text-center text-sm text-ink/70">{b.legenda}</figcaption>}
       </figure>
     )
   if (b.tipo === 'galeria' && b.imgs?.length)
@@ -125,7 +125,7 @@ function Bloco({ b, abrirFoto }) {
             allowFullScreen
           />
         </div>
-        {b.legenda && <figcaption className="mt-3 text-center text-sm text-ink/60">{b.legenda}</figcaption>}
+        {b.legenda && <figcaption className="mt-3 text-center text-sm text-ink/70">{b.legenda}</figcaption>}
       </figure>
     )
   if (b.tipo === 'citacao' && b.texto)
@@ -226,7 +226,7 @@ export default function NovidadePage() {
             {antiga ? 'Mais Antigas' : 'APHAM News'}
           </Link>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
-            {n.tag && <span className="rounded-full bg-cyan-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-white">{n.tag}</span>}
+            {n.tag && <span className="rounded-full bg-cyan-500 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-navy-950">{n.tag}</span>}
             {n.data && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3.5 py-1 text-xs font-semibold text-white/85 ring-1 ring-white/15">
                 <CalendarDays className="h-3.5 w-3.5" />
@@ -284,7 +284,7 @@ export default function NovidadePage() {
                 <Share2 className="h-4 w-4" />
                 Compartilhar:
               </span>
-              <a href={compartilharWhats} target="_blank" rel="noopener noreferrer" className="btn bg-[#25d366] text-white hover:bg-[#1ebe5b]">
+              <a href={compartilharWhats} target="_blank" rel="noopener noreferrer" className="btn bg-[#25d366] text-navy-950 hover:bg-[#1ebe5b]">
                 WhatsApp
               </a>
               <button type="button" onClick={copiar} className="btn border border-navy-200 bg-white text-navy-800 hover:bg-navy-50">
@@ -309,7 +309,7 @@ export default function NovidadePage() {
                     {o.img && (
                       <div className="relative aspect-[16/10] overflow-hidden">
                         <img {...foto(o.img, CARTAO_3)} alt={o.titulo} loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                        {o.tag && <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-3 py-1 text-xs font-semibold text-white">{o.tag}</span>}
+                        {o.tag && <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-3 py-1 text-xs font-semibold text-navy-950">{o.tag}</span>}
                       </div>
                     )}
                     <div className="flex flex-1 flex-col p-6">

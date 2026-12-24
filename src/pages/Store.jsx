@@ -132,7 +132,7 @@ export default function Store() {
       <section className="section-pad border-b border-navy-100 bg-white py-5">
         <div className="container-x flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative max-w-sm flex-1">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-navy-500" />
             <input
               type="search"
               value={busca}
@@ -142,8 +142,9 @@ export default function Store() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-navy-500" />
+            <SlidersHorizontal className="h-4 w-4 text-navy-500" aria-hidden="true" />
             <select
+              aria-label="Ordenar produtos"
               value={ordem}
               onChange={(e) => setOrdem(e.target.value)}
               className="rounded-full border border-navy-200 bg-white py-2.5 pl-3 pr-8 text-sm text-navy-800 outline-none focus:border-cyan-500"
@@ -169,7 +170,7 @@ export default function Store() {
                 type="button"
                 onClick={() => setLojaSel(l.id)}
                 className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${
-                  lojaSel === l.id ? 'bg-cyan-500 text-white' : 'border border-navy-200 bg-white text-navy-700 hover:bg-navy-50'
+                  lojaSel === l.id ? 'bg-cyan-500 text-navy-950' : 'border border-navy-200 bg-white text-navy-700 hover:bg-navy-50'
                 }`}
               >
                 {l.nome}
@@ -240,7 +241,7 @@ export default function Store() {
             </div>
           )}
           <p className="mt-10 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center text-sm text-navy-500">
-            <Truck className="h-4 w-4 text-cyan-600" />
+            <Truck className="h-4 w-4 text-cyan-700" />
             Produtos à pronta entrega · retirada em Breves ou envio para todo o Brasil · troca em até 7 dias.
             <Link to="/loja/trocas" className="font-semibold text-cyan-700 hover:underline">
               Ver as regras
@@ -263,7 +264,7 @@ export default function Store() {
                       {l.logo ? <img src={l.logo} alt="" className="h-full w-full object-cover" /> : l.nome.slice(0, 1)}
                     </span>
                     <span className="min-w-0 flex-1 truncate font-display text-sm font-bold text-navy-900">{l.nome}</span>
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-cyan-600" />
+                    <ArrowUpRight className="h-4 w-4 shrink-0 text-cyan-700" />
                   </Link>
                 ))}
               </div>

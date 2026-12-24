@@ -48,7 +48,7 @@ function JogoCard({ j, nome, cor, i }) {
         </div>
         <div className="flex items-center justify-between gap-3 p-4">
           <p className="font-display text-base font-bold text-white">
-            {nome} <span className="text-white/40">x</span> {j.adversario}
+            {nome} <span className="text-white/60">x</span> {j.adversario}
           </p>
           {j.torneio && <span className="shrink-0 rounded-full bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/70">{j.torneio}</span>}
         </div>
@@ -201,8 +201,8 @@ export default function TimePage() {
               <Reveal key={n.label} delay={0.05 * i}>
                 <div className="h-full rounded-2xl bg-white p-5 text-center shadow-lift ring-1 ring-navy-100">
                   <n.Icone className="mx-auto h-6 w-6" style={{ color: corIcone }} />
-                  <p className={`mt-2 font-display font-extrabold ${n.valor === '—' ? 'text-navy-300' : 'text-navy-900'} ${String(n.valor).length > 8 ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'}`}>{n.valor}</p>
-                  <p className="mt-1 text-sm text-ink/60">{n.label}</p>
+                  <p className={`mt-2 font-display font-extrabold ${n.valor === '—' ? 'text-navy-500' : 'text-navy-900'} ${String(n.valor).length > 8 ? 'text-lg sm:text-xl' : 'text-2xl sm:text-3xl'}`}>{n.valor}</p>
+                  <p className="mt-1 text-sm text-ink/70">{n.label}</p>
                 </div>
               </Reveal>
             ))}
@@ -235,31 +235,31 @@ export default function TimePage() {
               <h2 className="mt-3 font-display text-3xl font-extrabold text-navy-900">{time.nomeCompleto || time.nome}</h2>
               <div className="mt-5 rounded-2xl bg-white p-5 shadow-soft ring-1 ring-navy-100">
                 <Quote className="h-6 w-6" style={{ color: destaque === '#d6d6d6' ? '#06b6d4' : destaque }} />
-                <p className={`mt-2 font-display text-lg font-bold leading-relaxed ${time.lema ? 'text-navy-900' : 'text-navy-300'}`}>
+                <p className={`mt-2 font-display text-lg font-bold leading-relaxed ${time.lema ? 'text-navy-900' : 'text-navy-500'}`}>
                   {time.lema ? `“${time.lema}”` : 'Lema do time em breve.'}
                 </p>
               </div>
-              <h3 className="mt-7 text-xs font-semibold uppercase tracking-[0.2em] text-navy-400">História</h3>
-              <p className={`mt-2 whitespace-pre-line leading-relaxed ${time.historia ? 'text-ink/80' : 'text-ink/50'}`}>
+              <h3 className="mt-7 text-xs font-semibold uppercase tracking-[0.2em] text-navy-500">História</h3>
+              <p className={`mt-2 whitespace-pre-line leading-relaxed ${time.historia ? 'text-ink/80' : 'text-ink/70'}`}>
                 {time.historia ||
                   `O ${time.nome} é uma das equipes que disputam os campeonatos de handebol organizados pela APHAM no Marajó. A história completa do time será publicada em breve.`}
               </p>
               <dl className="mt-7 grid grid-cols-1 gap-x-6 gap-y-3 rounded-2xl bg-navy-50/70 p-5 sm:grid-cols-2">
                 {ficha.map(([rotulo, valor]) => (
                   <div key={rotulo}>
-                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">{rotulo}</dt>
-                    <dd className={`mt-0.5 text-sm font-semibold ${valor ? 'text-navy-900' : 'text-navy-300'}`}>{valor || 'Em breve'}</dd>
+                    <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-500">{rotulo}</dt>
+                    <dd className={`mt-0.5 text-sm font-semibold ${valor ? 'text-navy-900' : 'text-navy-500'}`}>{valor || 'Em breve'}</dd>
                   </div>
                 ))}
                 <div>
-                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">Instagram</dt>
+                  <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-500">Instagram</dt>
                   <dd className="mt-0.5 text-sm font-semibold">
                     {instagram ? (
                       <a href={instagram} target="_blank" rel="noopener noreferrer" className="text-cyan-700 hover:underline">
                         {ig.startsWith('@') ? ig : `@${instagram.replace(/\/+$/, '').split('/').pop()}`}
                       </a>
                     ) : (
-                      <span className="text-navy-300">Em breve</span>
+                      <span className="text-navy-500">Em breve</span>
                     )}
                   </dd>
                 </div>

@@ -18,7 +18,7 @@ export default function MessagesAdmin() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    {m.lida ? <MailOpen className="h-4 w-4 text-navy-400" /> : <Mail className="h-4 w-4 text-cyan-600" />}
+                    {m.lida ? <MailOpen className="h-4 w-4 text-navy-400" /> : <Mail className="h-4 w-4 text-cyan-700" />}
                     <h3 className="font-display text-sm font-bold text-navy-900">{m.nome}</h3>
                     {!m.lida && <span className="rounded-full bg-cyan-500 px-2 py-0.5 text-[10px] font-bold text-white">nova</span>}
                   </div>

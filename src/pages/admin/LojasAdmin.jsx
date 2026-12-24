@@ -217,7 +217,7 @@ export default function LojasAdmin() {
       <Card className="mb-6 flex flex-wrap items-end gap-4">
         <div className="flex-1">
           <p className="flex items-center gap-2 font-display text-base font-bold text-navy-900">
-            <Percent className="h-4 w-4 text-cyan-600" />
+            <Percent className="h-4 w-4 text-cyan-700" />
             Parte da APHAM
           </p>
           <p className="mt-1 text-sm text-navy-500">

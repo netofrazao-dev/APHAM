@@ -31,7 +31,6 @@ export default function VerificarReciboPage() {
   }
 
   useEffect(() => {
-    document.title = 'Verificar recibo · APHAM'
     if (params.get('n') && params.get('c')) conferir(params.get('n'), params.get('c'))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -50,7 +49,7 @@ export default function VerificarReciboPage() {
             className="rounded-3xl bg-white p-6 shadow-soft ring-1 ring-navy-100 sm:p-8"
           >
             <p className="flex items-start gap-2 text-sm text-navy-600">
-              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-cyan-600" />
+              <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" />
               Digite o número e o código que estão no quadro “Autenticidade deste recibo”, no rodapé do PDF. Ou aponte a câmera do celular para o QR code do recibo.
             </p>
             <label className="mt-5 block">
@@ -96,7 +95,7 @@ export default function VerificarReciboPage() {
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 text-xs text-navy-400">Por privacidade, o nome de pessoas aparece só com o primeiro nome e as iniciais.</p>
+              <p className="mt-3 text-xs text-navy-500">Por privacidade, o nome de pessoas aparece só com o primeiro nome e as iniciais.</p>
             </div>
           )}
 

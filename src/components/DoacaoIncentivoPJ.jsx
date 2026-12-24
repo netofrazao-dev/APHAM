@@ -87,7 +87,7 @@ export default function DoacaoIncentivoPJ() {
                       href={linkWhatsApp(settings, mensagem)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn bg-[#25d366] px-5 py-2.5 text-white hover:bg-[#1ebe5b]"
+                      className="btn bg-[#25d366] px-5 py-2.5 text-navy-950 hover:bg-[#1ebe5b]"
                     >
                       <MessageCircle className="h-4 w-4" />
                       Falar pelo WhatsApp

@@ -25,7 +25,7 @@ export default function LojaParceiraPage() {
       <div className="flex min-h-screen flex-col bg-paper">
         <StoreHeader />
         <div className="section-pad container-x flex flex-1 flex-col items-center justify-center gap-4 py-24 text-center">
-          <StoreIcon className="h-10 w-10 text-cyan-600" />
+          <StoreIcon className="h-10 w-10 text-cyan-700" />
           <p className="text-navy-600">{pausada ? 'A loja da APHAM abre em breve.' : 'Loja não encontrada.'}</p>
           <Link to="/loja" className="btn-accent">Ir para a loja</Link>
         </div>
@@ -62,13 +62,13 @@ export default function LojaParceiraPage() {
             <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-sm text-navy-600">
               {loja.cidade && (
                 <span className="inline-flex items-center gap-1">
-                  <MapPin className="h-4 w-4 text-cyan-600" />
+                  <MapPin className="h-4 w-4 text-cyan-700" />
                   {loja.cidade}
                 </span>
               )}
               {insta && (
                 <a href={`https://instagram.com/${insta}`} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:text-cyan-700">
-                  <Instagram className="h-4 w-4 text-cyan-600" />@{insta}
+                  <Instagram className="h-4 w-4 text-cyan-700" />@{insta}
                 </a>
               )}
             </div>

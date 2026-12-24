@@ -34,7 +34,7 @@ export function EnviarFoto({ value, onChange, rotulo = 'Foto', largura = 1200, c
       </div>
     </div>
   ) : (
-    <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-600 ${className}`}>
+    <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-700 ${className}`}>
       {carregando ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
       <span className="text-xs font-medium">{carregando ? 'Carregando…' : rotulo}</span>
       <input type="file" accept="image/*" className="hidden" onChange={(e) => enviar(e.target.files?.[0])} />

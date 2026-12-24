@@ -178,7 +178,7 @@ export default function PagamentoOnline({ pedido, onAprovado, onPixGerado, pagar
 
       {fase === 'analise' && (
         <div className="rounded-2xl border border-navy-100 bg-white p-6 text-center">
-          <Loader2 className="mx-auto h-8 w-8 animate-spin text-cyan-600" />
+          <Loader2 className="mx-auto h-8 w-8 animate-spin text-cyan-700" />
           <h3 className="mt-4 font-display text-lg font-bold text-navy-900">Pagamento em análise</h3>
           <p className="mt-1 text-sm text-navy-600">
             O Mercado Pago está conferindo o pagamento. Isso costuma levar poucos minutos; você pode deixar esta tela

@@ -48,7 +48,6 @@ export default function ApadrinhePage() {
 
   const recarregar = () => dadosCampanha().then(setDados)
   useEffect(() => {
-    document.title = 'Apadrinhe o Kit do Aluno Atleta · APHAM'
     recarregar()
   }, [])
 
@@ -193,7 +192,7 @@ export default function ApadrinhePage() {
                       ))}
                     </div>
                     <p className="mt-3 font-display text-lg font-bold text-navy-900">{t}</p>
-                    <p className="mt-1 text-sm text-ink/60">{d}</p>
+                    <p className="mt-1 text-sm text-ink/70">{d}</p>
                   </div>
                 </Reveal>
               ))}
@@ -209,13 +208,13 @@ export default function ApadrinhePage() {
             </Reveal>
             <ol className="mt-10 grid grid-cols-1 gap-4 md:grid-cols-3">
               {PASSOS.map(([t, d], i) => (
-                <Reveal key={t} delay={0.05 * i}>
-                  <li className="flex h-full gap-4 rounded-2xl border border-navy-100 bg-paper p-5">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500 font-display text-lg font-extrabold text-white">{i + 1}</span>
+                <Reveal as="li" key={t} delay={0.05 * i}>
+                  <div className="flex h-full gap-4 rounded-2xl border border-navy-100 bg-paper p-5">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-cyan-500 font-display text-lg font-extrabold text-navy-950">{i + 1}</span>
                     <p className="text-ink/80">
                       <strong className="text-navy-900">{t}</strong> {d}
                     </p>
-                  </li>
+                  </div>
                 </Reveal>
               ))}
             </ol>
@@ -313,14 +312,14 @@ export default function ApadrinhePage() {
               <span className="flex-1 text-sm text-navy-700">
                 <strong className="block text-navy-900">Tem uma empresa?</strong>Seja um Parceiro do Projeto
               </span>
-              <ArrowRight className="h-4 w-4 text-navy-400 transition-transform group-hover:translate-x-1" />
+              <ArrowRight className="h-4 w-4 text-navy-500 transition-transform group-hover:translate-x-1" />
             </Link>
             <Link to="/doe" className="group flex items-center gap-3 rounded-2xl border border-navy-100 bg-paper p-4 hover:shadow-soft">
               <Heart className="h-8 w-8 shrink-0 text-amber-500" />
               <span className="flex-1 text-sm text-navy-700">
                 <strong className="block text-navy-900">Prefere doar uma vez?</strong>Doação única de qualquer valor ou Pix
               </span>
-              <ArrowRight className="h-4 w-4 text-navy-400 transition-transform group-hover:translate-x-1" />
+              <ArrowRight className="h-4 w-4 text-navy-500 transition-transform group-hover:translate-x-1" />
             </Link>
           </div>
         </section>

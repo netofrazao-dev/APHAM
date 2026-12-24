@@ -117,7 +117,7 @@ export default function LivesAdmin() {
       {/* Categorias */}
       <Card className="mb-6">
         <h2 className="flex items-center gap-2 font-display font-bold text-navy-900">
-          <Tag className="h-5 w-5 text-cyan-600" />
+          <Tag className="h-5 w-5 text-cyan-700" />
           Categorias
         </h2>
         <p className="mt-0.5 text-sm text-navy-500">

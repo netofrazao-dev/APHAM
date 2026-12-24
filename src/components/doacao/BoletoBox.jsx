@@ -16,7 +16,7 @@ export default function BoletoBox({ boleto, valor, parcela }) {
   }
   return (
     <div className="rounded-2xl border border-navy-100 bg-white p-6 text-center">
-      <FileText className="mx-auto h-8 w-8 text-cyan-600" />
+      <FileText className="mx-auto h-8 w-8 text-cyan-700" />
       <h3 className="mt-2 font-display text-lg font-bold text-navy-900">Boleto gerado{parcela ? ` · parcela ${parcela}` : ''}</h3>
       <p className="mt-1 font-display text-2xl font-extrabold text-navy-900">{formatBRL(valor)}</p>
       {boleto.linha && (

@@ -2,6 +2,206 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/apadrinhe",
+      "destination": "/paginas/apadrinhe.html"
+    },
+    {
+      "source": "/doe",
+      "destination": "/paginas/doe.html"
+    },
+    {
+      "source": "/parceiros",
+      "destination": "/paginas/parceiros.html"
+    },
+    {
+      "source": "/apoie",
+      "destination": "/paginas/doe.html"
+    },
+    {
+      "source": "/incentivo",
+      "destination": "/paginas/incentivo.html"
+    },
+    {
+      "source": "/incentivo/pessoa-fisica",
+      "destination": "/paginas/incentivo-pessoa-fisica.html"
+    },
+    {
+      "source": "/incentivo/pessoa-juridica",
+      "destination": "/paginas/incentivo-pessoa-juridica.html"
+    },
+    {
+      "source": "/quem-somos",
+      "destination": "/paginas/quem-somos.html"
+    },
+    {
+      "source": "/projetos",
+      "destination": "/paginas/projetos.html"
+    },
+    {
+      "source": "/participar",
+      "destination": "/paginas/participar.html"
+    },
+    {
+      "source": "/equipes",
+      "destination": "/paginas/equipes.html"
+    },
+    {
+      "source": "/competicoes",
+      "destination": "/paginas/competicoes.html"
+    },
+    {
+      "source": "/galeria",
+      "destination": "/paginas/galeria.html"
+    },
+    {
+      "source": "/contato",
+      "destination": "/paginas/contato.html"
+    },
+    {
+      "source": "/reconhecimentos",
+      "destination": "/paginas/reconhecimentos.html"
+    },
+    {
+      "source": "/cooperativa",
+      "destination": "/paginas/cooperativa.html"
+    },
+    {
+      "source": "/documentario",
+      "destination": "/paginas/documentario.html"
+    },
+    {
+      "source": "/lives",
+      "destination": "/paginas/lives.html"
+    },
+    {
+      "source": "/marajo-solidario",
+      "destination": "/paginas/marajo-solidario.html"
+    },
+    {
+      "source": "/posts-anteriores",
+      "destination": "/paginas/posts-anteriores.html"
+    },
+    {
+      "source": "/privacidade",
+      "destination": "/paginas/privacidade.html"
+    },
+    {
+      "source": "/loja",
+      "destination": "/paginas/loja.html"
+    },
+    {
+      "source": "/loja/trocas",
+      "destination": "/paginas/loja-trocas.html"
+    },
+    {
+      "source": "/vender",
+      "destination": "/paginas/vender.html"
+    },
+    {
+      "source": "/doe/minha-doacao",
+      "destination": "/paginas/doe-minha-doacao.html"
+    },
+    {
+      "source": "/recibo",
+      "destination": "/paginas/recibo.html"
+    },
+    {
+      "source": "/carrinho",
+      "destination": "/paginas/carrinho.html"
+    },
+    {
+      "source": "/checkout",
+      "destination": "/paginas/checkout.html"
+    },
+    {
+      "source": "/pedido",
+      "destination": "/paginas/pedido.html"
+    },
+    {
+      "source": "/galeria/marajo-solidario",
+      "destination": "/paginas/galeria-marajo-solidario.html"
+    },
+    {
+      "source": "/projetos/semear-hand",
+      "destination": "/paginas/projetos-semear-hand.html"
+    },
+    {
+      "source": "/projetos/escola-de-esportes",
+      "destination": "/paginas/projetos-escola-de-esportes.html"
+    },
+    {
+      "source": "/equipes/canibal",
+      "destination": "/paginas/equipes-canibal.html"
+    },
+    {
+      "source": "/equipes/huniv",
+      "destination": "/paginas/equipes-huniv.html"
+    },
+    {
+      "source": "/equipes/bulls",
+      "destination": "/paginas/equipes-bulls.html"
+    },
+    {
+      "source": "/equipes/primatas",
+      "destination": "/paginas/equipes-primatas.html"
+    },
+    {
+      "source": "/reconhecimentos/utilidade-publica-estadual",
+      "destination": "/paginas/reconhecimentos-utilidade-publica-estadual.html"
+    },
+    {
+      "source": "/reconhecimentos/utilidade-publica-municipal",
+      "destination": "/paginas/reconhecimentos-utilidade-publica-municipal.html"
+    },
+    {
+      "source": "/reconhecimentos/premio-itau-unicef-2018",
+      "destination": "/paginas/reconhecimentos-premio-itau-unicef-2018.html"
+    },
+    {
+      "source": "/reconhecimentos/premio-itau-unicef-2015",
+      "destination": "/paginas/reconhecimentos-premio-itau-unicef-2015.html"
+    },
+    {
+      "source": "/reconhecimentos/experiencias-em-rede",
+      "destination": "/paginas/reconhecimentos-experiencias-em-rede.html"
+    },
+    {
+      "source": "/loja/produto/:resto*",
+      "destination": "/paginas/grupo-loja-produto.html"
+    },
+    {
+      "source": "/loja/lojas/:resto*",
+      "destination": "/paginas/grupo-loja-lojas.html"
+    },
+    {
+      "source": "/novidades/:resto*",
+      "destination": "/paginas/grupo-novidades.html"
+    },
+    {
+      "source": "/equipes/:resto*",
+      "destination": "/paginas/grupo-equipes.html"
+    },
+    {
+      "source": "/lojista",
+      "destination": "/paginas/grupo-lojista.html"
+    },
+    {
+      "source": "/lojista/:resto*",
+      "destination": "/paginas/grupo-lojista.html"
+    },
+    {
+      "source": "/pedido/:resto*",
+      "destination": "/paginas/grupo-pedido.html"
+    },
+    {
+      "source": "/admin",
+      "destination": "/paginas/grupo-admin.html"
+    },
+    {
+      "source": "/admin/:resto*",
+      "destination": "/paginas/grupo-admin.html"
+    },
+    {
       "source": "/((?!api/|assets/).*)",
       "destination": "/index.html"
     }

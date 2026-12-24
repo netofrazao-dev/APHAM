@@ -146,7 +146,7 @@ function EtiquetaAuto({ o, volume, onDeclaracao }) {
   return (
     <div className="space-y-3">
       <p className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-xs font-semibold text-navy-600">
-        <Wallet className="h-3.5 w-3.5 text-cyan-600" />
+        <Wallet className="h-3.5 w-3.5 text-cyan-700" />
         Saldo no Melhor Envio: {saldo == null ? '—' : <strong className="text-navy-900">{formatBRL(saldo)}</strong>}
       </p>
 
