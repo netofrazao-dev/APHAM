@@ -181,8 +181,9 @@ export default function PagamentoOnline({ pedido, onAprovado, onPixGerado, pagar
           <Loader2 className="mx-auto h-8 w-8 animate-spin text-cyan-700" />
           <h3 className="mt-4 font-display text-lg font-bold text-navy-900">Pagamento em análise</h3>
           <p className="mt-1 text-sm text-navy-600">
-            O Mercado Pago está conferindo o pagamento. Isso costuma levar poucos minutos; você pode deixar esta tela
-            aberta ou acompanhar depois pelo número do pedido.
+            {pagar
+              ? 'O Mercado Pago está conferindo o pagamento. Isso costuma levar poucos minutos; você pode deixar esta tela aberta. Assim que for aprovado, mandamos a confirmação e o recibo por e-mail.'
+              : 'O Mercado Pago está conferindo o pagamento. Isso costuma levar poucos minutos; você pode deixar esta tela aberta ou acompanhar depois pelo número do pedido.'}
           </p>
         </div>
       )}
