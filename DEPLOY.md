@@ -28,7 +28,8 @@ Pronto: o site fica no ar num endereço `*.vercel.app`. (O domínio próprio fic
 ## 1.1) Domínio próprio — www.handebolmarajo.org
 
 O código já está pronto para o domínio (endereço oficial nas tags de compartilhamento,
-`public/robots.txt` e `public/sitemap.xml`). Falta ligar o domínio no Vercel e no DNS:
+em `public/robots.txt` e no `sitemap.xml`, que o build gera sozinho). Falta ligar o domínio
+no Vercel e no DNS:
 
 1. No Vercel: **Project → Settings → Domains → Add** e adicione os dois:
    - `www.handebolmarajo.org` → domínio principal;
@@ -52,11 +53,26 @@ O código já está pronto para o domínio (endereço oficial nas tags de compar
 > ⚠️ Enquanto o domínio apontar para o site antigo (Wix), mudar o DNS **tira o site
 > antigo do ar** — faça a troca só quando o novo estiver aprovado.
 > Se trocar de domínio no futuro, atualize `site.url` em `src/data/content.js`,
-> `index.html`, `public/robots.txt` e `public/sitemap.xml`.
+> `SITE_URL` em `src/data/paginas.js`, `index.html` e `public/robots.txt`.
 
 ---
 
 ## 2) Supabase (banco de dados + login do admin)
+
+**Ordem dos scripts SQL** (todos em `supabase/`, rodados em **SQL Editor → New query →
+cole tudo → Run**; todos podem rodar de novo sem estragar nada):
+
+| # | Script | Para quê | Seção |
+|---|---|---|---|
+| 1 | `schema.sql` | tabelas básicas e permissões | 2 |
+| 2 | `lojas-parceiras.sql` | lista de admins, lojas parceiras, repasses | 2.1 |
+| 3 | `doacoes.sql` | painel de doações da Lei de Incentivo | 2.2 |
+| 4 | `apadrinhamento.sql` | padrinhos e doações online (Mercado Pago) | 2.2.1 |
+| 5 | `seguranca-loja.sql` | pedidos e mensagens só pelo servidor, cupons fechados | 2.5 |
+| 6 | `fotos-storage.sql` | fotos do painel no armazenamento | 2.6 |
+| 7 | `lojista-pedidos.sql` | lojista vê só os próprios itens do pedido | 2.7 |
+
+O `migration-lives.sql` é antigo e não precisa mais (o 2 já cria a tabela das lives).
 
 1. Crie um projeto em **supabase.com**.
 2. Em **SQL Editor → New query**, cole TODO o conteúdo de [`supabase/schema.sql`](supabase/schema.sql)
@@ -69,12 +85,13 @@ O código já está pronto para o domínio (endereço oficial nas tags de compar
    (são públicas) e me envie aqui — ou coloque você mesmo no Vercel como:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - (e também `SUPABASE_URL` e `SUPABASE_ANON_KEY`, iguais, para o keep-alive)
-5. Com isso, **eu ligo o site ao banco** (migro os dados do painel e troco o login
-   por autenticação de verdade) — e testamos juntos.
+   (as funções de servidor também aceitam `SUPABASE_URL` e `SUPABASE_ANON_KEY`, mas não
+   é preciso repetir: sem elas, usam as `VITE_`.)
+5. Faça um **redeploy**. O painel `/admin` entra com o e-mail e a senha do passo 3.
 
 > O keep-alive já está pronto: o cron no `vercel.json` chama `/api/keep-alive` a cada
-> 5 dias para o banco não pausar. Nenhum clique manual necessário.
+> 5 dias para o banco não pausar (e o cron diário dos lembretes, `/api/lembretes`, também
+> mantém o banco ativo). Nenhum clique manual necessário.
 
 ---
 
@@ -109,6 +126,15 @@ pedido é confirmado, o valor do lojista entra em "A repassar" e a APHAM registr
 Privacidade: a tabela só é lida pelo admin. O site lê só o resumo público, em que doações
 marcadas como **anônimas** aparecem como "Doador anônimo" e o valor de quem pediu sigilo
 não aparece (mas entra no total).
+
+## 2.2.1) Padrinhos e doações online (rodar uma vez)
+
+1. Depois do 2.1, abra **SQL Editor → New query**, cole TODO o conteúdo de
+   [`supabase/apadrinhamento.sql`](supabase/apadrinhamento.sql) e clique em **Run**.
+2. Ele cria a tabela das doações online (padrinho mensal no cartão e doação avulsa por Pix ou
+   cartão). Quem grava é o servidor; só o admin vê nome, e-mail e telefone dos doadores. O
+   contador público de kits vem de `/api/doacao`.
+3. As doações usam as mesmas credenciais do Mercado Pago da seção 2.3.
 
 ---
 
@@ -198,6 +224,17 @@ apague essa variável.
    armazenamento. Se o SQL não tiver sido rodado, a foto continua funcionando (fica dentro
    dos dados, como antes) e o painel mostra um aviso amarelo.
 
+## 2.7) Lojista vê só os próprios itens do pedido (rodar uma vez)
+
+1. **Depois** que a versão nova do site estiver no ar, abra **SQL Editor → New query**,
+   cole TODO o conteúdo de [`supabase/lojista-pedidos.sql`](supabase/lojista-pedidos.sql)
+   e clique em **Run**. Rodar de novo não tem problema.
+2. O que muda: num pedido com produtos de duas lojas parceiras, cada lojista recebe só os
+   próprios itens e o necessário para entregar (número, data, situação, nome, telefone e
+   endereço do cliente). Antes, os dados do pedido inteiro chegavam ao navegador do lojista
+   (itens e total da outra loja, cupom, pagamento), mesmo sem aparecer na tela.
+3. Antes do script, a área do lojista continua funcionando do jeito antigo.
+
 ---
 
 ## 3) E-mail automático (Resend)
@@ -229,9 +266,8 @@ apague essa variável.
    duração** e o **ID da conta** do Instagram. (Eu te guio nesse passo, que é o mais
    burocrático.)
 3. No Vercel, adicione (secretas): `INSTAGRAM_TOKEN` e `INSTAGRAM_USER_ID`.
-4. A função `/api/instagram` já está pronta para buscar os posts; depois eu ligo a
-   seção de Novidades para exibi-los automaticamente (com as novidades do painel como
-   reserva).
+4. Faça um **redeploy**. A seção de Novidades já busca os posts por `/api/instagram`;
+   sem as variáveis (ou se o Instagram não responder), mostra as novidades do painel.
 
 ---
 
@@ -241,8 +277,8 @@ apague essa variável.
 |---|---|---|
 | `VITE_SUPABASE_URL` | pública | Supabase → Settings → API |
 | `VITE_SUPABASE_ANON_KEY` | pública | Supabase → Settings → API |
-| `SUPABASE_URL` | pública | igual à de cima |
-| `SUPABASE_ANON_KEY` | pública | igual à de cima |
+| `SUPABASE_URL` | pública | opcional (sem ela, o servidor usa a `VITE_`) |
+| `SUPABASE_ANON_KEY` | pública | opcional (sem ela, o servidor usa a `VITE_`) |
 | `RESEND_API_KEY` | **secreta** | Resend → API Keys |
 | `NOTIFY_EMAIL` | config | e-mail da APHAM |
 | `NOTIFY_FROM` | config | remetente |

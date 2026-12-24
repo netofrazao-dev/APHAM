@@ -1,4 +1,5 @@
 import { supabaseOk, sb, usuarioAdmin, lerTudo } from './_lib/supabase.js'
+import { contaDoacoes } from '../src/data/contaDoacoes.js'
 import {
   mpOk,
   criarOrder,
@@ -157,11 +158,11 @@ const dataBRCurta = (iso) => iso.split('-').reverse().join('/')
 // marcada como teste e não entra nos contadores públicos.
 async function exigirLiberado({ adesao = false, req = null } = {}) {
   const s = await settings()
-  if (s.doacoesPausadas === true) falha(503, 'As doações online estão pausadas no momento. Você pode doar pelo Pix comunicacao.apham@gmail.com.')
+  if (s.doacoesPausadas === true) falha(503, `As doações online estão pausadas no momento. Você pode doar pelo Pix ${contaDoacoes.pixChave}.`)
   if (adesao) {
     const c = campanha(s)
     if (!c.aberta && req && (await usuarioAdmin(req))) return { ...s, testeAdmin: true }
-    if (!c.aberta) falha(403, `As adesões começam em ${dataBRCurta(c.inicio)}. Enquanto isso, você pode doar pelo Pix comunicacao.apham@gmail.com.`)
+    if (!c.aberta) falha(403, `As adesões começam em ${dataBRCurta(c.inicio)}. Enquanto isso, você pode doar pelo Pix ${contaDoacoes.pixChave}.`)
   }
   return s
 }

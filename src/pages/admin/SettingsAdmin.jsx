@@ -7,6 +7,7 @@ import { buscarFrete, prazoTexto } from '../../store/frete'
 import { formatBRL } from '../../store/format'
 import { PageTitle, Card, Field, inputCls, btnPrimary, btnGhost } from './ui'
 import MoverFotos from './MoverFotos'
+import { contaDoacoes } from '../../data/contaDoacoes'
 
 // Iguais aos de api/_lib/frete.js (o servidor usa estes quando o campo está vazio).
 const PACOTE_PADRAO = { peso: 0.3, altura: 4, largura: 20, comprimento: 30 }
@@ -363,7 +364,7 @@ export default function SettingsAdmin() {
         <Card>
           <h2 className="mb-4 font-display font-bold text-navy-900">Pagamento via Pix</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="Chave Pix" hint="Em branco: usa a chave Pix das doações (comunicacao.apham@gmail.com, Mercado Pago)."><input value={form.pixChave} onChange={(e) => set('pixChave', e.target.value)} className={inputCls} /></Field>
+            <Field label="Chave Pix" hint={`Em branco: usa a chave Pix das doações (${contaDoacoes.pixChave}, ${contaDoacoes.instituicao}).`}><input value={form.pixChave} onChange={(e) => set('pixChave', e.target.value)} className={inputCls} /></Field>
             <Field label="Nome do recebedor" hint="Máx. 25 caracteres, sem acento"><input value={form.pixNome} onChange={(e) => set('pixNome', e.target.value)} className={inputCls} /></Field>
             <Field label="Cidade (Pix)" hint="Como no cadastro da chave"><input value={form.pixCidade || ''} onChange={(e) => set('pixCidade', e.target.value)} className={inputCls} /></Field>
           </div>
