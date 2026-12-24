@@ -39,6 +39,20 @@ function DoacaoUnica() {
       <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
         <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
         <p className="mt-2 font-display text-lg font-bold text-navy-900">Obrigado pela sua doação! 💛</p>
+        <p className="mt-1 text-sm text-ink/75">
+          Enviamos o recibo em PDF para <strong className="text-navy-900">{form.email}</strong>.
+        </p>
+        {ref.current?.id && ref.current?.token && (
+          <Link to={`/doe/minha-doacao?id=${encodeURIComponent(ref.current.id)}&t=${ref.current.token}`} className="mt-3 inline-block text-sm font-semibold text-cyan-700 hover:underline">
+            Ver a doação e baixar o recibo
+          </Link>
+        )}
+        <p className="mt-4 border-t border-emerald-200 pt-4 text-sm text-ink/75">
+          Quer ir além?{' '}
+          <Link to="/apadrinhe" className="font-semibold text-amber-700 hover:underline">
+            Apadrinhe o Kit do Aluno Atleta
+          </Link>
+        </p>
       </div>
     )
   if (etapa === 'pagamento')
