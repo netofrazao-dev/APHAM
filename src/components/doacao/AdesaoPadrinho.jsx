@@ -311,7 +311,7 @@ export default function AdesaoPadrinho({ perfil = 'padrinho', campanha, teste = 
                 {enviando ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                 {metodo === 'pix' ? 'Gerar o Pix da 1ª parcela' : metodo === 'boleto' ? 'Gerar o boleto da 1ª parcela' : `Continuar · ${formatBRL(total)}`}
               </button>
-              <p className="text-center text-xs text-navy-500">Pagamento pelo Mercado Pago, na conta oficial da APHAM para doações.</p>
+              <p className="text-center text-xs text-navy-400">Pagamento pelo Mercado Pago, na conta oficial da APHAM para doações.</p>
             </form>
           )}
 

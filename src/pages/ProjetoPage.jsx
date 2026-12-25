@@ -54,7 +54,7 @@ export default function ProjetoPage() {
                 <span className="block font-display text-lg font-bold text-navy-900">{p.nome}</span>
                 <span className="mt-1 block text-sm text-ink/70">{p.resumo}</span>
               </span>
-              <ArrowUpRight className="h-5 w-5 shrink-0 text-cyan-700 transition-transform group-hover:translate-x-0.5" />
+              <ArrowUpRight className="h-5 w-5 shrink-0 text-cyan-600 transition-transform group-hover:translate-x-0.5" />
             </Link>
           ))}
         </div>

@@ -78,7 +78,7 @@ export default function Contact() {
                     <d.icone className="h-5 w-5" />
                   </span>
                   <div>
-                    <p className="text-xs font-semibold uppercase tracking-wide text-cyan-700">{d.label}</p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-cyan-600">{d.label}</p>
                     <p className="text-base text-ink/80">{d.valor}</p>
                   </div>
                 </div>

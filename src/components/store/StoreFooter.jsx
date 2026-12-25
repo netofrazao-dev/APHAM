@@ -10,19 +10,19 @@ export default function StoreFooter() {
           © {new Date().getFullYear()} {site.nome} — Loja oficial.
         </p>
         <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-          <Link to="/" className="transition-colors hover:text-cyan-700">
+          <Link to="/" className="transition-colors hover:text-cyan-600">
             Site da APHAM
           </Link>
-          <Link to="/loja" className="transition-colors hover:text-cyan-700">
+          <Link to="/loja" className="transition-colors hover:text-cyan-600">
             Loja
           </Link>
-          <Link to="/pedido" className="transition-colors hover:text-cyan-700">
+          <Link to="/pedido" className="transition-colors hover:text-cyan-600">
             Acompanhar pedido
           </Link>
-          <Link to="/loja/trocas" className="transition-colors hover:text-cyan-700">
+          <Link to="/loja/trocas" className="transition-colors hover:text-cyan-600">
             Trocas e entregas
           </Link>
-          <Link to="/admin" className="text-navy-500 transition-colors hover:text-cyan-700">
+          <Link to="/admin" className="text-navy-400 transition-colors hover:text-cyan-600">
             Admin
           </Link>
         </div>

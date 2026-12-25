@@ -6,7 +6,7 @@ export default function CreditoDev({ claro = false }) {
   const cores = claro
     ? {
         selo: 'border-navy-200 bg-white text-navy-500 hover:border-cyan-400 hover:text-navy-800',
-        icone: 'text-cyan-700',
+        icone: 'text-cyan-600',
         nome: 'text-navy-900 group-hover:text-cyan-700',
         seta: 'text-navy-300 group-hover:text-cyan-700',
       }

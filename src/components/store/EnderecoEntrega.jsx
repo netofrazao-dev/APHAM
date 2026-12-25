@@ -22,7 +22,7 @@ export default function EnderecoEntrega() {
         className="flex w-full items-center gap-2 border-t border-navy-100 bg-navy-50/70 py-2 text-left text-sm text-navy-700 transition-colors hover:bg-navy-100/70"
       >
         <span className="container-x section-pad flex items-center gap-2">
-          <MapPin className="h-4 w-4 shrink-0 text-cyan-700" />
+          <MapPin className="h-4 w-4 shrink-0 text-cyan-600" />
           {resumo ? (
             <span className="min-w-0 flex-1 truncate">
               Enviar para <strong className="font-semibold text-navy-900">{resumo}</strong>
@@ -33,7 +33,7 @@ export default function EnderecoEntrega() {
               <strong className="font-semibold text-navy-900">Informe seu CEP</strong> para ver como chega até você
             </span>
           )}
-          <ChevronRight className="h-4 w-4 shrink-0 text-navy-500" />
+          <ChevronRight className="h-4 w-4 shrink-0 text-navy-400" />
         </span>
       </button>
       {/* Portal: o cabeçalho tem desfoque (backdrop-blur), que prenderia o "fixed" dentro dele. */}

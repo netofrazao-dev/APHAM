@@ -9,10 +9,10 @@ export const MESES_CURTOS = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'A
 
 // Cores das categorias (mesmos ids usados no painel admin).
 export const CORES = {
-  cyan: 'bg-cyan-500 text-navy-950',
+  cyan: 'bg-cyan-500 text-white',
   amber: 'bg-amber-500 text-navy-950',
   red: 'bg-red-600 text-white',
-  green: 'bg-[#15803d] text-white', // 5:1 (o #2faa3a tinha 3:1)
+  green: 'bg-[#2faa3a] text-white',
   blue: 'bg-blue-600 text-white',
   purple: 'bg-purple-600 text-white',
 }

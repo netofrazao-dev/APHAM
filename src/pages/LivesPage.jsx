@@ -75,10 +75,10 @@ export default function LivesPage() {
                   aria-selected={filtro === c.nome}
                   onClick={() => setFiltro(c.nome)}
                   className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-colors ${
-                    filtro === c.nome ? 'bg-cyan-500 text-navy-950' : 'bg-white/10 text-white/80 hover:bg-white/20'
+                    filtro === c.nome ? 'bg-cyan-500 text-white' : 'bg-white/10 text-white/80 hover:bg-white/20'
                   }`}
                 >
-                  {c.rotulo} <span className="opacity-80">· {c.n}</span>
+                  {c.rotulo} <span className="opacity-60">· {c.n}</span>
                 </button>
               ))}
             </div>
@@ -87,7 +87,7 @@ export default function LivesPage() {
           {torneios.map((t) => (
             <div key={t.nome} className="mt-12 first:mt-10">
               <h2 className="font-display text-xl font-bold text-white">
-                {t.nome} <span className="text-white/60">· {t.jogos.length}</span>
+                {t.nome} <span className="text-white/40">· {t.jogos.length}</span>
               </h2>
               <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {t.jogos.map((j) => (

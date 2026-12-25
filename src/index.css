@@ -56,7 +56,7 @@
   }
 
   .eyebrow {
-    @apply inline-flex items-center gap-2 text-center text-xs font-semibold uppercase tracking-[0.2em] text-cyan-700;
+    @apply inline-flex items-center gap-2 text-center text-xs font-semibold uppercase tracking-[0.2em] text-cyan-600;
   }
 
   .btn {
@@ -68,10 +68,9 @@
     @apply btn bg-navy-800 text-white hover:bg-navy-900 shadow-soft hover:shadow-lift hover:-translate-y-0.5;
   }
 
-  /* Botão de destaque — azul ciano da marca, com texto azul-marinho (contraste
-     6,3:1; com texto branco era 2,9:1, abaixo dos 4,5:1 recomendados). */
+  /* Botão de destaque — azul ciano */
   .btn-accent {
-    @apply btn bg-cyan-500 text-navy-950 hover:bg-cyan-400 shadow-soft hover:shadow-lift hover:-translate-y-0.5;
+    @apply btn bg-cyan-500 text-white hover:bg-cyan-600 shadow-soft hover:shadow-lift hover:-translate-y-0.5;
   }
 
   .btn-ghost {

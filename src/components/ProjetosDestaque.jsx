@@ -52,7 +52,7 @@ export default function ProjetosDestaque() {
 
         {projetos.nota && (
           <Reveal>
-            <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-navy-500">
+            <p className="mt-8 flex items-center justify-center gap-2 text-center text-xs text-navy-400">
               <Info className="h-3.5 w-3.5" />
               {projetos.nota}
             </p>

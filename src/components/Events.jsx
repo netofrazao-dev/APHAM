@@ -19,7 +19,7 @@ function EventCard({ ev, index }) {
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-navy-950/70 via-transparent to-transparent" />
-          <span className="absolute left-4 top-4 rounded-full bg-cyan-500 px-3 py-1 text-xs font-semibold text-navy-950 shadow-soft">
+          <span className="absolute left-4 top-4 rounded-full bg-cyan-500 px-3 py-1 text-xs font-semibold text-white shadow-soft">
             {ev.tag}
           </span>
           <div className="absolute bottom-3 left-4 flex items-center gap-3 text-xs font-medium text-white/90">

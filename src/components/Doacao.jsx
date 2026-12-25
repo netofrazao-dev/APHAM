@@ -136,11 +136,11 @@ export default function Doacao() {
 
         <Reveal delay={0.1}>
           <div className="mt-6 flex flex-col items-center gap-3 text-center">
-            <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="btn bg-[#25d366] text-navy-950 hover:bg-[#1ebe5b]">
+            <a href={site.whatsapp} target="_blank" rel="noopener noreferrer" className="btn bg-[#25d366] text-white hover:bg-[#1ebe5b]">
               <MessageCircle className="h-4 w-4" />
               Fale com a APHAM no WhatsApp
             </a>
-            <p className="max-w-xl text-sm text-ink/70">
+            <p className="max-w-xl text-sm text-ink/60">
               Quer destinar parte do seu Imposto de Renda? Isso é feito por outra conta, a do projeto aprovado na{' '}
               <Link to="/incentivo/pessoa-fisica" className="inline-flex items-center gap-0.5 font-semibold text-cyan-700 hover:text-cyan-800">
                 Lei de Incentivo ao Esporte

@@ -32,7 +32,7 @@ export default function EventosAdmin() {
       </PageTitle>
 
       <Card className="mb-4 flex items-start gap-3 bg-cyan-50/60 text-sm text-navy-700">
-        <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" />
+        <CalendarDays className="mt-0.5 h-5 w-5 shrink-0 text-cyan-600" />
         <p>
           Aqui ficam os cards com a <strong>história</strong> de cada competição ou evento. As <strong>datas</strong> (agenda e “próximos eventos”) ficam em{' '}
           <Link to="/admin/calendario" className="font-semibold text-cyan-700 hover:underline">

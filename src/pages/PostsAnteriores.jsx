@@ -44,7 +44,7 @@ export default function PostsAnteriores() {
                         />
                       )}
                       <div className="absolute inset-0 bg-gradient-to-t from-navy-950/80 via-transparent to-transparent" />
-                      <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-2.5 py-0.5 text-[11px] font-semibold text-navy-950">
+                      <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                         {n.tag || 'Notícia'}
                       </span>
                       <div className="absolute inset-x-0 bottom-0 p-3">

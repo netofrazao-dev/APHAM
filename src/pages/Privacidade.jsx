@@ -30,7 +30,7 @@ export default function Privacidade() {
           <h1 className="mt-5 font-display text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
             Privacidade e Termos
           </h1>
-          <p className="mt-2 text-sm text-ink/70">
+          <p className="mt-2 text-sm text-ink/50">
             Última atualização: {privacidade.atualizadoEm}
           </p>
           <p className="mt-6 text-base leading-relaxed text-ink/75">{privacidade.intro}</p>
@@ -64,7 +64,7 @@ export default function Privacidade() {
       </main>
 
       <footer className="border-t border-navy-100 py-8">
-        <div className="container-x section-pad text-center text-xs text-ink/70">
+        <div className="container-x section-pad text-center text-xs text-ink/50">
           © {new Date().getFullYear()} {site.nome} — {site.nomeCompleto}.
         </div>
       </footer>

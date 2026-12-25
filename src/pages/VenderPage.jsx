@@ -30,7 +30,7 @@ function Campo({ label, dica, children }) {
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold text-navy-800">{label}</span>
       {children}
-      {dica && <span className="mt-1 block text-xs text-navy-500">{dica}</span>}
+      {dica && <span className="mt-1 block text-xs text-navy-400">{dica}</span>}
     </label>
   )
 }
@@ -146,7 +146,7 @@ export default function VenderPage() {
             <ul className="mt-8 space-y-3">
               {regras.map((r) => (
                 <li key={r} className="flex gap-3 rounded-2xl border border-navy-100 bg-white p-4 text-sm leading-relaxed text-ink/80">
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-cyan-700" />
+                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-cyan-600" />
                   {r}
                 </li>
               ))}
@@ -197,7 +197,7 @@ export default function VenderPage() {
             </div>
           ) : minhaLoja ? (
             <div className="mt-10 rounded-2xl border border-cyan-200 bg-cyan-50 p-6 text-center">
-              <Store className="mx-auto h-8 w-8 text-cyan-700" />
+              <Store className="mx-auto h-8 w-8 text-cyan-600" />
               <p className="mt-3 font-semibold text-navy-900">Você já tem a loja “{minhaLoja.nome}”.</p>
               <Link to="/lojista" className="btn-primary mt-5">
                 Ir para a área do lojista

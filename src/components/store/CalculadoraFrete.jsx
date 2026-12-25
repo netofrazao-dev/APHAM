@@ -34,7 +34,7 @@ export default function CalculadoraFrete({ itens, className = 'mt-4 border-t bor
   return (
     <div className={className}>
       <label htmlFor="cep-frete" className="mb-1.5 flex items-center gap-1.5 text-sm font-semibold text-navy-800">
-        <Truck className="h-4 w-4 text-cyan-700" />
+        <Truck className="h-4 w-4 text-cyan-600" />
         Calcular o frete
       </label>
       <div className="relative">
@@ -66,12 +66,12 @@ export default function CalculadoraFrete({ itens, className = 'mt-4 border-t bor
             <li key={o.id} className="flex items-start justify-between gap-3 text-xs">
               <span className="text-navy-700">
                 {o.nome}
-                {o.prazo && <span className="block text-navy-500">{prazoTexto(o.prazo)}</span>}
+                {o.prazo && <span className="block text-navy-400">{prazoTexto(o.prazo)}</span>}
               </span>
               <span className="font-semibold text-navy-900">{formatBRL(o.preco)}</span>
             </li>
           ))}
-          {dica && <li className="pt-1 text-xs text-navy-500">{dica}</li>}
+          {dica && <li className="pt-1 text-xs text-navy-400">{dica}</li>}
         </ul>
       ) : salvo ? (
         <p className="mt-2 text-xs text-navy-500">Enviamos para todo o Brasil. O frete é calculado depois da compra, pelo seu CEP.</p>

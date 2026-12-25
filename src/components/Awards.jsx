@@ -62,7 +62,7 @@ export default function Awards() {
                       <ArrowUpRight className="h-4 w-4" />
                     </a>
                   ) : (
-                    <span className="mt-4 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-navy-500">
+                    <span className="mt-4 inline-flex w-fit items-center gap-1.5 text-sm font-medium text-navy-400">
                       <FileText className="h-4 w-4" />
                       Documento em breve
                     </span>

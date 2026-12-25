@@ -1,16 +1,14 @@
 import { Link } from 'react-router-dom'
 import { credenciais } from '../data/content'
 
-// Cores com contraste de pelo menos 4,5:1 com o texto (o amarelo leva texto escuro).
 const CORES = {
   amarelo: '#e0a500',
-  laranja: '#c2410c',
-  verde: '#15803d',
-  verdeBandeira: '#007a2e',
-  azul: '#0a6699',
+  laranja: '#ea680c',
+  verde: '#2faa3a',
+  verdeBandeira: '#009c3b',
+  azul: '#0881c2',
   cinza: '#64748b',
 }
-const TEXTO_ESCURO = new Set(['amarelo'])
 
 const cellCls =
   'flex items-center justify-center rounded-2xl px-5 py-10 text-center transition-all duration-300 hover:-translate-y-0.5 hover:brightness-110'
@@ -26,7 +24,7 @@ export default function Stats() {
             const interno = href.startsWith('/') && !externo
             const style = { backgroundColor: CORES[c.cor] || '#101d39' }
             const label = (
-              <span className={`font-display text-base font-extrabold leading-tight sm:text-lg ${TEXTO_ESCURO.has(c.cor) ? 'text-navy-950' : 'text-white'}`}>
+              <span className="font-display text-base font-extrabold leading-tight text-white sm:text-lg">
                 {c.titulo}
               </span>
             )
