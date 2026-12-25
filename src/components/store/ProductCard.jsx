@@ -30,7 +30,7 @@ export default function ProductCard({ produto }) {
       <Link to={`/loja/produto/${produto.id}`} className="relative block">
         <ProductImage produto={produto} className="aspect-square w-full" />
         {temPromo && (
-          <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-3 py-1 text-xs font-bold text-navy-950">
+          <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-3 py-1 text-xs font-bold text-white">
             Promoção
           </span>
         )}
@@ -48,7 +48,7 @@ export default function ProductCard({ produto }) {
             toast(favorito ? 'Removido dos favoritos' : 'Adicionado aos favoritos', 'info')
           }}
           aria-label={favorito ? 'Remover dos favoritos' : 'Favoritar'}
-          className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-navy-500 shadow-soft transition-colors hover:text-cyan-700"
+          className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full bg-white/90 text-navy-500 shadow-soft transition-colors hover:text-cyan-600"
         >
           <Heart className={`h-4 w-4 ${favorito ? 'fill-cyan-500 text-cyan-500' : ''}`} />
         </button>
@@ -64,7 +64,7 @@ export default function ProductCard({ produto }) {
         <div className="mt-3 flex items-end justify-between gap-2">
           <div>
             {temPromo && (
-              <span className="block text-xs text-navy-500 line-through">{formatBRL(precoCheioVitrine(produto, comissao, fatorCartao))}</span>
+              <span className="block text-xs text-navy-400 line-through">{formatBRL(precoCheioVitrine(produto, comissao, fatorCartao))}</span>
             )}
             <span className="font-display text-lg font-extrabold text-navy-900">
               {formatBRL(precoVitrine(produto, comissao, fatorCartao))}
@@ -78,7 +78,7 @@ export default function ProductCard({ produto }) {
             onClick={handleAdd}
             disabled={semEstoque}
             aria-label={precisaEscolher ? 'Ver opções' : 'Adicionar ao carrinho'}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500 text-navy-950 transition-all hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-navy-200"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-cyan-500 text-white transition-all hover:bg-cyan-600 disabled:cursor-not-allowed disabled:bg-navy-200"
           >
             {precisaEscolher ? <Plus className="h-5 w-5" /> : <ShoppingCart className="h-4 w-4" />}
           </button>

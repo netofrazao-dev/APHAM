@@ -98,11 +98,11 @@ function Datas({ titulo, itens }) {
         {itens.map((p, i) => (
           <Reveal key={i} delay={0.06 * i}>
             <div className="flex h-full gap-4 rounded-2xl bg-navy-50 p-5">
-              <CalendarDays className="h-6 w-6 shrink-0 text-cyan-700" />
+              <CalendarDays className="h-6 w-6 shrink-0 text-cyan-600" />
               <div>
                 <p className="font-semibold text-navy-900">{p.titulo}</p>
                 <p className="mt-1 text-sm text-ink/70">{p.texto}</p>
-                {p.detalhe && <p className="mt-1 text-sm text-ink/70">{p.detalhe}</p>}
+                {p.detalhe && <p className="mt-1 text-sm text-ink/60">{p.detalhe}</p>}
               </div>
             </div>
           </Reveal>
@@ -141,7 +141,7 @@ function Distribuicao({ b }) {
           {resumo.map((r) => (
             <div key={r.label} className="rounded-2xl bg-navy-50 p-4 text-center">
               <p className="font-display text-xl font-extrabold text-navy-900 sm:text-2xl">{r.valor}</p>
-              <p className="mt-0.5 text-xs font-medium text-ink/70">{r.label}</p>
+              <p className="mt-0.5 text-xs font-medium text-ink/60">{r.label}</p>
             </div>
           ))}
         </div>
@@ -388,7 +388,7 @@ function Bloco({ b }) {
           {b.itens.map((a, i) => (
             <Reveal key={i} delay={0.05 * i}>
               <div className="flex gap-4 rounded-2xl border border-navy-100 bg-white p-5">
-                <Scale className="h-5 w-5 shrink-0 text-cyan-700" />
+                <Scale className="h-5 w-5 shrink-0 text-cyan-600" />
                 <p className="text-sm leading-relaxed text-ink/80">
                   <span className="font-bold text-navy-900">{a.rotulo} </span>
                   {a.texto}
@@ -419,7 +419,7 @@ function Bloco({ b }) {
             ))}
           </div>
         </Reveal>
-        {b.nota && <p className="mx-auto mt-4 max-w-2xl text-sm text-ink/70">{b.nota}</p>}
+        {b.nota && <p className="mx-auto mt-4 max-w-2xl text-sm text-ink/60">{b.nota}</p>}
         {b.doc && (
           <a href={verPdf(b.doc)} target="_blank" rel="noopener noreferrer" className="btn-accent mt-6">
             <FileText className="h-4 w-4" />
@@ -673,7 +673,7 @@ export default function FolderPage({ dados: d, topo, extra, depois }) {
               <>
                 <Reveal>
                   <h3 className={`flex items-center gap-2 font-display text-xl font-extrabold text-navy-900 ${d.paginas?.length ? 'mt-14' : ''}`}>
-                    <Users className="h-5 w-5 text-cyan-700" />
+                    <Users className="h-5 w-5 text-cyan-600" />
                     {d.tituloFicha || 'Ficha técnica'}
                   </h3>
                 </Reveal>

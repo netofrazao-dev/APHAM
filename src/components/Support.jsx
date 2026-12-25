@@ -36,7 +36,7 @@ export default function Support() {
                     href={f.href || '/contato'}
                     className="flex items-start gap-4 rounded-2xl bg-white/12 p-5 backdrop-blur-sm transition-colors hover:bg-white/20"
                   >
-                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-cyan-700">
+                    <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-cyan-600">
                       <Icon name={f.icone} className="h-5 w-5" />
                     </span>
                     <div>

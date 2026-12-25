@@ -41,15 +41,15 @@ export default function Participar() {
                     <p className="font-display text-base font-bold text-navy-900">{h.turma}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-ink/70">
                       <span className="inline-flex items-center gap-1.5">
-                        <CalendarClock className="h-4 w-4 text-cyan-700" />
+                        <CalendarClock className="h-4 w-4 text-cyan-600" />
                         {h.dias}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <Clock className="h-4 w-4 text-cyan-700" />
+                        <Clock className="h-4 w-4 text-cyan-600" />
                         {h.horario}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <MapPin className="h-4 w-4 text-cyan-700" />
+                        <MapPin className="h-4 w-4 text-cyan-600" />
                         {h.local}
                       </span>
                     </div>
@@ -75,7 +75,7 @@ export default function Participar() {
                   const Ic = ICONES[p.icone] || Users
                   return (
                     <li key={i} className="flex gap-4 rounded-2xl border border-navy-100 bg-white p-5 shadow-soft">
-                      <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-500 text-navy-950">
+                      <span className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-cyan-500 text-white">
                         <Ic className="h-5 w-5" />
                         <span className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-navy-900 text-[11px] font-bold text-white">
                           {i + 1}

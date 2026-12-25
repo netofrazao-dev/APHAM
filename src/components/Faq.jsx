@@ -43,7 +43,7 @@ export default function Faq() {
                   >
                     <HelpCircle
                       className={`h-5 w-5 shrink-0 transition-colors ${
-                        isOpen ? 'text-cyan-700' : 'text-navy-500'
+                        isOpen ? 'text-cyan-600' : 'text-navy-400'
                       }`}
                     />
                     <span className="flex-1 font-display text-base font-bold text-navy-900">
@@ -51,7 +51,7 @@ export default function Faq() {
                     </span>
                     <Plus
                       className={`h-5 w-5 shrink-0 text-navy-500 transition-transform duration-300 ${
-                        isOpen ? 'rotate-45 text-cyan-700' : ''
+                        isOpen ? 'rotate-45 text-cyan-600' : ''
                       }`}
                     />
                   </button>

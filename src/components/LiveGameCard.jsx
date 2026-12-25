@@ -30,7 +30,7 @@ export default function LiveGameCard({ jogo }) {
             <img src={capa} alt={jogo.titulo} loading="lazy" decoding="async" className="h-full w-full object-cover" />
             <span className="absolute inset-0 bg-navy-950/35 transition-colors duration-300 group-hover:bg-navy-950/15" />
             {jogo.torneio && (
-              <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-navy-950">
+              <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">
                 {jogo.torneio}
               </span>
             )}

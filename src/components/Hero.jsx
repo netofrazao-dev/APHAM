@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Heart, ChevronDown, Youtube, Facebook, Instagram, Linkedin } from 'lucide-react'
+import { HeartHandshake, ChevronDown, Youtube, Facebook, Instagram, Linkedin } from 'lucide-react'
 import { hero, assinaturaSocialPlay, site, redesHeader } from '../data/content'
 import { useStore } from '../store/StoreContext'
 import HeroFeed from './HeroFeed'
@@ -124,17 +124,17 @@ export default function Hero() {
           <div className="hero-entra mt-9 flex flex-wrap items-center gap-4" style={{ '--entra-y': '24px', '--entra-dur': '0.7s', '--entra-atraso': '0.2s' }}>
             <Link
               to={hero.ctaQuemSomos.href}
-              className="inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-white bg-cyan-500 px-6 py-3 text-sm font-semibold text-navy-950 shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:bg-cyan-400"
+              className="inline-flex items-center justify-center gap-1.5 rounded-full border-2 border-white bg-cyan-500 px-6 py-3 text-sm font-semibold text-white shadow-soft transition-all duration-300 hover:-translate-y-0.5 hover:bg-cyan-600"
             >
               {hero.ctaQuemSomos.label}
             </Link>
-            {/* Destaque: brilho pulsando em volta e coração batendo. */}
+            {/* Destaque: brilho pulsando em volta e o coração com o aperto de mãos batendo. */}
             <Link
               to={hero.ctaApoie.href}
-              className="relative inline-flex items-center justify-center gap-2.5 rounded-full border-2 border-white bg-[#7cb342] px-8 py-4 text-base font-bold text-navy-950 shadow-lift transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#6ba233] motion-safe:animate-brilho"
+              className="relative inline-flex items-center justify-center gap-2.5 rounded-full border-2 border-white bg-[#7cb342] px-8 py-4 text-base font-bold text-white shadow-lift transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#6ba233] motion-safe:animate-brilho"
             >
               {hero.ctaApoie.label}
-              <Heart className="h-7 w-7 fill-white motion-safe:animate-batida" />
+              <HeartHandshake className="h-9 w-9 motion-safe:animate-batida" />
             </Link>
           </div>
         </div>

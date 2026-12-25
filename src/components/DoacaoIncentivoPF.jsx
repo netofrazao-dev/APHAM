@@ -110,7 +110,7 @@ export default function DoacaoIncentivoPF() {
             <div className="rounded-3xl border border-navy-100 bg-white p-5 shadow-lift sm:p-7">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 font-display text-xl font-extrabold text-navy-900">
-                  <Calculator className="h-5 w-5 text-cyan-700" />
+                  <Calculator className="h-5 w-5 text-cyan-600" />
                   Quanto posso doar?
                 </h2>
                 {exemplo ? (
@@ -123,7 +123,7 @@ export default function DoacaoIncentivoPF() {
                   </button>
                 )}
               </div>
-              <p className="mt-1 text-sm text-ink/70">Faça a conta com os seus números. Nada do que você digita sai do seu aparelho.</p>
+              <p className="mt-1 text-sm text-ink/60">Faça a conta com os seus números. Nada do que você digita sai do seu aparelho.</p>
 
               <div className="mt-5 space-y-4">
                 <div>
@@ -202,7 +202,7 @@ export default function DoacaoIncentivoPF() {
 
                 <div>
                   <p className="text-sm font-semibold text-navy-900" id="pf-saldo-rotulo">
-                    Sem a doação, a sua declaração daria <span className="font-normal text-ink/70">(opcional)</span>
+                    Sem a doação, a sua declaração daria <span className="font-normal text-ink/60">(opcional)</span>
                   </p>
                   <div className="mt-1.5 grid grid-cols-2 gap-2" role="group" aria-labelledby="pf-saldo-rotulo">
                     {[
@@ -255,7 +255,7 @@ export default function DoacaoIncentivoPF() {
                 </div>
               )}
 
-              <p className="mt-4 text-xs text-ink/70">
+              <p className="mt-4 text-xs text-ink/55">
                 É uma estimativa. O limite exato é calculado pelo programa da Receita na declaração. O cálculo é sobre o imposto devido, não sobre o
                 saldo a pagar nem sobre a restituição.
               </p>
@@ -290,7 +290,7 @@ export default function DoacaoIncentivoPF() {
                       href={linkWhatsApp(settings, mensagem)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn bg-[#25d366] px-5 py-2.5 text-navy-950 hover:bg-[#1ebe5b]"
+                      className="btn bg-[#25d366] px-5 py-2.5 text-white hover:bg-[#1ebe5b]"
                     >
                       <MessageCircle className="h-4 w-4" />
                       Enviar pelo WhatsApp

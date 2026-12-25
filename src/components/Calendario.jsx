@@ -210,7 +210,7 @@ export default function Calendario() {
                           ehHoje(c)
                             ? 'bg-white text-navy-900'
                             : ehSel(c)
-                              ? 'bg-cyan-500 text-navy-950'
+                              ? 'bg-cyan-500 text-white'
                               : c.fora
                                 ? 'text-white/25'
                                 : tem

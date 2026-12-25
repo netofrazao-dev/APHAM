@@ -88,7 +88,7 @@ function UploadImagem({ label, valor, onChange, largo }) {
             </button>
           </div>
         ) : (
-          <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-700 ${largo ? 'h-20 w-40' : 'h-20 w-20'}`}>
+          <label className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-600 ${largo ? 'h-20 w-40' : 'h-20 w-20'}`}>
             <Upload className="h-5 w-5" />
             <span className="text-[10px] font-medium">{carregando ? '...' : 'Enviar'}</span>
             <input type="file" accept="image/*" className="hidden" onChange={(e) => handle(e.target.files?.[0])} />
@@ -224,7 +224,7 @@ function Resumo({ irPara }) {
         {meus.map((r) => (
           <Card key={r.id} className="flex flex-wrap items-center justify-between gap-2 p-4 text-sm">
             <span className="inline-flex items-center gap-2 text-navy-700">
-              <Wallet className="h-4 w-4 text-cyan-700" />
+              <Wallet className="h-4 w-4 text-cyan-600" />
               {r.dataPagamento ? r.dataPagamento.split('-').reverse().join('/') : new Date(r.criadoEm).toLocaleDateString('pt-BR')}
               {r.obs && <span className="text-navy-400">· {r.obs}</span>}
             </span>
@@ -290,7 +290,7 @@ function Situacao({ loja, sair }) {
   return (
     <div className="flex min-h-screen items-center justify-center bg-paper p-4">
       <Card className="w-full max-w-lg p-8 text-center">
-        <info.Icone className="mx-auto h-10 w-10 text-cyan-700" />
+        <info.Icone className="mx-auto h-10 w-10 text-cyan-600" />
         <h1 className="mt-4 font-display text-2xl font-extrabold text-navy-900">{info.titulo}</h1>
         <p className="mt-3 text-ink/75">{info.texto}</p>
         <p className="mt-4 text-sm text-navy-500">Loja: <strong>{loja.nome}</strong></p>
@@ -332,7 +332,7 @@ export default function LojistaApp() {
       return (
         <div className="flex min-h-screen items-center justify-center bg-paper p-4">
           <Card className="w-full max-w-md p-8 text-center">
-            <Store className="mx-auto h-10 w-10 text-cyan-700" />
+            <Store className="mx-auto h-10 w-10 text-cyan-600" />
             <h1 className="mt-4 font-display text-xl font-extrabold text-navy-900">Esta conta não tem loja</h1>
             <p className="mt-2 text-sm text-navy-600">Se você acabou de confirmar o e-mail, aguarde um instante e atualize a página.</p>
             <div className="mt-6 flex justify-center gap-3">

@@ -121,7 +121,7 @@ export default function CalculoPeloSalario({ onUsar }) {
         </div>
       )}
 
-      <p className="mt-3 text-xs text-ink/70">
+      <p className="mt-3 text-xs text-ink/55">
         Estimativa com as tabelas de {ANO_TABELAS} (já com a isenção para quem ganha até R$ 5 mil), 12 salários e sem o 13º, que tem imposto
         separado. Aposentados, autônomos e quem tem outras rendas: use o valor da sua declaração.
       </p>

@@ -30,7 +30,7 @@ function Upload1({ value, onChange }) {
           </button>
         </div>
       ) : (
-        <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-700">
+        <label className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-navy-200 text-navy-400 hover:border-cyan-400 hover:text-cyan-600">
           <Upload className="h-5 w-5" />
           <span className="text-[10px] font-medium">{carregando ? '...' : 'Imagem'}</span>
           <input type="file" accept="image/*" className="hidden" onChange={(e) => handle(e.target.files?.[0])} />
@@ -244,7 +244,7 @@ export default function NewsAdmin() {
               {n.img && <img src={n.img} alt="" className="h-full w-full object-cover" />}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-cyan-700">
+              <p className="text-xs font-semibold text-cyan-600">
                 {n.tag} · {n.data}
                 {antigas.has(n.id) ? (
                   <span className="ml-2 rounded-full bg-navy-100 px-2 py-0.5 text-[11px] font-semibold text-navy-600">Em Mais Antigas</span>

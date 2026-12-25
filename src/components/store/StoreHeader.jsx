@@ -32,7 +32,7 @@ export default function StoreHeader() {
             <ShoppingCart className="h-4 w-4" aria-hidden="true" />
             <span className="hidden sm:inline">Carrinho</span>
             {cartCount > 0 && (
-              <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-500 px-1 text-xs font-bold text-navy-950">
+              <span className="absolute -right-1 -top-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-cyan-500 px-1 text-xs font-bold text-white">
                 {cartCount}
               </span>
             )}

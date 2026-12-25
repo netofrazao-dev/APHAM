@@ -145,11 +145,11 @@ export default function News() {
                   <div className="relative aspect-[16/10] overflow-hidden">
                     <CardMedia item={n} />
                     {n.tag && (
-                      <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-3 py-1 text-xs font-semibold text-navy-950">{n.tag}</span>
+                      <span className="absolute left-3 top-3 rounded-full bg-cyan-500 px-3 py-1 text-xs font-semibold text-white">{n.tag}</span>
                     )}
                   </div>
                   <div className="flex flex-1 flex-col p-6">
-                    {n.data && <span className="text-xs font-semibold uppercase tracking-wide text-cyan-700">{n.data}</span>}
+                    {n.data && <span className="text-xs font-semibold uppercase tracking-wide text-cyan-600">{n.data}</span>}
                     <h3 className="mt-1 font-display text-lg font-bold text-navy-900">{n.titulo}</h3>
                     {(n.resumo || n.texto) && <p className="mt-2 flex-1 text-sm leading-relaxed text-ink/70 line-clamp-3">{n.resumo || n.texto}</p>}
                     <span className="mt-4 inline-flex w-fit items-center gap-1 text-sm font-semibold text-cyan-700 transition-colors group-hover:text-cyan-800">

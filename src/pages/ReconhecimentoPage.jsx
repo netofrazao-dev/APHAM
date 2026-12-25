@@ -51,7 +51,7 @@ export default function ReconhecimentoPage() {
                 <img {...foto(r.img, MINIATURA)} alt="" loading="lazy" className="max-h-full max-w-full object-contain" />
               </span>
               <span className="flex-1 text-sm font-bold leading-snug text-navy-900">{r.titulo}</span>
-              <ArrowUpRight className="h-4 w-4 shrink-0 text-cyan-700 transition-transform group-hover:translate-x-0.5" />
+              <ArrowUpRight className="h-4 w-4 shrink-0 text-cyan-600 transition-transform group-hover:translate-x-0.5" />
             </Link>
           ))}
         </div>

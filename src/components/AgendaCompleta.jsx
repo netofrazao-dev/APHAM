@@ -97,7 +97,7 @@ export default function AgendaCompleta() {
                 const eventos = mapa[`${ANO}-${mes}-${d}`] || []
                 return (
                   <div key={d} className="min-h-[72px] border-b border-r border-white/10 p-1.5 text-left sm:min-h-[92px]">
-                    <span className={`text-xs font-semibold ${ehHoje(d) ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500 text-navy-950' : 'text-white/80'}`}>
+                    <span className={`text-xs font-semibold ${ehHoje(d) ? 'inline-flex h-5 w-5 items-center justify-center rounded-full bg-cyan-500 text-white' : 'text-white/80'}`}>
                       {d}
                     </span>
                     <div className="mt-1 space-y-1">
@@ -142,7 +142,7 @@ export default function AgendaCompleta() {
                   ))}
                 </ul>
               ) : (
-                <p className="py-2 text-center text-sm text-white/60">Nenhuma competição marcada em {MESES[mes]}.</p>
+                <p className="py-2 text-center text-sm text-white/40">Nenhuma competição marcada em {MESES[mes]}.</p>
               )}
             </div>
           </div>
@@ -150,7 +150,7 @@ export default function AgendaCompleta() {
 
         {calendario.nota && (
           <Reveal>
-            <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-navy-500">
+            <p className="mt-6 flex items-center justify-center gap-2 text-center text-xs text-navy-400">
               <Info className="h-3.5 w-3.5" />
               {calendario.nota}
             </p>

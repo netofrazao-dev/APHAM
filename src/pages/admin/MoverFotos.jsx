@@ -104,7 +104,7 @@ export default function MoverFotos() {
   return (
     <Card className="mt-6">
       <h2 className="flex items-center gap-2 font-display text-lg font-bold text-navy-900">
-        <Images className="h-5 w-5 text-cyan-700" /> Fotos no armazenamento
+        <Images className="h-5 w-5 text-cyan-600" /> Fotos no armazenamento
       </h2>
       <p className="mt-1 text-sm text-navy-600">
         As fotos enviadas pelo painel agora vão para o armazenamento de fotos do Supabase, e o site fica bem mais leve. As enviadas antes ficaram dentro dos dados: confira quantas

@@ -252,7 +252,7 @@ export default function ApadrinhamentoAdmin() {
       {/* Testes: e-mails de exemplo e adesão antes da data. */}
       <Card className="mb-4">
         <h2 className="flex items-center gap-2 font-display font-bold text-navy-900">
-          <Mail className="h-5 w-5 text-cyan-700" />
+          <Mail className="h-5 w-5 text-cyan-600" />
           Testar os e-mails e as adesões
         </h2>
         <p className="mt-1 text-sm text-navy-600">
@@ -459,7 +459,7 @@ export default function ApadrinhamentoAdmin() {
 
       {/* Avulsas */}
       <h2 className="mb-3 mt-8 flex items-center gap-2 font-display text-lg font-bold text-navy-900">
-        <Gift className="h-5 w-5 text-cyan-700" />
+        <Gift className="h-5 w-5 text-cyan-600" />
         Doações únicas
       </h2>
       {avulsas.length === 0 ? (

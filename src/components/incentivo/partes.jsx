@@ -16,7 +16,7 @@ export function CampoReais({ id, rotulo, dica, valor, onChange }) {
         {rotulo}
       </label>
       <div className="relative mt-1.5">
-        <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm font-semibold text-navy-500">R$</span>
+        <span className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-sm font-semibold text-navy-400">R$</span>
         <input
           id={id}
           inputMode="decimal"
@@ -33,7 +33,7 @@ export function CampoReais({ id, rotulo, dica, valor, onChange }) {
         />
       </div>
       {dica && (
-        <p id={`${id}-dica`} className="mt-1.5 text-xs text-ink/70">
+        <p id={`${id}-dica`} className="mt-1.5 text-xs text-ink/60">
           {dica}
         </p>
       )}
