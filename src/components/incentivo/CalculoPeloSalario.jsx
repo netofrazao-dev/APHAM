@@ -20,7 +20,8 @@ function Linha({ rotulo, valor, forte }) {
 }
 
 // "Não sabe o imposto devido? Calcule pelo salário": estima o imposto de quem
-// tem carteira assinada e devolve o imposto devido no ano (declaração completa).
+// tem carteira assinada e devolve o imposto devido no ano (declaração completa)
+// e o descontado no contracheque nos 12 meses (o retido na fonte).
 export default function CalculoPeloSalario({ onUsar }) {
   const [salario, setSalario] = useState('')
   const [dependentes, setDependentes] = useState(0)
@@ -79,11 +80,12 @@ export default function CalculoPeloSalario({ onUsar }) {
           <dl className="divide-y divide-navy-100 rounded-xl bg-white px-4 ring-1 ring-navy-100">
             <Linha rotulo="INSS por mês" valor={formatBRL(r.inss)} />
             <Linha rotulo="Imposto descontado por mês" valor={formatBRL(r.retidoMes)} />
+            <Linha rotulo="Imposto descontado no ano (12 salários)" valor={formatBRL(r.retidoMes * 12)} />
             <Linha rotulo="Imposto devido no ano (declaração completa)" valor={formatBRL(r.devidoCompleta)} forte />
           </dl>
 
           {r.devidoCompleta > 0 ? (
-            <button type="button" onClick={() => onUsar(r.devidoCompleta)} className="btn-accent mt-3 w-full px-5 py-2.5">
+            <button type="button" onClick={() => onUsar(r.devidoCompleta, r.retidoMes * 12)} className="btn-accent mt-3 w-full px-5 py-2.5">
               Usar {formatBRL(r.devidoCompleta)} na conta
             </button>
           ) : (
