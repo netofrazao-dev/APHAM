@@ -15,8 +15,18 @@ const RECEITA =
 
 // O exemplo do texto da campanha: imposto devido de R$ 5.000, doação de R$ 300,
 // R$ 800 a pagar → passa a pagar R$ 500.
-const EXEMPLO = { devido: '5.000,00', outras: '', doacao: '300,00', saldo: '800,00', tipoSaldo: 'pagar' }
-const VAZIO = { devido: '', outras: '', doacao: '', saldo: '', tipoSaldo: 'pagar' }
+const EXEMPLO = { devido: '5.000,00', retido: '', outras: '', doacao: '300,00', saldo: '800,00', tipoSaldo: 'pagar' }
+const VAZIO = { devido: '', retido: '', outras: '', doacao: '', saldo: '', tipoSaldo: 'pagar' }
+
+// Resultado da declaração sem a doação, pelo imposto devido menos o já retido na
+// fonte: sobra imposto a pagar ou volta restituição. Sem um dos dois, fica vazio.
+function saldoCalculado({ devido, retido }) {
+  const d = lerReais(devido)
+  const r = lerReais(retido)
+  if (d == null || r == null) return { saldo: '' }
+  const dif = Math.round((d - r) * 100) / 100
+  return { saldo: campoReais(Math.abs(dif)), tipoSaldo: dif > 0 ? 'pagar' : 'restituir' }
+}
 
 // Resultado da declaração em palavras: "R$ 500,00 a pagar", "R$ 1.100,00 de restituição".
 function saldoEmTexto(v) {
@@ -29,6 +39,8 @@ export default function DoacaoIncentivoPF() {
   const [f, setF] = useState(EXEMPLO)
   const [exemplo, setExemplo] = useState(true)
   const [doacaoTocada, setDoacaoTocada] = useState(false)
+  // A pessoa digitou o resultado da declaração: ele deixa de ser calculado.
+  const [saldoTocado, setSaldoTocado] = useState(false)
   const [peloSalario, setPeloSalario] = useState(false)
   const prazo = useMemo(() => prazoIncentivo(), [])
 
@@ -41,31 +53,48 @@ export default function DoacaoIncentivoPF() {
     saldo: saldoBase == null ? null : f.tipoSaldo === 'pagar' ? saldoBase : -saldoBase,
   })
 
-  const mudar = (campo) => (valor) => {
+  const atualizar = (mudancas) => {
+    const campos = Object.keys(mudancas)
+    const mexeu = (...c) => c.some((x) => campos.includes(x))
     // Trocar entre "a pagar" e "restituição" no exemplo continua sendo o exemplo.
-    if (campo !== 'tipoSaldo') setExemplo(false)
+    const saiDoExemplo = exemplo && !(campos.length === 1 && campos[0] === 'tipoSaldo')
+    if (saiDoExemplo) setExemplo(false)
+
+    let tocado = saldoTocado
+    if (mexeu('saldo')) tocado = String(mudancas.saldo).trim() !== ''
+    else if (mexeu('tipoSaldo') && !exemplo && lerReais(f.saldo) != null) tocado = true
+    setSaldoTocado(tocado)
+
     setF((atual) => {
-      const novo = { ...atual, [campo]: valor }
+      const novo = { ...atual, ...mudancas }
+      // Os R$ 800 do exemplo não ficam na conta de quem digita os próprios números.
+      if (saiDoExemplo && !mexeu('saldo')) novo.saldo = ''
       // Enquanto a pessoa não digitou o valor da doação, ele acompanha o limite.
-      if ((campo === 'devido' || campo === 'outras') && !doacaoTocada) {
+      if (mexeu('devido', 'outras') && !doacaoTocada) {
         const r = calcularIncentivo({ devido: lerReais(novo.devido), outras: lerReais(novo.outras) })
         novo.doacao = r.limite > 0 ? campoReais(r.limite) : ''
       }
+      // Enquanto a pessoa não digitou o resultado, ele sai do devido menos o retido.
+      if (mexeu('devido', 'retido') && !tocado) Object.assign(novo, saldoCalculado(novo))
       return novo
     })
-    if (campo === 'doacao') setDoacaoTocada(true)
+    if (mexeu('doacao')) setDoacaoTocada(true)
   }
+  const mudar = (campo) => (valor) => atualizar({ [campo]: valor })
 
   const limpar = () => {
     setF(VAZIO)
     setExemplo(false)
     setDoacaoTocada(false)
+    setSaldoTocado(false)
   }
   const verExemplo = () => {
     setF(EXEMPLO)
     setExemplo(true)
     setDoacaoTocada(false)
+    setSaldoTocado(false)
   }
+  const saldoAutomatico = !saldoTocado && lerReais(f.devido) != null && lerReais(f.retido) != null
 
   // Mensagem do comprovante: leva o valor só quando a pessoa usou os próprios números.
   const valorMsg = !exemplo && c.valor > 0 ? formatBRL(c.valor) : ''
@@ -147,8 +176,8 @@ export default function DoacaoIncentivoPF() {
                   {peloSalario && (
                     <div id="pf-pelo-salario" className="mt-3">
                       <CalculoPeloSalario
-                        onUsar={(valor) => {
-                          mudar('devido')(campoReais(valor))
+                        onUsar={(devidoAno, retidoAno) => {
+                          atualizar({ devido: campoReais(devidoAno), retido: campoReais(retidoAno) })
                           setPeloSalario(false)
                           document.getElementById('pf-devido')?.focus({ preventScroll: true })
                           document.getElementById('pf-devido')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
@@ -157,6 +186,18 @@ export default function DoacaoIncentivoPF() {
                     </div>
                   )}
                 </div>
+
+                <CampoReais
+                  id="pf-retido"
+                  rotulo={
+                    <>
+                      Imposto retido na fonte no ano <span className="font-normal text-ink/60">(opcional)</span>
+                    </>
+                  }
+                  dica={'Está no informe de rendimentos, na linha "Imposto sobre a renda retido na fonte" (tem mais de um? some os valores). Com ele, a conta mostra a sua restituição ou o imposto a pagar.'}
+                  valor={f.retido}
+                  onChange={mudar('retido')}
+                />
 
                 <details className="group rounded-xl">
                   <summary className="cursor-pointer list-none text-sm font-semibold text-cyan-700 hover:underline [&::-webkit-details-marker]:hidden">
@@ -226,6 +267,7 @@ export default function DoacaoIncentivoPF() {
                     <CampoReais
                       id="pf-saldo"
                       rotulo={f.tipoSaldo === 'pagar' ? 'Valor a pagar' : 'Valor a restituir'}
+                      dica={saldoAutomatico ? 'Calculado pelo imposto devido menos o retido na fonte. Se a sua declaração deu outro valor, é só trocar.' : undefined}
                       valor={f.saldo}
                       onChange={mudar('saldo')}
                     />
