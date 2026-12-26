@@ -144,3 +144,40 @@ export function impostoPeloSalario({ salario, dependentes = 0, outras = 0 }) {
 
   return { inss, retidoMes, rendimentos, deducoesCompleta, devidoCompleta, devidoSimplificada }
 }
+
+// ---------------------------------------------------------------------------
+// Imposto de Renda pelo informe de rendimentos (quadro 3 do comprovante que a
+// empresa entrega): o mesmo ajuste anual da declaração completa, com as mesmas
+// tabelas acima, e o resultado (imposto a pagar ou restituição).
+//   • Previdência complementar (PGBL, fundo de pensão): até 12% dos rendimentos.
+//   • Educação: até R$ 3.561,50 por pessoa (titular e cada dependente).
+//   • Saúde (consultas, exames, plano de saúde) e pensão judicial: sem limite.
+// ---------------------------------------------------------------------------
+const DEPENDENTE_ANO = centavos(DEPENDENTE_MES * 12)
+const EDUCACAO_ANO_LIMITE = 3561.5
+const PREVIDENCIA_LIMITE = 0.12
+
+// rendimentos: linha 1 · inss: linha 2 · previdencia: linha 3 · pensao: linha 4
+// retido: linha 5 · dependentes · saude e educacao: gastos do ano.
+// saldo: positivo = imposto a pagar, negativo = restituição.
+export function impostoPeloInforme({ rendimentos, inss = 0, previdencia = 0, pensao = 0, retido = 0, dependentes = 0, saude = 0, educacao = 0 }) {
+  const n = (v) => Math.max(0, Number(v) || 0)
+  const rend = centavos(n(rendimentos))
+  const dep = Math.max(0, Math.floor(n(dependentes)))
+  const anual = (deducoes) => {
+    const bruto = tabelaIR(Math.max(0, rend - deducoes), 12)
+    return centavos(Math.max(0, bruto - reducaoAnual(rend, bruto)))
+  }
+  const deducoes = centavos(
+    n(inss) +
+      Math.min(n(previdencia), rend * PREVIDENCIA_LIMITE) +
+      n(pensao) +
+      dep * DEPENDENTE_ANO +
+      n(saude) +
+      Math.min(n(educacao), EDUCACAO_ANO_LIMITE * (1 + dep)),
+  )
+  const devidoCompleta = anual(deducoes)
+  const devidoSimplificada = anual(Math.min(rend * 0.2, SIMPLIFICADO_ANO_LIMITE))
+  const ret = centavos(n(retido))
+  return { deducoes, base: centavos(Math.max(0, rend - deducoes)), devidoCompleta, devidoSimplificada, retido: ret, saldo: centavos(devidoCompleta - ret) }
+}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Calculator, CalendarClock, ExternalLink, Mail, MessageCircle, TriangleAlert, Wallet } from 'lucide-react'
+import { ArrowRight, Calculator, CalendarClock, ExternalLink, FileText, Mail, MessageCircle, TriangleAlert, Wallet } from 'lucide-react'
 import { useStore } from '../store/StoreContext'
 import { formatBRL } from '../store/format'
 import { site } from '../data/content'
@@ -9,6 +9,7 @@ import { calcularIncentivo, campoReais, lerReais, prazoIncentivo } from '../lib/
 import Reveal from './Reveal'
 import { CampoReais, ContaCaptacao, Passo, VoltarLei } from './incentivo/partes'
 import CalculoPeloSalario from './incentivo/CalculoPeloSalario'
+import CalculoPeloInforme from './incentivo/CalculoPeloInforme'
 
 const RECEITA =
   'https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/cidadania-fiscal/destinacao-irpf/projetos-esportivos'
@@ -41,7 +42,8 @@ export default function DoacaoIncentivoPF() {
   const [doacaoTocada, setDoacaoTocada] = useState(false)
   // A pessoa digitou o resultado da declaração: ele deixa de ser calculado.
   const [saldoTocado, setSaldoTocado] = useState(false)
-  const [peloSalario, setPeloSalario] = useState(false)
+  // Ajuda para achar o imposto: null, 'informe' ou 'salario'.
+  const [ajuda, setAjuda] = useState(null)
   const prazo = useMemo(() => prazoIncentivo(), [])
 
   const devido = lerReais(f.devido)
@@ -53,14 +55,14 @@ export default function DoacaoIncentivoPF() {
     saldo: saldoBase == null ? null : f.tipoSaldo === 'pagar' ? saldoBase : -saldoBase,
   })
 
-  const atualizar = (mudancas) => {
+  const atualizar = (mudancas, { refazerSaldo = false } = {}) => {
     const campos = Object.keys(mudancas)
     const mexeu = (...c) => c.some((x) => campos.includes(x))
     // Trocar entre "a pagar" e "restituição" no exemplo continua sendo o exemplo.
     const saiDoExemplo = exemplo && !(campos.length === 1 && campos[0] === 'tipoSaldo')
     if (saiDoExemplo) setExemplo(false)
 
-    let tocado = saldoTocado
+    let tocado = refazerSaldo ? false : saldoTocado
     if (mexeu('saldo')) tocado = String(mudancas.saldo).trim() !== ''
     else if (mexeu('tipoSaldo') && !exemplo && lerReais(f.saldo) != null) tocado = true
     setSaldoTocado(tocado)
@@ -163,26 +165,35 @@ export default function DoacaoIncentivoPF() {
                     valor={f.devido}
                     onChange={mudar('devido')}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setPeloSalario((v) => !v)}
-                    aria-expanded={peloSalario}
-                    aria-controls="pf-pelo-salario"
-                    className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-cyan-700 hover:underline"
-                  >
-                    <Wallet className="h-4 w-4" />
-                    {peloSalario ? 'Fechar o cálculo pelo salário' : 'Não sabe? Calcule pelo salário bruto'}
-                  </button>
-                  {peloSalario && (
-                    <div id="pf-pelo-salario" className="mt-3">
-                      <CalculoPeloSalario
-                        onUsar={(devidoAno, retidoAno) => {
-                          atualizar({ devido: campoReais(devidoAno), retido: campoReais(retidoAno) })
-                          setPeloSalario(false)
+                  <div className="mt-2 flex flex-col items-start gap-1.5">
+                    {[
+                      ['informe', FileText, 'Tem o informe de rendimentos? Calcule por ele', 'Fechar o cálculo pelo informe'],
+                      ['salario', Wallet, 'Não sabe? Calcule pelo salário bruto', 'Fechar o cálculo pelo salário'],
+                    ].map(([id, Icone, abrir, fechar]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setAjuda((a) => (a === id ? null : id))}
+                        aria-expanded={ajuda === id}
+                        aria-controls={`pf-ajuda-${id}`}
+                        className="inline-flex items-center gap-1.5 text-left text-sm font-semibold text-cyan-700 hover:underline"
+                      >
+                        <Icone className="h-4 w-4 shrink-0" />
+                        {ajuda === id ? fechar : abrir}
+                      </button>
+                    ))}
+                  </div>
+                  {ajuda && (
+                    <div id={`pf-ajuda-${ajuda}`} className="mt-3">
+                      {(() => {
+                        const usar = (devidoAno, retidoAno) => {
+                          atualizar({ devido: campoReais(devidoAno), retido: campoReais(retidoAno) }, { refazerSaldo: true })
+                          setAjuda(null)
                           document.getElementById('pf-devido')?.focus({ preventScroll: true })
                           document.getElementById('pf-devido')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-                        }}
-                      />
+                        }
+                        return ajuda === 'informe' ? <CalculoPeloInforme onUsar={usar} /> : <CalculoPeloSalario onUsar={usar} />
+                      })()}
                     </div>
                   )}
                 </div>
