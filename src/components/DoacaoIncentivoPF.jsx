@@ -278,10 +278,32 @@ export default function DoacaoIncentivoPF() {
               {c.abatido > 0 && (
                 <div className="mt-5 rounded-2xl bg-paper p-4 ring-1 ring-navy-100" aria-live="polite">
                   {c.resultado == null ? (
-                    <p className="text-sm text-navy-900">
-                      Doando {formatBRL(c.abatido)}, você paga <strong>{formatBRL(c.abatido)} a menos</strong> de imposto ou recebe{' '}
-                      <strong>{formatBRL(c.abatido)} a mais</strong> de restituição.
-                    </p>
+                    <>
+                      <p className="text-sm text-navy-900">
+                        Doando {formatBRL(c.abatido)}, você paga <strong>{formatBRL(c.abatido)} a menos</strong> de imposto ou recebe{' '}
+                        <strong>{formatBRL(c.abatido)} a mais</strong> de restituição.
+                      </p>
+                      {lerReais(f.retido) == null && (
+                        <div className="mt-3 border-t border-navy-100 pt-3 text-sm text-ink/75">
+                          <p>
+                            Para ver <strong className="text-navy-900">quanto fica a sua restituição ou o imposto a pagar</strong>, informe também o imposto
+                            retido na fonte: é ele que diz se sobra imposto ou se volta dinheiro.
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const campo = document.getElementById('pf-retido')
+                              campo?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+                              campo?.focus({ preventScroll: true })
+                            }}
+                            className="mt-2 inline-flex items-center gap-1.5 font-semibold text-cyan-700 hover:underline"
+                          >
+                            Informar o imposto retido na fonte
+                            <ArrowRight className="h-4 w-4" />
+                          </button>
+                        </div>
+                      )}
+                    </>
                   ) : (
                     <dl className="grid grid-cols-2 gap-3 text-sm">
                       <div>
