@@ -1,23 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ExternalLink, Minus, Plus, TriangleAlert } from 'lucide-react'
+import { ExternalLink, TriangleAlert } from 'lucide-react'
 import { formatBRL } from '../../store/format'
 import { ANO_TABELAS, impostoPeloSalario, lerReais } from '../../lib/incentivo'
-import { CampoReais } from './partes'
+import { CampoReais, Dependentes, Linha } from './partes'
 
 // Simulador oficial da Receita (mostra o imposto do mês a partir do salário).
 export const SIMULADOR_RECEITA = 'https://www27.receita.fazenda.gov.br/simulador-irpf/'
 
-function Linha({ rotulo, valor, forte }) {
-  return (
-    <div className="flex items-baseline justify-between gap-3 py-2">
-      <dt className={forte ? 'text-sm font-semibold text-navy-900' : 'text-sm text-ink/70'}>{rotulo}</dt>
-      <dd className={`shrink-0 whitespace-nowrap ${forte ? 'font-display text-lg font-extrabold text-navy-900' : 'font-semibold text-navy-900'}`}>
-        {valor}
-      </dd>
-    </div>
-  )
-}
 
 // "Não sabe o imposto devido? Calcule pelo salário": estima o imposto de quem
 // tem carteira assinada e devolve o imposto devido no ano (declaração completa)
@@ -38,33 +28,7 @@ export default function CalculoPeloSalario({ onUsar }) {
       <div className="mt-3 space-y-4">
         <CampoReais id="pf-salario" rotulo="Salário bruto por mês" valor={salario} onChange={setSalario} />
 
-        <div>
-          <p className="text-sm font-semibold text-navy-900" id="pf-dep-rotulo">
-            Dependentes
-          </p>
-          <div className="mt-1.5 inline-flex items-center gap-1 rounded-xl bg-white p-1 ring-1 ring-navy-200" role="group" aria-labelledby="pf-dep-rotulo">
-            <button
-              type="button"
-              onClick={() => setDependentes((d) => Math.max(0, d - 1))}
-              disabled={dependentes === 0}
-              aria-label="Menos um dependente"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-navy-800 hover:bg-navy-50 disabled:opacity-30"
-            >
-              <Minus className="h-4 w-4" />
-            </button>
-            <span className="w-8 text-center font-display text-lg font-extrabold text-navy-900" aria-live="polite">
-              {dependentes}
-            </span>
-            <button
-              type="button"
-              onClick={() => setDependentes((d) => Math.min(20, d + 1))}
-              aria-label="Mais um dependente"
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-navy-800 hover:bg-navy-50"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+        <Dependentes id="pf-dep" valor={dependentes} onChange={setDependentes} />
 
         <CampoReais
           id="pf-deducoes"

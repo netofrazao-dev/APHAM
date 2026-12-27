@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Check, Copy } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Minus, Plus } from 'lucide-react'
 import { contaCaptacao } from '../../data/folders'
 import { campoReais, lerReais } from '../../lib/incentivo'
 
@@ -110,5 +110,50 @@ export function VoltarLei() {
       <ArrowLeft className="h-4 w-4" />
       Voltar para a Lei de Incentivo
     </Link>
+  )
+}
+
+// Linha de um resumo de valores (cálculo pelo salário e pelo informe).
+export function Linha({ rotulo, valor, forte }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3 py-2">
+      <dt className={forte ? 'text-sm font-semibold text-navy-900' : 'text-sm text-ink/70'}>{rotulo}</dt>
+      <dd className={`shrink-0 whitespace-nowrap ${forte ? 'font-display text-lg font-extrabold text-navy-900' : 'font-semibold text-navy-900'}`}>
+        {valor}
+      </dd>
+    </div>
+  )
+}
+
+// Contador de dependentes (− 0 +).
+export function Dependentes({ id, valor, onChange }) {
+  return (
+    <div>
+      <p className="text-sm font-semibold text-navy-900" id={`${id}-rotulo`}>
+        Dependentes
+      </p>
+      <div className="mt-1.5 inline-flex items-center gap-1 rounded-xl bg-white p-1 ring-1 ring-navy-200" role="group" aria-labelledby={`${id}-rotulo`}>
+        <button
+          type="button"
+          onClick={() => onChange(Math.max(0, valor - 1))}
+          disabled={valor === 0}
+          aria-label="Menos um dependente"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-navy-800 hover:bg-navy-50 disabled:opacity-30"
+        >
+          <Minus className="h-4 w-4" />
+        </button>
+        <span className="w-8 text-center font-display text-lg font-extrabold text-navy-900" aria-live="polite">
+          {valor}
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange(Math.min(20, valor + 1))}
+          aria-label="Mais um dependente"
+          className="flex h-9 w-9 items-center justify-center rounded-lg text-navy-800 hover:bg-navy-50"
+        >
+          <Plus className="h-4 w-4" />
+        </button>
+      </div>
+    </div>
   )
 }
