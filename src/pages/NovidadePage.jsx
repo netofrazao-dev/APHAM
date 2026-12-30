@@ -163,7 +163,7 @@ export default function NovidadePage() {
   const { novidades, newsAntigas } = useStore()
   const n = novidades.find((x) => String(x.id) === id)
   const antiga = newsAntigas.some((x) => String(x.id) === id) // já saiu do APHAM News
-  const [foto, setFoto] = useState(null)
+  const [fotoAberta, setFotoAberta] = useState(null)
   const [copiado, setCopiado] = useState(false)
 
   useEffect(() => {
@@ -198,7 +198,7 @@ export default function NovidadePage() {
     ...extras,
     ...blocos.flatMap((b) => (b.tipo === 'imagem' ? [b.img] : b.tipo === 'galeria' ? b.imgs || [] : [])),
   ].filter(Boolean)
-  const abrirFoto = (src) => setFoto(Math.max(0, fotos.indexOf(src)))
+  const abrirFoto = (src) => setFotoAberta(Math.max(0, fotos.indexOf(src)))
 
   const url = `${site.url}/novidades/${encodeURIComponent(n.id)}`
   const compartilharWhats = `https://wa.me/?text=${encodeURIComponent(`${n.titulo} — ${url}`)}`
@@ -328,7 +328,7 @@ export default function NovidadePage() {
 
       <Footer />
       <BackToTop />
-      <Lightbox fotos={fotos} idx={foto} setIdx={setFoto} />
+      <Lightbox fotos={fotos} idx={fotoAberta} setIdx={setFotoAberta} />
     </div>
   )
 }
